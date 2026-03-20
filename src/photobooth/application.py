@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .container import container
 from .routers import api, api_admin
 from .routers.media import media_router
+from .routers.payment import payment_router
 from .routers.static import static_router
 from .routers.userdata import userdata_router
 from .services.sse import sse_service
@@ -81,6 +82,7 @@ def _create_app() -> FastAPI:
     _app.include_router(api.router)
     _app.include_router(api_admin.router)
     _app.include_router(media_router)
+    _app.include_router(payment_router)
     _app.include_router(static_router)
     _app.include_router(userdata_router)
 

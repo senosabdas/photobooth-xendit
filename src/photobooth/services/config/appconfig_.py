@@ -19,6 +19,7 @@ from .groups.mediaprocessing import GroupMediaprocessing
 from .groups.misc import GroupMisc
 from .groups.share import GroupShare
 from .groups.uisettings import GroupUiSettings
+from .groups.xendit import GroupXendit
 
 logger = logging.getLogger(__name__)
 
@@ -50,3 +51,4 @@ class AppConfig(BaseConfig):
     backends: GroupCameras = GroupCameras()
     hardwareinputoutput: GroupHardwareInputOutput = GroupHardwareInputOutput()
     misc: GroupMisc = GroupMisc()
+    xendit: GroupXendit = GroupXendit()
