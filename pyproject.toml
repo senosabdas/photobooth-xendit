@@ -66,6 +66,7 @@ dependencies = [
   "pynng",                                                                          # needs python3-dev package
   "requests",
   "pywin32; platform_system == 'Windows'",
+  "qrcode>=8.2",
 ]
 
 [project.scripts]

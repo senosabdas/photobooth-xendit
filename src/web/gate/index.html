@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photobooth – Bayar untuk Mulai</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    /* Animated background blobs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.25;
+      pointer-events: none;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: #7c3aed;
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: #2563eb;
+      bottom: -100px; right: -100px;
+      animation-delay: -6s;
+    }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(40px, 30px) scale(1.1); }
+    }
+
+    .card {
+      position: relative;
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 28px;
+      padding: 52px 44px 44px;
+      max-width: 440px;
+      width: 92%;
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    }
+
+    .camera-icon {
+      font-size: 54px;
+      line-height: 1;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: rgba(255,255,255,0.55);
+      font-size: 15px;
+      margin-bottom: 32px;
+    }
+
+    .price-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .price-badge {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border-radius: 100px;
+      padding: 10px 28px;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .desc-text {
+      color: rgba(255,255,255,0.45);
+      font-size: 13px;
+      margin-bottom: 28px;
+    }
+
+    .session-info {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 13px;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 28px;
+      display: none;
+    }
+    .session-info span { color: #a78bfa; font-weight: 700; }
+
+    .btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 14px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      letter-spacing: 0.2px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+
+    /* QR section */
+    .qr-section {
+      display: none;
+      margin-top: 28px;
+      animation: fadeUp 0.3s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .qr-wrap {
+      background: #fff;
+      border-radius: 16px;
+      padding: 18px;
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+    .qr-wrap canvas { display: block; border-radius: 6px; }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: rgba(255,255,255,0.7);
+      font-size: 14px;
+    }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #a78bfa;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .open-link {
+      display: inline-block;
+      margin-top: 12px;
+      color: #93c5fd;
+      font-size: 13px;
+      text-decoration: none;
+      opacity: 0.8;
+    }
+    .open-link:hover { opacity: 1; text-decoration: underline; }
+
+    /* Success */
+    .success-section {
+      display: none;
+      animation: fadeUp 0.3s ease;
+    }
+
+    .success-icon { font-size: 52px; margin-bottom: 14px; display: block; }
+
+    .success-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #4ade80;
+      margin-bottom: 6px;
+    }
+
+    .success-sub {
+      color: rgba(255,255,255,0.5);
+      font-size: 14px;
+    }
+
+    /* Error */
+    .error-msg {
+      display: none;
+      background: rgba(220,38,38,0.15);
+      border: 1px solid rgba(220,38,38,0.4);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #fca5a5;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+
+    <!-- Loading state -->
+    <div id="loadingState">
+      <span class="camera-icon">📷</span>
+      <h1>Photobooth</h1>
+      <p class="subtitle">Memuat informasi pembayaran...</p>
+      <div class="spinner" style="margin:0 auto;width:28px;height:28px;border-width:3px;"></div>
+    </div>
+
+    <!-- Main payment state -->
+    <div id="mainState" style="display:none">
+      <span class="camera-icon">📷</span>
+      <h1>Photobooth</h1>
+      <p class="subtitle">Bayar untuk memulai sesi foto Anda</p>
+
+      <div class="price-row">
+        <div class="price-badge" id="priceDisplay">Rp –</div>
+      </div>
+      <p class="desc-text" id="descDisplay"></p>
+
+      <div class="session-info" id="sessionInfo">
+        Sesi berlaku selama <span id="durationDisplay">–</span> menit setelah pembayaran
+      </div>
+
+      <button class="btn btn-primary" id="btnPay" onclick="startPayment()">
+        Bayar dengan QRIS
+      </button>
+
+      <!-- QR code section -->
+      <div class="qr-section" id="qrSection">
+        <div class="qr-wrap">
+          <img id="qrImg" src="" alt="QR Code" width="220" height="220" style="display:block;border-radius:6px;" />
+        </div>
+        <div class="status-row">
+          <div class="spinner"></div>
+          <span>Menunggu pembayaran...</span>
+        </div>
+        <p style="color:rgba(255,255,255,0.4);font-size:12px;margin-top:10px;">Scan dengan GoPay, OVO, DANA, BCA, atau app bank lainnya</p>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <!-- Success state -->
+    <div class="success-section" id="successState">
+      <span class="success-icon">✅</span>
+      <p class="success-title">Pembayaran Berhasil!</p>
+      <p class="success-sub">Memulai sesi foto Anda...</p>
+    </div>
+
+  </div>
+
+  <script>
+    var sessionPaymentId = null;
+    var paymentUrl = null;
+    var pollTimer = null;
+
+    async function loadConfig() {
+      try {
+        var res = await fetch('/api/config');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var cfg = await res.json();
+
+        var amount = (cfg.xendit && cfg.xendit.invoice_amount) ? cfg.xendit.invoice_amount : 10000;
+        var desc = (cfg.xendit && cfg.xendit.invoice_description) ? cfg.xendit.invoice_description : 'Sesi Photobooth';
+        var duration = (cfg.xendit && cfg.xendit.session_duration_minutes) ? cfg.xendit.session_duration_minutes : 30;
+
+        document.getElementById('priceDisplay').textContent = 'Rp ' + amount.toLocaleString('id-ID');
+        document.getElementById('descDisplay').textContent = desc;
+        document.getElementById('durationDisplay').textContent = duration;
+        document.getElementById('sessionInfo').style.display = 'block';
+
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('mainState').style.display = 'block';
+      } catch (e) {
+        // Fallback: show page even if config fetch fails
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('mainState').style.display = 'block';
+      }
+    }
+
+    async function startPayment() {
+      var btn = document.getElementById('btnPay');
+      btn.disabled = true;
+      btn.textContent = 'Membuat invoice Xendit...';
+      hideError();
+
+      try {
+        var res = await fetch('/payment/session/create', { method: 'POST' });
+        if (!res.ok) {
+          var body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || 'HTTP ' + res.status);
+        }
+        var data = await res.json();
+
+        sessionPaymentId = data.session_payment_id;
+        paymentUrl = data.payment_url;
+
+        // Show QR code (generated server-side)
+        btn.textContent = 'Scan QR di bawah untuk membayar';
+        document.getElementById('qrSection').style.display = 'block';
+        document.getElementById('qrImg').src = data.qr_image;
+
+        // Start polling every 3 seconds
+        pollTimer = setInterval(checkPaymentStatus, 3000);
+
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Bayar dengan QRIS';
+        showError('Gagal membuat invoice: ' + e.message);
+      }
+    }
+
+    async function checkPaymentStatus() {
+      if (!sessionPaymentId) return;
+      try {
+        var res = await fetch('/payment/session/status/' + sessionPaymentId);
+        if (!res.ok) return;
+        var data = await res.json();
+
+        if (data.status === 'paid') {
+          clearInterval(pollTimer);
+
+          // Store session token in cookie
+          document.cookie = 'pb_session=' + data.token
+            + '; path=/; max-age=' + data.remaining_seconds
+            + '; SameSite=Lax';
+
+          // Show success then redirect
+          document.getElementById('mainState').style.display = 'none';
+          document.getElementById('successState').style.display = 'block';
+
+          setTimeout(function() {
+            window.location.replace('/');
+          }, 1800);
+        }
+      } catch (e) {
+        // ignore polling errors
+      }
+    }
+
+    function showError(msg) {
+      var el = document.getElementById('errorMsg');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function hideError() {
+      document.getElementById('errorMsg').style.display = 'none';
+    }
+
+    // Init
+    loadConfig();
+  </script>
+</body>
+</html>

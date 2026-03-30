@@ -30,3 +30,15 @@ class GroupXendit(BaseModel):
         default="",
         description="URL to redirect user after successful payment. Leave empty to use default.",
     )
+    session_payment_enabled: bool = Field(
+        default=False,
+        description="Enable session paywall — users must pay once to access the photobooth for a limited time.",
+    )
+    session_duration_minutes: int = Field(
+        default=30,
+        description="How long (in minutes) a paid session lasts before the user must pay again.",
+    )
+    qris_webhook_url: str = Field(
+        default="",
+        description="Public URL for Xendit QRIS webhook callbacks (e.g. https://yourdomain.com/payment/webhook). Required for QRIS session payment.",
+    )
