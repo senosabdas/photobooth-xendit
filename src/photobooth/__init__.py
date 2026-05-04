@@ -1,3 +1,4 @@
+import json
 import locale
 import os
 import subprocess
@@ -10,8 +11,24 @@ locale.setlocale(locale.LC_ALL, "")
 DATABASE_PATH = "./database/"
 # mediaitems cache for resized versions
 CACHE_PATH = "./cache/"
-# media collection files
-MEDIA_PATH = "./media/"
+# configuration (defined early so _resolve_media_base can read it)
+CONFIG_PATH = "./config/"
+
+
+def _resolve_media_base() -> str:
+    """Read config.json before pydantic loads to pick up misc.output_base_path."""
+    try:
+        raw = json.loads(Path(CONFIG_PATH, "config.json").read_text(encoding="utf-8"))
+        custom = raw.get("misc", {}).get("output_base_path", "").strip()
+        if custom:
+            return Path(custom).as_posix().rstrip("/") + "/"
+    except Exception:
+        pass
+    return "./media/"
+
+
+# media collection files – base can be overridden via misc.output_base_path in admin config
+MEDIA_PATH = _resolve_media_base()
 PATH_CAMERA_ORIGINAL = "".join([MEDIA_PATH, "camera_original/"])
 PATH_UNPROCESSED = "".join([MEDIA_PATH, "unprocessed_original/"])
 PATH_PROCESSED = "".join([MEDIA_PATH, "processed_full/"])
@@ -19,8 +36,6 @@ PATH_PROCESSED = "".join([MEDIA_PATH, "processed_full/"])
 USERDATA_PATH = "./userdata/"
 # logfiles
 LOG_PATH = "./log/"
-# configuration
-CONFIG_PATH = "./config/"
 # all other stuff that is used temporarily
 TMP_PATH = "./tmp/"
 # recycle dir if delete moves to recycle instead actual removing

@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kelola Voucher — Photobooth Admin</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 0 1.5rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header a {
+      color: #64748b;
+      text-decoration: none;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: color .15s;
+    }
+    header a:hover { color: #e2e8f0; }
+    header a svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+    header h1 { font-size: 15px; font-weight: 700; }
+    header .sep { color: #334155; }
+
+    main { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* Card */
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Form grid */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem;
+    }
+    @media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 12px; color: #94a3b8; font-weight: 600; }
+    input[type="text"], input[type="number"], input[type="datetime-local"] {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      padding: 9px 12px;
+      font-size: 14px;
+      width: 100%;
+      transition: border-color .15s;
+    }
+    input:focus { outline: none; border-color: #6366f1; }
+    input::placeholder { color: #475569; }
+    .hint { font-size: 11px; color: #475569; margin-top: 2px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: #6366f1; color: #fff; }
+    .btn-primary:hover { opacity: .88; }
+    .btn-danger  { background: #dc2626; color: #fff; padding: 6px 12px; font-size: 12px; }
+    .btn-danger:hover { opacity: .85; }
+    .btn-ghost   { background: #334155; color: #94a3b8; padding: 6px 12px; font-size: 12px; }
+    .btn-ghost:hover { background: #3f4f66; color: #e2e8f0; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem; right: 1.5rem;
+      background: #22c55e;
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .2s, transform .2s;
+      pointer-events: none;
+      z-index: 99;
+    }
+    #toast.error { background: #dc2626; }
+    #toast.show  { opacity: 1; transform: translateY(0); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th { color: #64748b; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
+         padding: 8px 12px; text-align: left; border-bottom: 1px solid #334155; white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid #1a2236; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge-green { background: rgba(34,197,94,.15); color: #4ade80; }
+    .badge-red   { background: rgba(220,38,38,.15);  color: #f87171; }
+
+    .code-pill {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-family: monospace;
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: #a78bfa;
+    }
+
+    .uses-bar-wrap { display: flex; align-items: center; gap: 8px; }
+    .uses-bar-bg { flex: 1; height: 6px; background: #334155; border-radius: 3px; min-width: 60px; }
+    .uses-bar-fill { height: 100%; border-radius: 3px; background: #6366f1; transition: width .3s; }
+
+    .empty-row td {
+      text-align: center;
+      color: #475569;
+      padding: 2rem;
+      font-style: italic;
+    }
+
+    .actions-row { display: flex; gap: 6px; }
+
+    .summary-row {
+      display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      flex: 1; min-width: 120px;
+    }
+    .stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+    .stat-value { font-size: 22px; font-weight: 800; }
+  </style>
+</head>
+<body>
+
+<header>
+  <a href="/admin">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    Admin
+  </a>
+  <span class="sep">›</span>
+  <h1>Kelola Voucher</h1>
+</header>
+
+<main>
+
+  <!-- Summary stats -->
+  <div class="summary-row" id="summaryRow">
+    <div class="stat-card">
+      <div class="stat-label">Total Voucher</div>
+      <div class="stat-value" id="statTotal">–</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Aktif</div>
+      <div class="stat-value" id="statActive" style="color:#4ade80">–</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Digunakan</div>
+      <div class="stat-value" id="statUsed" style="color:#a78bfa">–</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Diskon (IDR)</div>
+      <div class="stat-value" id="statDiscount" style="color:#fbbf24;font-size:16px;padding-top:3px">–</div>
+    </div>
+  </div>
+
+  <!-- Create voucher -->
+  <div class="card">
+    <div class="card-title">+ Buat Voucher Baru</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="fCode">Kode Voucher</label>
+        <input id="fCode" type="text" placeholder="Cth: DISKON50K" maxlength="30" />
+        <span class="hint">Otomatis jadi huruf kapital</span>
+      </div>
+      <div class="form-group">
+        <label for="fDiscount">Diskon (Rp)</label>
+        <input id="fDiscount" type="number" placeholder="50000" min="1" />
+      </div>
+      <div class="form-group">
+        <label for="fMaxUses">Batas Pemakaian</label>
+        <input id="fMaxUses" type="number" placeholder="1" min="0" value="1" />
+        <span class="hint">0 = tidak terbatas</span>
+      </div>
+      <div class="form-group">
+        <label for="fExpires">Berlaku Hingga (opsional)</label>
+        <input id="fExpires" type="datetime-local" />
+      </div>
+      <div class="form-group full" style="margin-top:.25rem">
+        <button class="btn btn-primary" onclick="createVoucher()">Buat Voucher</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voucher table -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Daftar Voucher</span>
+      <button class="btn btn-ghost" onclick="loadVouchers()" style="padding:5px 12px;font-size:12px">↻ Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Kode</th>
+            <th>Diskon</th>
+            <th>Pemakaian</th>
+            <th>Expired</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="voucherTbody">
+          <tr class="empty-row"><td colspan="6">Memuat...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+  var vouchers = [];
+
+  function fmt(iso) {
+    if (!iso) return '–';
+    return new Date(iso).toLocaleDateString('id-ID', {day:'2-digit',month:'short',year:'numeric'});
+  }
+  function fmtRp(n) {
+    return 'Rp ' + Number(n).toLocaleString('id-ID');
+  }
+
+  function toast(msg, err) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = err ? 'error show' : 'show';
+    clearTimeout(el._t);
+    el._t = setTimeout(function() { el.className = el.className.replace('show','').trim(); }, 3000);
+  }
+
+  async function api(url, opts) {
+    var r = await fetch(url, opts);
+    if (r.status === 204) return null;
+    var data = await r.json().catch(function() { return {}; });
+    if (!r.ok) throw new Error(data.detail || 'HTTP ' + r.status);
+    return data;
+  }
+
+  async function loadVouchers() {
+    try {
+      vouchers = await api('/api/voucher/admin/list');
+      renderTable();
+      renderStats();
+    } catch(e) {
+      toast('Gagal memuat voucher: ' + e.message, true);
+    }
+  }
+
+  function renderStats() {
+    var active = vouchers.filter(function(v) { return v.is_active; }).length;
+    var totalUsed = vouchers.reduce(function(s, v) { return s + v.used_count; }, 0);
+    var totalDiscount = vouchers.reduce(function(s, v) { return s + v.discount_value * v.used_count; }, 0);
+    document.getElementById('statTotal').textContent  = vouchers.length;
+    document.getElementById('statActive').textContent = active;
+    document.getElementById('statUsed').textContent   = totalUsed;
+    document.getElementById('statDiscount').textContent = fmtRp(totalDiscount);
+  }
+
+  function renderTable() {
+    var tbody = document.getElementById('voucherTbody');
+    if (!vouchers.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Belum ada voucher. Buat voucher pertama di atas.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = vouchers.map(function(v) {
+      var isUnlimited = v.max_uses === 0;
+      var pct = isUnlimited ? 0 : Math.min(100, (v.used_count / v.max_uses) * 100);
+      var usesLabel = isUnlimited
+        ? v.used_count + ' / ∞'
+        : v.used_count + ' / ' + v.max_uses;
+      var now = new Date();
+      var expired = v.expires_at && new Date(v.expires_at) < now;
+      var statusBadge = v.is_active && !expired
+        ? '<span class="badge badge-green">Aktif</span>'
+        : '<span class="badge badge-red">' + (expired ? 'Expired' : 'Nonaktif') + '</span>';
+
+      var bar = isUnlimited ? '' :
+        '<div class="uses-bar-wrap"><div class="uses-bar-bg"><div class="uses-bar-fill" style="width:' + pct + '%"></div></div></div>';
+
+      return '<tr>' +
+        '<td><span class="code-pill">' + v.code + '</span></td>' +
+        '<td style="font-weight:700;color:#fbbf24">' + fmtRp(v.discount_value) + '</td>' +
+        '<td>' + usesLabel + bar + '</td>' +
+        '<td style="color:#94a3b8;font-size:12px">' + fmt(v.expires_at) + '</td>' +
+        '<td>' + statusBadge + '</td>' +
+        '<td><div class="actions-row">' +
+          '<button class="btn btn-ghost" onclick="toggleVoucher(\'' + v.code + '\')">' +
+            (v.is_active ? 'Nonaktifkan' : 'Aktifkan') +
+          '</button>' +
+          '<button class="btn btn-danger" onclick="deleteVoucher(\'' + v.code + '\')">Hapus</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function createVoucher() {
+    var code    = document.getElementById('fCode').value.trim().toUpperCase();
+    var disc    = parseInt(document.getElementById('fDiscount').value, 10);
+    var maxUses = parseInt(document.getElementById('fMaxUses').value, 10) || 1;
+    var expires = document.getElementById('fExpires').value;
+
+    if (!code)       return toast('Kode voucher wajib diisi.', true);
+    if (!disc || disc < 1) return toast('Diskon harus lebih dari 0.', true);
+
+    var body = { code: code, discount_value: disc, max_uses: maxUses };
+    if (expires) body.expires_at = new Date(expires).toISOString();
+
+    try {
+      await api('/api/voucher/admin/create', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      });
+      toast('Voucher ' + code + ' berhasil dibuat!');
+      document.getElementById('fCode').value    = '';
+      document.getElementById('fDiscount').value = '';
+      document.getElementById('fMaxUses').value  = '1';
+      document.getElementById('fExpires').value  = '';
+      loadVouchers();
+    } catch(e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function toggleVoucher(code) {
+    try {
+      var res = await api('/api/voucher/admin/' + encodeURIComponent(code) + '/toggle', { method: 'PATCH' });
+      toast('Voucher ' + code + ' ' + (res.is_active ? 'diaktifkan' : 'dinonaktifkan') + '.');
+      loadVouchers();
+    } catch(e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function deleteVoucher(code) {
+    if (!confirm('Hapus voucher ' + code + '? Tindakan ini tidak bisa dibatalkan.')) return;
+    try {
+      await api('/api/voucher/admin/' + encodeURIComponent(code), { method: 'DELETE' });
+      toast('Voucher ' + code + ' dihapus.');
+      loadVouchers();
+    } catch(e) {
+      toast(e.message, true);
+    }
+  }
+
+  // Auto-uppercase kode input
+  document.getElementById('fCode').addEventListener('input', function() {
+    var pos = this.selectionStart;
+    this.value = this.value.toUpperCase();
+    this.setSelectionRange(pos, pos);
+  });
+
+  loadVouchers();
+</script>
+</body>
+</html>

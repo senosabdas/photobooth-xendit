@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from ...container import container
 from ...services.processing import ActionType
@@ -11,9 +11,10 @@ router = APIRouter(prefix="/actions", tags=["actions"])
 
 
 @router.get("/{action_type}/{index}")
-def api_trigger_model(action_type: ActionType, index: int = 0):
+def api_trigger_model(action_type: ActionType, index: int = 0, request: Request = None):
+    consent_share = request.cookies.get("pb_consent") == "share" if request else False
     try:
-        container.processing_service.trigger_action(action_type, index)
+        container.processing_service.trigger_action(action_type, index, consent_share=consent_share)
 
     except ProcessMachineOccupiedError as exc:
         # raised if processingservice not idle

@@ -92,8 +92,9 @@ def download_media(mediaitem_id: uuid.UUID):
 
 
 @payment_router.post("/session/create")
-def create_session_payment():
-    """Create Xendit QRIS QR Code for session access. Returns session_payment_id and scannable QRIS image."""
+def create_session_payment(feature_id: str = "", quantity: int = 1, voucher_code: str = ""):
+    """Create Xendit QRIS QR Code for session access. Returns session_payment_id and scannable QRIS image.
+    quantity: number of duration units to purchase (used when feature has duration_unit_minutes > 0)."""
     if not appconfig.xendit.enabled:
         raise HTTPException(status_code=403, detail="Paywall is not enabled.")
     if not appconfig.xendit.session_payment_enabled:
@@ -103,13 +104,48 @@ def create_session_payment():
     if not cfg.secret_key:
         raise HTTPException(status_code=500, detail="Xendit secret_key is not configured.")
 
+    quantity = max(1, min(quantity, 60))  # clamp 1–60 units
+
+    # Resolve amount and duration from selected feature, or fall back to defaults
+    amount = cfg.invoice_amount
+    feature_name = ""
+    feature_duration_minutes = 0
+
+    if feature_id and cfg.features:
+        matched = next((f for f in cfg.features if f.id == feature_id), None)
+        if matched:
+            feature_name = matched.name
+            if matched.duration_unit_minutes > 0:
+                # Per-unit pricing on feature: multiply by quantity
+                amount = matched.price * quantity
+                feature_duration_minutes = matched.duration_unit_minutes * quantity
+            else:
+                amount = matched.price
+                feature_duration_minutes = matched.duration_minutes or 0
+    elif cfg.payment_unit_minutes > 0 and cfg.payment_unit_price > 0:
+        # Global per-time-unit pricing (no specific feature selected)
+        amount = cfg.payment_unit_price * quantity
+        feature_duration_minutes = cfg.payment_unit_minutes * quantity
+
+    # Apply voucher discount before creating QRIS
+    applied_voucher = None
+    discount_value = 0
+    if voucher_code:
+        from ..services.voucher_service import voucher_service
+        v_result = voucher_service.validate(voucher_code, amount)
+        if not v_result["valid"]:
+            raise HTTPException(status_code=400, detail=v_result["message"])
+        discount_value = v_result["discount_value"]
+        amount = v_result["final_amount"]
+        applied_voucher = voucher_code.strip().upper()
+
     reference_id = f"session-{uuid.uuid4()}"
 
     payload = {
         "reference_id": reference_id,
         "type": "DYNAMIC",
         "currency": "IDR",
-        "amount": cfg.invoice_amount,
+        "amount": max(amount, 1),  # Xendit requires amount >= 1
     }
     if cfg.qris_webhook_url:
         payload["callback_url"] = cfg.qris_webhook_url
@@ -134,8 +170,14 @@ def create_session_payment():
     from ..services.session_service import session_service
 
     # Use qr_code_id as xendit_id; no hosted payment URL for QRIS
-    session_payment_id = session_service.create_session_payment(qr_code_id, "")
+    session_payment_id = session_service.create_session_payment(qr_code_id, "", duration_minutes=feature_duration_minutes)
     logger.info(f"Created QRIS {qr_code_id} (reference {reference_id}), session_payment_id={session_payment_id}")
+
+    # Redeem voucher now that QRIS is created (payment intent confirmed)
+    if applied_voucher:
+        from ..services.voucher_service import voucher_service
+        voucher_service.redeem(applied_voucher)
+        logger.info(f"Voucher {applied_voucher} redeemed for session {session_payment_id}")
 
     # Encode actual QRIS string as scannable QR image
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=3)
@@ -149,7 +191,10 @@ def create_session_payment():
     return {
         "session_payment_id": session_payment_id,
         "qr_image": qr_data_url,
-        "amount": cfg.invoice_amount,
+        "amount": amount,
+        "feature_name": feature_name,
+        "discount_value": discount_value,
+        "voucher_code": applied_voucher,
     }
 
 
@@ -162,6 +207,30 @@ def get_session_payment_status(session_payment_id: str):
     if payment is None:
         raise HTTPException(status_code=404, detail="Session payment not found.")
 
+    # If not yet marked paid by webhook, poll Xendit directly as fallback
+    if not payment["paid"]:
+        qr_id = payment.get("xendit_id", "")
+        if qr_id:
+            try:
+                cfg = appconfig.xendit
+                resp = http_client.get(
+                    XENDIT_QRCODE_GET_URL.format(qr_id=qr_id),
+                    auth=(cfg.secret_key, ""),
+                    timeout=5,
+                    headers={"api-version": "2022-07-31"},
+                )
+                logger.debug(f"Xendit poll status={resp.status_code} body={resp.text[:500]}")
+                if resp.status_code == 200:
+                    xendit_data = resp.json()
+                    payments_list = xendit_data.get("data", [])
+                    for p in payments_list:
+                        if p.get("status", "").upper() in ("COMPLETED", "SUCCEEDED"):
+                            session_service.mark_xendit_id_paid(qr_id)
+                            logger.info(f"Fallback poll: marked qr_id={qr_id} as paid")
+                            break
+            except Exception as exc:
+                logger.warning(f"Fallback Xendit poll failed for qr_id={qr_id}: {exc}")
+
     if not payment["paid"]:
         return {"status": "pending"}
 
@@ -171,6 +240,287 @@ def get_session_payment_status(session_payment_id: str):
 
     token, remaining_seconds = result
     return {"status": "paid", "token": token, "remaining_seconds": remaining_seconds}
+
+
+# ---------------------------------------------------------------------------
+# Print payment (pay-per-print QRIS)
+# ---------------------------------------------------------------------------
+
+# in-memory store: payment_id -> {xendit_id, mediaitem_id, quantity, total, paid}
+_print_payments: dict[str, dict] = {}
+
+
+@payment_router.post("/print/create")
+def create_print_payment(mediaitem_id: str, quantity: int):
+    """Create QRIS payment for printing. Returns payment_id and QR image."""
+    cfg = appconfig.xendit
+    if not cfg.enabled or not cfg.print_payment_enabled:
+        raise HTTPException(status_code=403, detail="Print payment not enabled.")
+    if not cfg.secret_key:
+        raise HTTPException(status_code=500, detail="Xendit secret_key is not configured.")
+    if quantity < 1 or quantity > 99:
+        raise HTTPException(status_code=400, detail="Quantity must be between 1 and 99.")
+
+    total = quantity * cfg.print_price_per_copy
+    reference_id = f"print-{uuid.uuid4()}"
+
+    payload = {
+        "reference_id": reference_id,
+        "type": "DYNAMIC",
+        "currency": "IDR",
+        "amount": total,
+    }
+    if cfg.qris_webhook_url:
+        payload["callback_url"] = cfg.qris_webhook_url
+
+    try:
+        response = http_client.post(
+            XENDIT_QRCODE_URL,
+            json=payload,
+            auth=(cfg.secret_key, ""),
+            timeout=10,
+            headers={"api-version": "2022-07-31"},
+        )
+        response.raise_for_status()
+        data = response.json()
+    except Exception as exc:
+        logger.exception(exc)
+        raise HTTPException(status_code=500, detail=f"Failed to create QRIS: {exc}") from exc
+
+    qr_code_id = data["id"]
+    qr_string = data.get("qr_string", "")
+
+    payment_id = str(uuid.uuid4())
+    _print_payments[payment_id] = {
+        "xendit_id": qr_code_id,
+        "mediaitem_id": mediaitem_id,
+        "quantity": quantity,
+        "total": total,
+        "paid": False,
+    }
+    logger.info(f"Created print QRIS {qr_code_id} (ref {reference_id}), payment_id={payment_id}, qty={quantity}, total={total}")
+
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=3)
+    qr.add_data(qr_string)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    qr_data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    return {
+        "payment_id": payment_id,
+        "qr_image": qr_data_url,
+        "total_amount": total,
+        "quantity": quantity,
+        "price_per_copy": cfg.print_price_per_copy,
+    }
+
+
+@payment_router.get("/print/status/{payment_id}")
+def get_print_payment_status(payment_id: str):
+    """Poll print payment status. Returns {status: pending|paid, mediaitem_id, quantity}."""
+    payment = _print_payments.get(payment_id)
+    if payment is None:
+        raise HTTPException(status_code=404, detail="Print payment not found.")
+
+    if not payment["paid"]:
+        # Fallback poll Xendit directly
+        try:
+            cfg = appconfig.xendit
+            resp = http_client.get(
+                XENDIT_QRCODE_GET_URL.format(qr_id=payment["xendit_id"]),
+                auth=(cfg.secret_key, ""),
+                timeout=5,
+                headers={"api-version": "2022-07-31"},
+            )
+            if resp.status_code == 200:
+                for p in resp.json().get("data", []):
+                    if p.get("status", "").upper() in ("COMPLETED", "SUCCEEDED"):
+                        payment["paid"] = True
+                        logger.info(f"Fallback poll: print payment {payment_id} marked paid")
+                        break
+        except Exception as exc:
+            logger.warning(f"Print payment poll failed: {exc}")
+
+    if payment["paid"]:
+        result = {"status": "paid", "mediaitem_id": payment["mediaitem_id"], "quantity": payment["quantity"]}
+        _print_payments.pop(payment_id, None)
+        return result
+    return {"status": "pending"}
+
+
+# ---------------------------------------------------------------------------
+# Dev bypass (development only)
+# ---------------------------------------------------------------------------
+
+
+@payment_router.post("/session/bypass")
+def bypass_session_payment(quantity: int = 1):
+    """Create a session instantly without payment. Requires dev_bypass_payment=true in config.
+    quantity: number of time units (used when payment_unit_minutes > 0)."""
+    if not appconfig.xendit.enabled:
+        raise HTTPException(status_code=403, detail="Paywall is not enabled.")
+    if not appconfig.xendit.session_payment_enabled:
+        raise HTTPException(status_code=403, detail="Session payment is not enabled.")
+    if not appconfig.xendit.dev_bypass_payment:
+        raise HTTPException(status_code=403, detail="Dev bypass is not enabled.")
+
+    from ..services.session_service import session_service
+
+    cfg = appconfig.xendit
+    quantity = max(1, min(quantity, 60))
+
+    # Resolve duration: per-unit pricing takes priority over global default
+    if cfg.payment_unit_minutes > 0 and cfg.payment_unit_price > 0:
+        duration_minutes = cfg.payment_unit_minutes * quantity
+    else:
+        duration_minutes = cfg.session_duration_minutes
+
+    token, remaining_seconds = session_service.create_dev_session(duration_minutes=duration_minutes)
+    logger.info(f"Dev bypass session created, duration={duration_minutes}min (qty={quantity}).")
+    return {"status": "paid", "token": token, "remaining_seconds": remaining_seconds}
+
+
+# ---------------------------------------------------------------------------
+# Session extend (add time to existing session)
+# ---------------------------------------------------------------------------
+
+
+@payment_router.post("/session/extend-create")
+def create_extend_payment(request: Request, quantity: int = 1):
+    """Create a QRIS payment to extend the current session. Requires an active pb_session cookie."""
+    if not appconfig.xendit.enabled:
+        raise HTTPException(status_code=403, detail="Paywall is not enabled.")
+    if not appconfig.xendit.session_payment_enabled:
+        raise HTTPException(status_code=403, detail="Session payment is not enabled.")
+
+    cfg = appconfig.xendit
+    if not cfg.secret_key:
+        raise HTTPException(status_code=500, detail="Xendit secret_key is not configured.")
+
+    from ..services.session_service import session_service
+
+    session_token = request.cookies.get("pb_session", "")
+    if not session_service.is_valid(session_token):
+        raise HTTPException(status_code=401, detail="No valid session to extend.")
+
+    quantity = max(1, min(quantity, 60))
+
+    if cfg.payment_unit_minutes > 0 and cfg.payment_unit_price > 0:
+        extra_minutes = cfg.payment_unit_minutes * quantity
+        amount = cfg.payment_unit_price * quantity
+    else:
+        extra_minutes = cfg.session_duration_minutes
+        amount = cfg.invoice_amount
+
+    reference_id = f"extend-{uuid.uuid4()}"
+    payload = {
+        "reference_id": reference_id,
+        "type": "DYNAMIC",
+        "currency": "IDR",
+        "amount": amount,
+    }
+    if cfg.qris_webhook_url:
+        payload["callback_url"] = cfg.qris_webhook_url
+
+    try:
+        response = http_client.post(
+            XENDIT_QRCODE_URL,
+            json=payload,
+            auth=(cfg.secret_key, ""),
+            timeout=10,
+            headers={"api-version": "2022-07-31"},
+        )
+        response.raise_for_status()
+        data = response.json()
+    except Exception as exc:
+        logger.exception(exc)
+        raise HTTPException(status_code=500, detail=f"Failed to create QRIS: {exc}") from exc
+
+    qr_code_id = data["id"]
+    qr_string = data.get("qr_string", "")
+
+    extend_payment_id = session_service.create_extend_payment(qr_code_id, session_token, extra_minutes)
+    logger.info(f"Created extend QRIS {qr_code_id}, extend_payment_id={extend_payment_id}, extra={extra_minutes}min")
+
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=3)
+    qr.add_data(qr_string)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    qr_data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    return {
+        "extend_payment_id": extend_payment_id,
+        "qr_image": qr_data_url,
+        "amount": amount,
+        "extra_minutes": extra_minutes,
+    }
+
+
+@payment_router.get("/session/extend-status/{extend_payment_id}")
+def get_extend_status(extend_payment_id: str):
+    """Poll extend payment status. If paid, extends the session and returns new remaining_seconds."""
+    from ..services.session_service import session_service
+
+    ep = session_service.get_extend_payment(extend_payment_id)
+    if ep is None:
+        raise HTTPException(status_code=404, detail="Extend payment not found.")
+
+    if not ep["paid"]:
+        qr_id = ep.get("xendit_id", "")
+        if qr_id:
+            try:
+                cfg = appconfig.xendit
+                resp = http_client.get(
+                    XENDIT_QRCODE_GET_URL.format(qr_id=qr_id),
+                    auth=(cfg.secret_key, ""),
+                    timeout=5,
+                    headers={"api-version": "2022-07-31"},
+                )
+                if resp.status_code == 200:
+                    for p in resp.json().get("data", []):
+                        if p.get("status", "").upper() in ("COMPLETED", "SUCCEEDED"):
+                            session_service.mark_extend_paid(qr_id)
+                            break
+            except Exception as exc:
+                logger.warning(f"Extend poll failed for qr_id={qr_id}: {exc}")
+
+    if not ep["paid"]:
+        return {"status": "pending"}
+
+    new_remaining = session_service.apply_extend_payment(extend_payment_id)
+    if new_remaining is None:
+        raise HTTPException(status_code=410, detail="Session expired before extension could be applied.")
+
+    return {"status": "paid", "remaining_seconds": new_remaining}
+
+
+@payment_router.post("/session/extend-bypass")
+def bypass_extend_payment(request: Request, quantity: int = 1):
+    """Instantly extend session without payment (dev bypass only)."""
+    if not appconfig.xendit.dev_bypass_payment:
+        raise HTTPException(status_code=403, detail="Dev bypass is not enabled.")
+
+    from ..services.session_service import session_service
+
+    session_token = request.cookies.get("pb_session", "")
+    if not session_service.is_valid(session_token):
+        raise HTTPException(status_code=401, detail="No valid session to extend.")
+
+    cfg = appconfig.xendit
+    quantity = max(1, min(quantity, 60))
+
+    if cfg.payment_unit_minutes > 0 and cfg.payment_unit_price > 0:
+        extra_minutes = cfg.payment_unit_minutes * quantity
+    else:
+        extra_minutes = cfg.session_duration_minutes
+
+    new_remaining = session_service.extend_session(session_token, extra_minutes * 60)
+    logger.info(f"Dev bypass extended session, extra={extra_minutes}min, new_remaining={new_remaining}s")
+    return {"status": "paid", "remaining_seconds": new_remaining}
 
 
 # ---------------------------------------------------------------------------
@@ -197,9 +547,15 @@ async def xendit_webhook(request: Request, x_callback_token: str = Header(defaul
         qr_id = qr_data.get("qr_id", "")
         qr_status = qr_data.get("status", "").upper()
         if qr_status == "COMPLETED" and qr_id:
+            # Mark session payment if any
             from ..services.session_service import session_service
-
             session_service.mark_xendit_id_paid(qr_id)
+            # Mark print payment if any
+            for p in _print_payments.values():
+                if p["xendit_id"] == qr_id:
+                    p["paid"] = True
+                    logger.info(f"QRIS print payment completed for qr_id={qr_id}")
+                    break
             logger.info(f"QRIS payment completed for qr_id={qr_id}")
         return {"status": "ok"}
 

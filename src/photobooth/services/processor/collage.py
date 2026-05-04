@@ -5,12 +5,15 @@ from uuid import uuid4
 from statemachine import Event
 
 from ... import PATH_PROCESSED, PATH_UNPROCESSED
+from ...appconfig import appconfig
 from ...database.models import Mediaitem, MediaitemTypes
 from ...utils.helper import filename_str_time
 from ..acquisition import AcquisitionService
-from ..config.groups.actions import CollageConfigurationSet, SingleImageProcessing
-from ..config.models.models import PluginFilters
-from ..mediaprocessing.processes import process_and_generate_collage
+from PIL import Image as PILImage
+
+from ..config.groups.actions import AnimationProcessing, CollageConfigurationSet, SingleImageProcessing
+from ..config.models.models import AnimationMergeDefinition, PluginFilters
+from ..mediaprocessing.processes import process_and_generate_animation, process_and_generate_animation_as_mp4, process_and_generate_collage
 from .base import Capture, CaptureSet, JobModelBase
 
 logger = logging.getLogger(__name__)
@@ -114,8 +117,32 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
         assert phase2_mediaitem.unprocessed.is_file()
         assert phase2_mediaitem.processed.is_file()
 
-        # out to db/ui
-        self.set_results([*phase1_mediaitems, phase2_mediaitem], phase2_mediaitem.id)
+        # Partial-retake: build full slot-ordered display list. Kept items are resolved
+        # by ProcessingService at trigger time and stashed on _kept_items_by_capture_order;
+        # new captures come from this job. Frontend gets ALL slots' thumbnails; DbListenter
+        # skips kept ids (already persisted) via _skip_db_ids. Auto-GIF (which reads
+        # _phase1_mediaitems) also benefits from the merged list.
+        kept_items: dict[int, Mediaitem] = getattr(self, "_kept_items_by_capture_order", {}) or {}
+        slot_item_ids = getattr(self, "_slot_item_ids", []) or []
+        if kept_items and slot_item_ids:
+            ordered_phase1: list[Mediaitem] = []
+            retake_iter = iter(phase1_mediaitems)
+            for capture_order, sid in enumerate(slot_item_ids):
+                kept = kept_items.get(capture_order)
+                if sid and kept is not None:
+                    ordered_phase1.append(kept)
+                else:
+                    nxt = next(retake_iter, None)
+                    if nxt is not None:
+                        ordered_phase1.append(nxt)
+            for extra in retake_iter:  # defensive: any leftover retake items
+                ordered_phase1.append(extra)
+            self._skip_db_ids = {kept.id for kept in kept_items.values()}
+            self._phase1_mediaitems: list[Mediaitem] = ordered_phase1
+            self.set_results([*ordered_phase1, phase2_mediaitem], phase2_mediaitem.id)
+        else:
+            self._phase1_mediaitems: list[Mediaitem] = phase1_mediaitems
+            self.set_results([*phase1_mediaitems, phase2_mediaitem], phase2_mediaitem.id)
 
     def on_exit_completed(self): ...
 

@@ -2,4 +2,553 @@
       var _jipt = []
       _jipt.push(['project', 'photobooth-app'])</script>  <script type="module" crossorigin src="/assets/index-D599IcTa.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-DVqcaZPv.css">
-</head><body><div id=q-app></div><link rel=stylesheet type=text/css href=/private.css></body></html>
+</head><body><div id=q-app></div><link rel=stylesheet type=text/css href=/private.css>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     LEARN OVERLAY — Full-screen tutorial for Hologram / Flipbook buttons
+     Intercepts clicks on action buttons whose title contains known keywords.
+═══════════════════════════════════════════════════════════════ -->
+<div id="pbLearnOverlay" style="
+  display:none; position:fixed; inset:0; z-index:9999;
+  overflow:hidden; color:#fff;
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  flex-direction:column;
+  animation: pbLearnFade 0.25s ease;
+">
+  <style>
+    @keyframes pbLearnFade { from{opacity:0} to{opacity:1} }
+    @keyframes pbLearnDrift { from{transform:translate(0,0)scale(1)} to{transform:translate(30px,20px)scale(1.08)} }
+    @keyframes pbLearnSlideUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes pbHoloPulse {
+      0%,100%{box-shadow:0 0 20px rgba(52,211,153,0.15);border-color:rgba(52,211,153,0.3)}
+      50%    {box-shadow:0 0 40px rgba(52,211,153,0.4);border-color:rgba(52,211,153,0.6)}
+    }
+
+    #pbLearnOverlay .pb-blob {
+      position:absolute; border-radius:50%;
+      filter:blur(100px); opacity:0.2; pointer-events:none;
+      animation:pbLearnDrift 14s ease-in-out infinite alternate;
+    }
+    #pbLearnOverlay .pb-inner {
+      position:relative; z-index:2;
+      flex:1; display:flex; flex-direction:column;
+      height:100vh; overflow:hidden;
+    }
+
+    /* ── Header ── */
+    #pbLearnOverlay .pb-hdr {
+      flex-shrink:0; padding:14px 24px 10px;
+      text-align:center; position:relative;
+      border-bottom:1px solid rgba(255,255,255,0.07);
+    }
+    #pbLearnOverlay .pb-back {
+      position:absolute; top:14px; left:16px;
+      background:none; border:none; color:rgba(255,255,255,0.45);
+      font-size:13px; cursor:pointer;
+      display:flex; align-items:center; gap:5px;
+      transition:color .15s; padding:0; font-family:inherit;
+    }
+    #pbLearnOverlay .pb-back:hover { color:#fff; }
+    #pbLearnOverlay .pb-back svg { width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+    #pbLearnOverlay .pb-icon-big { font-size:clamp(28px,4.5vh,46px); display:block; margin-bottom:4px; line-height:1; }
+    #pbLearnOverlay .pb-eyebrow {
+      display:inline-block; border-radius:20px; padding:3px 12px;
+      font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase;
+      margin-bottom:5px;
+    }
+    #pbLearnOverlay .pb-title {
+      font-size:clamp(18px,3.2vh,28px); font-weight:900;
+      letter-spacing:-0.5px; line-height:1.2; margin-bottom:3px; margin-top:0;
+    }
+    #pbLearnOverlay .pb-sub {
+      font-size:clamp(11px,1.6vh,13px); color:rgba(255,255,255,0.45);
+      max-width:540px; margin:0 auto; line-height:1.5;
+    }
+
+    /* ── Body ── */
+    #pbLearnOverlay .pb-body {
+      flex:1; overflow:hidden;
+      display:grid; grid-template-columns:2fr 3fr; gap:0;
+      max-width:1000px; width:100%; margin:0 auto;
+      padding:0 24px; align-items:center;
+    }
+    #pbLearnOverlay .pb-visual-col {
+      display:flex; flex-direction:column; align-items:center;
+      justify-content:center; gap:10px;
+      padding:12px 20px 12px 0;
+      border-right:1px solid rgba(255,255,255,0.06);
+      height:100%;
+    }
+    #pbLearnOverlay .pb-visual-caption {
+      font-size:11px; color:rgba(255,255,255,0.3); text-align:center; margin-top:6px;
+    }
+    #pbLearnOverlay .pb-steps-col {
+      padding:12px 0 12px 24px;
+      display:flex; flex-direction:column; gap:0; justify-content:center; height:100%;
+    }
+    #pbLearnOverlay .pb-steps-label {
+      font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+      color:rgba(255,255,255,0.3); margin-bottom:10px;
+    }
+    #pbLearnOverlay .pb-steps-list { display:flex; flex-direction:column; gap:8px; }
+    #pbLearnOverlay .pb-step {
+      display:flex; align-items:flex-start; gap:12px;
+      background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07);
+      border-radius:14px; padding:12px 14px;
+      animation:pbLearnSlideUp .3s ease both;
+    }
+    #pbLearnOverlay .pb-step-n {
+      flex-shrink:0; width:24px; height:24px; border-radius:50%;
+      font-size:11px; font-weight:800;
+      display:flex; align-items:center; justify-content:center; margin-top:1px;
+    }
+    #pbLearnOverlay .pb-step-ico { font-size:clamp(18px,2.6vh,22px); flex-shrink:0; line-height:1; }
+    #pbLearnOverlay .pb-step-title { font-size:clamp(11px,1.7vh,13px); font-weight:700; margin-bottom:2px; }
+    #pbLearnOverlay .pb-step-text  { font-size:clamp(10px,1.4vh,12px); color:rgba(255,255,255,0.4); line-height:1.45; margin:0; }
+
+    /* ── Footer ── */
+    #pbLearnOverlay .pb-ftr {
+      flex-shrink:0; padding:10px 24px 16px;
+      display:flex; align-items:center; justify-content:center; gap:12px;
+      border-top:1px solid rgba(255,255,255,0.07);
+      background:rgba(0,0,0,0.25); backdrop-filter:blur(10px);
+    }
+    #pbLearnOverlay .pb-btn-continue {
+      padding:clamp(12px,1.8vh,16px) clamp(32px,5vw,52px);
+      border:none; border-radius:14px;
+      font-size:clamp(14px,2vh,16px); font-weight:700; cursor:pointer;
+      transition:opacity .15s,transform .1s; letter-spacing:.2px;
+      color:#fff; font-family:inherit;
+    }
+    #pbLearnOverlay .pb-btn-continue:hover { opacity:.9; }
+    #pbLearnOverlay .pb-btn-continue:active { transform:scale(.97); }
+
+    /* ── Flipbook 3D visual ── */
+    #pbLearnOverlay .pb-fb3d { width:100px; height:124px; position:relative; }
+    #pbLearnOverlay .pb-fpm {
+      position:absolute; width:92px; height:116px;
+      border-radius:5px 11px 11px 5px;
+      border:1.5px solid rgba(255,255,255,0.12);
+      display:flex; align-items:center; justify-content:center;
+      font-size:30px; box-shadow:3px 3px 10px rgba(0,0,0,0.5);
+    }
+    #pbLearnOverlay .pb-fpm:nth-child(1){left:7px;top:7px;background:rgba(79,46,150,0.2);transform:rotate(3.5deg)}
+    #pbLearnOverlay .pb-fpm:nth-child(2){left:4px;top:4px;background:rgba(79,46,150,0.3);transform:rotate(2deg)}
+    #pbLearnOverlay .pb-fpm:nth-child(3){left:2px;top:2px;background:rgba(79,46,150,0.45);transform:rotate(.8deg)}
+    #pbLearnOverlay .pb-fpm:nth-child(4){left:0;top:0;background:rgba(99,60,180,0.65)}
+    #pbLearnOverlay .pb-fpm:nth-child(4)::before {
+      content:''; position:absolute; left:-4px; top:4px; bottom:4px; width:4px;
+      background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.18) 0,rgba(255,255,255,0.18) 3px,rgba(0,0,0,0.25) 3px,rgba(0,0,0,0.25) 6px);
+      border-radius:3px 0 0 3px;
+    }
+    #pbLearnOverlay .pb-fb-samples { display:flex; gap:6px; margin-top:12px; }
+    #pbLearnOverlay .pb-fb-sample {
+      width:44px; height:56px; border-radius:8px;
+      border:1.5px solid rgba(255,255,255,0.08);
+      display:flex; align-items:center; justify-content:center; font-size:18px;
+    }
+
+    /* ── Hologram pyramid visual ── */
+    #pbLearnOverlay .pb-pyr {
+      width:clamp(120px,18vh,160px); height:clamp(120px,18vh,160px);
+      background:rgba(52,211,153,0.04); border:1.5px solid rgba(52,211,153,0.3);
+      border-radius:6px;
+      display:grid; grid-template-columns:1fr 1fr 1fr; grid-template-rows:1fr 1fr 1fr;
+      overflow:hidden; animation:pbHoloPulse 3s ease-in-out infinite;
+      box-shadow:0 0 30px rgba(52,211,153,0.12);
+    }
+    #pbLearnOverlay .pb-pc {
+      border:.5px solid rgba(52,211,153,0.1);
+      display:flex; align-items:center; justify-content:center;
+      font-size:clamp(14px,2.2vh,20px);
+    }
+    #pbLearnOverlay .pb-pc-top    { grid-column:2;grid-row:1 }
+    #pbLearnOverlay .pb-pc-bot    { grid-column:2;grid-row:3;transform:rotate(180deg) }
+    #pbLearnOverlay .pb-pc-left   { grid-column:1;grid-row:2;transform:rotate(90deg) }
+    #pbLearnOverlay .pb-pc-right  { grid-column:3;grid-row:2;transform:rotate(-90deg) }
+    #pbLearnOverlay .pb-pc-ctr    {
+      grid-column:2;grid-row:2;background:rgba(0,0,0,0.5);
+      border:1px solid rgba(52,211,153,0.35);font-size:12px;
+      color:rgba(52,211,153,0.7);font-weight:700;
+    }
+    #pbLearnOverlay .pb-holo-facts { display:flex; flex-direction:column; gap:6px; margin-top:10px; width:100%; max-width:200px; }
+    #pbLearnOverlay .pb-holo-fact {
+      display:flex; align-items:center; gap:8px; padding:7px 11px;
+      background:rgba(52,211,153,0.07); border:1px solid rgba(52,211,153,0.15);
+      border-radius:9px; font-size:11px; color:rgba(255,255,255,0.6);
+    }
+    #pbLearnOverlay .pb-holo-fact span { font-size:14px; flex-shrink:0; }
+
+    @media (max-width:640px),(orientation:portrait) {
+      #pbLearnOverlay .pb-body { grid-template-columns:1fr; padding:12px 20px; }
+      #pbLearnOverlay .pb-visual-col { border-right:none; border-bottom:1px solid rgba(255,255,255,0.06); padding:0 0 16px; height:auto; }
+      #pbLearnOverlay .pb-steps-col  { padding:12px 0 0; }
+    }
+  </style>
+
+  <div class="pb-blob" id="pbBlob1" style="width:600px;height:600px;top:-200px;left:-200px"></div>
+  <div class="pb-blob" id="pbBlob2" style="width:400px;height:400px;bottom:-120px;right:-120px;animation-delay:-7s"></div>
+
+  <div class="pb-inner">
+    <!-- Header -->
+    <div class="pb-hdr">
+      <button class="pb-back" id="pbLearnBack">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        Kembali
+      </button>
+      <span class="pb-icon-big" id="pbLearnIcon">📷</span>
+      <div class="pb-eyebrow" id="pbLearnEyebrow">Mode</div>
+      <h1 class="pb-title" id="pbLearnTitle">–</h1>
+      <p class="pb-sub" id="pbLearnSub">–</p>
+    </div>
+
+    <!-- Body -->
+    <div class="pb-body">
+      <div class="pb-visual-col" id="pbLearnVisual"></div>
+      <div class="pb-steps-col">
+        <div class="pb-steps-label">Cara Kerja</div>
+        <div class="pb-steps-list" id="pbLearnSteps"></div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="pb-ftr">
+      <button class="pb-btn-continue" id="pbLearnContinue">Mulai →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  /* ── Learn content definitions ── */
+  var LEARN_DATA = {
+    flipbook: {
+      blob1: '#6d28d9', blob2: '#2563eb',
+      bg: 'linear-gradient(135deg,#0d0d1a 0%,#1a1030 50%,#0d1a2e 100%)',
+      accentColor: '#a78bfa', accentBg: 'rgba(124,58,237,0.18)', accentBorder: 'rgba(124,58,237,0.4)',
+      stepGrad: 'linear-gradient(135deg,#7c3aed,#2563eb)',
+      contBg: 'linear-gradient(135deg,#7c3aed,#2563eb)', contShadow: '0 6px 28px rgba(124,58,237,0.45)',
+      icon: '📖', eyebrow: 'Produk Eksklusif',
+      titleHtml: 'Print <span style="background:linear-gradient(135deg,#a78bfa,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Flipbook</span>',
+      sub: 'Ubah momen foto strip jadi buku kecil yang bisa di-flip! Seperti animasi di ujung jari.',
+      visualHtml: '<div class="pb-fb3d"><div class="pb-fpm">📷</div><div class="pb-fpm">🤸</div><div class="pb-fpm">😄</div><div class="pb-fpm">⭐</div></div>'
+        + '<div class="pb-visual-caption">Buku kecil dari foto-fotomu</div>'
+        + '<div class="pb-fb-samples">'
+        + '<div class="pb-fb-sample" style="background:linear-gradient(135deg,#3b0764,#1e3a8a)">🤸</div>'
+        + '<div class="pb-fb-sample" style="background:linear-gradient(135deg,#14532d,#065f46)">💃</div>'
+        + '<div class="pb-fb-sample" style="background:linear-gradient(135deg,#7c2d12,#78350f)">🫶</div>'
+        + '<div class="pb-fb-sample" style="background:linear-gradient(135deg,#1e1b4b,#312e81)">🥳</div>'
+        + '</div>',
+      steps: [
+        { icon:'📸', title:'Foto Berurutan',  text:'Ambil beberapa foto dengan gerakan berbeda. Sistem mengurutkannya otomatis.' },
+        { icon:'🖨️', title:'Cetak Otomatis', text:'Foto dicetak pada kertas khusus flipbook dengan ukuran dan urutan yang benar.' },
+        { icon:'📖', title:'Bawa Pulang!',    text:'Flipbook dijilid rapi dan siap di-flip. Kenangan bergerak di tanganmu!' },
+      ],
+      contLabel: 'Mulai Foto →',
+    },
+    hologram: {
+      blob1: '#065f46', blob2: '#0369a1',
+      bg: 'linear-gradient(135deg,#0d0d1a 0%,#0d1a14 50%,#0d1a2e 100%)',
+      accentColor: '#34d399', accentBg: 'rgba(16,185,129,0.12)', accentBorder: 'rgba(16,185,129,0.35)',
+      stepGrad: 'linear-gradient(135deg,#065f46,#0369a1)',
+      contBg: 'linear-gradient(135deg,#065f46,#0369a1)', contShadow: '0 6px 28px rgba(6,95,70,0.45)',
+      icon: '🔮', eyebrow: 'Teknologi Unik',
+      titleHtml: 'Foto Kamu jadi <span style="background:linear-gradient(135deg,#34d399,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Hologram 3D</span>',
+      sub: 'Fotomu ditampilkan sebagai hologram melayang di dalam piramida kaca. Efek visual yang memukau!',
+      visualHtml: '<div class="pb-pyr">'
+        + '<div class="pb-pc"></div><div class="pb-pc pb-pc-top">😄</div><div class="pb-pc"></div>'
+        + '<div class="pb-pc pb-pc-left">😄</div><div class="pb-pc pb-pc-ctr">✨</div><div class="pb-pc pb-pc-right">😄</div>'
+        + '<div class="pb-pc"></div><div class="pb-pc pb-pc-bot">😄</div><div class="pb-pc"></div>'
+        + '</div>'
+        + '<div class="pb-visual-caption">Tampilan 4 panel dari atas piramida</div>'
+        + '<div class="pb-holo-facts">'
+        + '<div class="pb-holo-fact"><span>🔺</span> Piramida plastik bening / akrilik</div>'
+        + '<div class="pb-holo-fact"><span>💡</span> Terbaik di ruangan gelap / remang</div>'
+        + '<div class="pb-holo-fact"><span>📐</span> Ukuran menyesuaikan layar</div>'
+        + '</div>',
+      steps: [
+        { icon:'📸', title:'Ambil Foto',      text:'Foto bebas, pose dan ekspresi — semakin ekspresif semakin keren!' },
+        { icon:'🖥️', title:'Proses 4 Panel', text:'Foto diproses jadi format 4-panel khusus untuk efek hologram piramida.' },
+        { icon:'🔮', title:'Tampil Hologram', text:'Letakkan piramida di atas layar — foto melayang seperti hologram sungguhan!' },
+      ],
+      contLabel: 'Mulai Foto →',
+    },
+  };
+
+  /* ── Keywords that trigger the overlay (case-insensitive, partial match) ── */
+  var LEARN_KEYWORDS = {
+    hologram: 'hologram',
+    flipbook: 'flipbook',
+  };
+
+  var overlay      = document.getElementById('pbLearnOverlay');
+  var blob1        = document.getElementById('pbBlob1');
+  var blob2        = document.getElementById('pbBlob2');
+  var backBtn      = document.getElementById('pbLearnBack');
+  var continueBtn  = document.getElementById('pbLearnContinue');
+
+  var pendingClick   = null;  // { element, x, y }
+  var bypassActive   = false; // prevents re-interception on re-fired click
+
+  /* ── Detect learn type from button text ── */
+  function detectType(text) {
+    var t = text.toLowerCase();
+    for (var key in LEARN_KEYWORDS) {
+      if (t.indexOf(LEARN_KEYWORDS[key]) !== -1) return key;
+    }
+    return null;
+  }
+
+  /* ── Populate & open overlay ── */
+  function openLearn(type) {
+    var d = LEARN_DATA[type];
+    if (!d) return;
+
+    overlay.style.background = d.bg;
+    blob1.style.background = d.blob1;
+    blob2.style.background = d.blob2;
+
+    document.getElementById('pbLearnIcon').textContent   = d.icon;
+
+    var ey = document.getElementById('pbLearnEyebrow');
+    ey.textContent    = d.eyebrow;
+    ey.style.background = d.accentBg;
+    ey.style.border     = '1px solid ' + d.accentBorder;
+    ey.style.color      = d.accentColor;
+
+    document.getElementById('pbLearnTitle').innerHTML = d.titleHtml;
+    document.getElementById('pbLearnSub').textContent = d.sub;
+    document.getElementById('pbLearnVisual').innerHTML = d.visualHtml;
+
+    var stepsEl = document.getElementById('pbLearnSteps');
+    stepsEl.innerHTML = '';
+    d.steps.forEach(function(s, i) {
+      var div = document.createElement('div');
+      div.className = 'pb-step';
+      div.style.animationDelay = (i * 0.07) + 's';
+      div.innerHTML = '<div class="pb-step-n" style="background:' + d.stepGrad + '">' + (i+1) + '</div>'
+        + '<div class="pb-step-ico">' + s.icon + '</div>'
+        + '<div><div class="pb-step-title">' + s.title + '</div>'
+        + '<p class="pb-step-text">' + s.text + '</p></div>';
+      stepsEl.appendChild(div);
+    });
+
+    continueBtn.textContent  = d.contLabel;
+    continueBtn.style.background  = d.contBg;
+    continueBtn.style.boxShadow   = d.contShadow;
+
+    overlay.style.display = 'flex';
+    // Force reflow so animation fires
+    overlay.offsetHeight; // eslint-disable-line no-unused-expressions
+  }
+
+  function closeLearn() {
+    overlay.style.display = 'none';
+  }
+
+  backBtn.onclick = function() {
+    closeLearn();
+    pendingClick = null;
+  };
+
+  continueBtn.onclick = function() {
+    closeLearn();
+    if (pendingClick) {
+      var el = pendingClick.element;
+      pendingClick = null;
+      bypassActive = true;
+      el.click();
+      bypassActive = false;
+    }
+  };
+
+  /* ── Intercept clicks in capture phase ── */
+  document.addEventListener('click', function(e) {
+    if (bypassActive) return;
+
+    // Walk up from target to find a Quasar button
+    var el = e.target;
+    var btn = null;
+    while (el && el !== document.body) {
+      if (el.tagName === 'BUTTON' || (el.classList && el.classList.contains('q-btn'))) {
+        btn = el;
+        break;
+      }
+      el = el.parentElement;
+    }
+    if (!btn) return;
+
+    var text = btn.textContent || btn.innerText || '';
+    var type = detectType(text);
+    if (!type) return;
+
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    pendingClick = { element: btn };
+    openLearn(type);
+  }, true); // capture phase — fires before Vue handlers
+
+})();
+</script>
+
+
+<!-- ═══════════════════════════════════════════════════════════════
+     BOOMERANG RECORDING PROGRESS BAR
+     Shown during video capture when boomerang is enabled.
+═══════════════════════════════════════════════════════════════ -->
+<div id="pbRecordingOverlay" style="
+  display:none; position:fixed; inset:0; z-index:10000;
+  pointer-events:none;
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+">
+  <style>
+    #pbRecordingOverlay .pb-rec-bar-wrap {
+      position:absolute; bottom:0; left:0; right:0;
+      height:6px; background:rgba(255,255,255,0.15);
+    }
+    #pbRecordingOverlay .pb-rec-bar {
+      height:100%; width:0%;
+      background:linear-gradient(90deg,#ef4444,#f97316,#eab308);
+      transition:none;
+      border-radius:0 3px 3px 0;
+      box-shadow:0 0 12px rgba(239,68,68,0.7);
+    }
+    #pbRecordingOverlay .pb-rec-badge {
+      position:absolute; top:16px; left:50%; transform:translateX(-50%);
+      background:rgba(0,0,0,0.72); backdrop-filter:blur(8px);
+      border:1px solid rgba(239,68,68,0.5);
+      border-radius:20px; padding:7px 18px;
+      display:flex; align-items:center; gap:9px;
+      color:#fff; font-size:14px; font-weight:600; letter-spacing:.3px;
+      box-shadow:0 4px 20px rgba(0,0,0,0.4);
+      white-space:nowrap;
+    }
+    #pbRecordingOverlay .pb-rec-dot {
+      width:10px; height:10px; border-radius:50%;
+      background:#ef4444;
+      animation:pbRecPulse 0.8s ease-in-out infinite;
+      flex-shrink:0;
+    }
+    @keyframes pbRecPulse {
+      0%,100%{opacity:1;transform:scale(1)}
+      50%{opacity:0.4;transform:scale(0.7)}
+    }
+    #pbRecordingOverlay .pb-rec-timer {
+      font-size:13px; color:rgba(255,255,255,0.6); font-weight:400;
+    }
+  </style>
+
+  <div class="pb-rec-badge">
+    <div class="pb-rec-dot"></div>
+    <span>REC Boomerang</span>
+    <span class="pb-rec-timer" id="pbRecTimer">0.0s</span>
+  </div>
+  <div class="pb-rec-bar-wrap">
+    <div class="pb-rec-bar" id="pbRecBar"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  var overlay = document.getElementById('pbRecordingOverlay');
+  var bar     = document.getElementById('pbRecBar');
+  var timerEl = document.getElementById('pbRecTimer');
+  var rafId   = null;
+  var startTime = null;
+  var totalMs   = 0;
+
+  function startRecordingUI(durationSec) {
+    totalMs   = durationSec * 1000;
+    startTime = performance.now();
+    overlay.style.display = 'block';
+    bar.style.width = '0%';
+    timerEl.textContent = '0.0s';
+    if (rafId) cancelAnimationFrame(rafId);
+    tick();
+  }
+
+  function tick() {
+    var elapsed = performance.now() - startTime;
+    var pct  = Math.min(elapsed / totalMs * 100, 100);
+    var secs = Math.min(elapsed / 1000, totalMs / 1000);
+    bar.style.width = pct + '%';
+    timerEl.textContent = secs.toFixed(1) + 's';
+    if (pct < 100) rafId = requestAnimationFrame(tick);
+  }
+
+  function stopRecordingUI() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    overlay.style.display = 'none';
+    bar.style.width = '0%';
+  }
+
+  var es = null;
+  var seenCapture = false;
+
+  function closeSSE() {
+    if (es) { es.close(); es = null; }
+    seenCapture = false;
+  }
+
+  function openSSE() {
+    if (es) return;
+    seenCapture = false;
+    /* Use native EventSource to bypass the Vue SSE proxy (which blocks target=present for video) */
+    es = new (window._NativeEventSource || EventSource)('/api/sse');
+
+    es.addEventListener('ProcessStateinfo', function(e) {
+      try {
+        var data = JSON.parse(e.data);
+        var target = data.target;
+        var jm     = data.jobmodel;
+        if (!jm) return;
+
+        var procCfg    = jm.configuration_set && jm.configuration_set.processing;
+        var isBoomerang= procCfg && procCfg.boomerang;
+        var vidDur     = procCfg && procCfg.video_duration;
+
+        if (target === 'capture' && jm.typ === 'video' && isBoomerang && vidDur) {
+          seenCapture = true;
+          startRecordingUI(vidDur);
+        } else if (seenCapture) {
+          if (target === 'completed') {
+            /* Video is processing (boomerang step) — stop recording bar, keep SSE open */
+            stopRecordingUI();
+          } else if ((target === 'present' || target === 'finished') && jm.present_mediaitem_id) {
+            stopRecordingUI();
+            /* Clear thumbnail strip so it doesn't compete with the item presenter */
+            if (window._pbClearStrip) window._pbClearStrip();
+            /* Navigate Vue Router to item presenter so the boomerang video is shown fullscreen */
+            var newHash = '#/itempresenter/' + jm.present_mediaitem_id;
+            if (window.location.hash !== newHash) {
+              window.location.hash = newHash;
+            }
+            closeSSE();
+          } else {
+            stopRecordingUI();
+            closeSSE();
+          }
+        }
+        /* If seenCapture is false and target !== 'capture', just wait (counting phase) */
+      } catch(_) {}
+    });
+
+    es.onerror = function() {
+      stopRecordingUI();
+      closeSSE();
+    };
+  }
+
+  document.addEventListener('click', function() {
+    if (!es) openSSE();
+  }, true);
+
+})();
+</script>
+
+
+</body></html>

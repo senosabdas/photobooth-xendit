@@ -33,6 +33,10 @@ class UiTrigger(BaseModel):
         default=Color("#196cb0"),
         description="Custom color for the button.",
     )
+    group: str = Field(
+        default="",
+        description="Category label for grouping this layout option in the picker. Leave empty for no grouping.",
+    )
 
 
 class KeyboardTrigger(BaseModel):

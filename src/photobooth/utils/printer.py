@@ -1,8 +1,11 @@
+import logging
 import subprocess
 import sys
 import time
 from dataclasses import dataclass
 from enum import StrEnum
+
+logger = logging.getLogger(__name__)
 
 
 class PrinterStatus(StrEnum):
@@ -99,6 +102,45 @@ def get_printer_status_windows(printer_name):
 # -------------------------
 # Unified API
 # -------------------------
+def get_printers() -> list[str]:
+    """Return list of installed printer names on the current platform."""
+    try:
+        if sys.platform == "win32":
+            return _get_printers_windows()
+        elif sys.platform in ("linux", "darwin"):
+            return _get_printers_unix()
+    except Exception as exc:
+        logger.warning(f"could not enumerate printers: {exc}")
+
+    return []
+
+
+def _get_printers_windows() -> list[str]:
+    import win32print
+
+    printers = win32print.EnumPrinters(
+        win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS,
+        None,
+        2,
+    )
+    return [p["pPrinterName"] for p in printers]
+
+
+def _get_printers_unix() -> list[str]:
+    output = subprocess.check_output(
+        ["lpstat", "-a"],
+        text=True,
+        stderr=subprocess.STDOUT,
+        env={"LANG": "C", "LC_ALL": "C"},
+    )
+    printers = []
+    for line in output.splitlines():
+        parts = line.split()
+        if parts:
+            printers.append(parts[0])
+    return printers
+
+
 def get_printer_status(printer_name):
     if sys.platform == "win32":
         return get_printer_status_windows(printer_name)

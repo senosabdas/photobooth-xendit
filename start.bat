@@ -23,6 +23,11 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
+:: Kill any process already using port 8000
+echo [INFO] Checking port 8000...
+powershell -Command "Get-Process -Id (Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue).OwningProcess -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue"
+echo [INFO] Port 8000 cleared.
+
 :: Start the app
 echo [INFO] Starting Photobooth App on http://localhost:8000
 echo [INFO] Press Ctrl+C to stop.

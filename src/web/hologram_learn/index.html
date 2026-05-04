@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hologram Foto – Lihat Contoh</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #0d1a14 50%, #0d1a2e 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+    }
+    body::before, body::after {
+      content: ''; position: fixed; border-radius: 50%;
+      filter: blur(80px); opacity: 0.18; pointer-events: none;
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    body::before { width:600px;height:600px;background:#065f46;top:-200px;left:-200px; }
+    body::after  { width:400px;height:400px;background:#0369a1;bottom:-100px;right:-100px;animation-delay:-7s; }
+    @keyframes drift { from{transform:translate(0,0)scale(1);} to{transform:translate(30px,20px)scale(1.08);} }
+
+    /* ── BACK & DEV ── */
+    .back-link {
+      position: fixed; top: 20px; left: 20px; z-index: 20;
+      display: flex; align-items: center; gap: 6px;
+      color: rgba(255,255,255,0.5); font-size: 14px; text-decoration: none;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: #fff; }
+    .back-link svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+
+    .dev-badge {
+      display: none;
+      position: fixed; top: 16px; right: 16px; z-index: 20;
+      background: rgba(255,165,0,0.15); border: 1px solid rgba(255,165,0,0.35);
+      border-radius: 8px; padding: 4px 10px;
+      font-size: 11px; color: #fbbf24; font-weight: 700; letter-spacing: 0.5px;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      padding: 72px 24px 40px;
+      text-align: center; max-width: 680px; margin: 0 auto;
+    }
+    .hero-icon { font-size: 64px; display: block; margin-bottom: 14px; }
+    .hero-eyebrow {
+      display: inline-block;
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35);
+      border-radius: 20px; padding: 4px 14px;
+      font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: #34d399; margin-bottom: 14px;
+    }
+    .hero-title { font-size: 36px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.15; margin-bottom: 14px; }
+    .hero-title span { background: linear-gradient(135deg,#34d399,#60a5fa); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+    .hero-sub { font-size: 15px; color: rgba(255,255,255,0.5); line-height: 1.65; max-width: 500px; margin: 0 auto; }
+
+    /* ── SECTION ── */
+    .section { padding: 28px 24px; max-width: 780px; margin: 0 auto; }
+    .section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      color: rgba(255,255,255,0.3); margin-bottom: 18px; text-align: center;
+    }
+
+    /* ── HOLOGRAM PYRAMID ── */
+    .holo-showcase {
+      display: flex; align-items: center; justify-content: center;
+      gap: 28px; flex-wrap: wrap; margin-bottom: 36px;
+    }
+
+    /* Pyramid top-view grid */
+    .pyramid-view {
+      flex-shrink: 0;
+    }
+    .pyr-grid {
+      width: 170px; height: 170px;
+      background: rgba(52,211,153,0.04);
+      border: 1.5px solid rgba(52,211,153,0.3);
+      border-radius: 6px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      overflow: hidden;
+      animation: holoPulse 3s ease-in-out infinite;
+      box-shadow: 0 0 30px rgba(52,211,153,0.12);
+    }
+    @keyframes holoPulse {
+      0%,100% { box-shadow: 0 0 20px rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.3); }
+      50%      { box-shadow: 0 0 40px rgba(52,211,153,0.4);  border-color: rgba(52,211,153,0.6); }
+    }
+    .pc { border: 0.5px solid rgba(52,211,153,0.12); display:flex; align-items:center; justify-content:center; font-size:22px; }
+    .pc-top    { grid-column:2;grid-row:1; }
+    .pc-bottom { grid-column:2;grid-row:3; transform:rotate(180deg); }
+    .pc-left   { grid-column:1;grid-row:2; transform:rotate(90deg); }
+    .pc-right  { grid-column:3;grid-row:2; transform:rotate(-90deg); }
+    .pc-center {
+      grid-column:2;grid-row:2;
+      background:rgba(0,0,0,0.5);
+      border:1px solid rgba(52,211,153,0.35);
+      font-size:14px; color:rgba(52,211,153,0.7);
+      font-weight:700;
+    }
+    .pyr-caption { text-align:center; font-size:10px; color:rgba(255,255,255,0.3); margin-top:6px; }
+
+    .holo-info { max-width: 300px; }
+    .holo-info p { font-size:14px; line-height:1.7; color:rgba(255,255,255,0.6); margin-bottom:12px; }
+    .holo-fact {
+      display:flex; align-items:center; gap:10px;
+      padding: 9px 13px;
+      background: rgba(52,211,153,0.07);
+      border: 1px solid rgba(52,211,153,0.18);
+      border-radius: 10px; margin-bottom: 8px;
+      font-size: 12px; color: rgba(255,255,255,0.65);
+    }
+    .holo-fact span { font-size:16px; flex-shrink:0; }
+
+    /* ── HOW IT WORKS ── */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px; margin-bottom: 28px;
+    }
+    .step {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px; padding: 20px 16px; text-align: center;
+    }
+    .step-n {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg,#065f46,#0369a1);
+      font-size: 13px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 10px;
+    }
+    .step i { font-size: 26px; display: block; margin-bottom: 8px; font-style: normal; }
+    .step h4 { font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    .step p  { font-size: 11px; color: rgba(255,255,255,0.4); line-height: 1.55; }
+
+    /* ── TIPS ── */
+    .tips-box {
+      background: rgba(52,211,153,0.05);
+      border: 1px solid rgba(52,211,153,0.15);
+      border-radius: 14px; padding: 18px 22px;
+      margin-bottom: 8px;
+    }
+    .tips-title { font-size: 13px; font-weight: 700; color: #34d399; margin-bottom: 10px; }
+    .tips-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .tips-list li { font-size: 12px; color: rgba(255,255,255,0.55); }
+
+    /* ── CTA ── */
+    .cta-area {
+      text-align: center; padding: 16px 24px 56px;
+      max-width: 400px; margin: 0 auto;
+    }
+    .price-display { font-size: 13px; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+    .price-big {
+      font-size: 32px; font-weight: 900;
+      background: linear-gradient(135deg,#34d399,#60a5fa);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      margin-bottom: 20px; display: block;
+    }
+    .btn {
+      width:100%; padding:16px; border:none; border-radius:14px;
+      font-size:17px; font-weight:700; cursor:pointer;
+      transition:opacity 0.15s,transform 0.1s; letter-spacing:0.2px;
+    }
+    .btn:active:not(:disabled) { transform:scale(0.98); }
+    .btn:disabled { opacity:0.4; cursor:default; }
+    .btn-primary {
+      background: linear-gradient(135deg,#065f46,#0369a1); color:#fff;
+      box-shadow: 0 6px 28px rgba(6,95,70,0.4);
+    }
+    .btn-primary:hover:not(:disabled) { opacity:0.9; }
+    .btn-bypass {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,165,0,0.45);
+      color: #fbbf24; font-size:14px; padding:12px; margin-top:10px;
+    }
+    .btn-bypass:hover:not(:disabled) { background:rgba(255,165,0,0.12); }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset:0; z-index:200;
+      background: rgba(0,0,0,0.75);
+      align-items:center; justify-content:center; padding:24px;
+      animation: fadeIn 0.2s ease;
+    }
+    .modal-overlay.open { display:flex; }
+    @keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+
+    .modal-box {
+      background: #16162a;
+      border: 1px solid rgba(52,211,153,0.15);
+      border-radius: 24px; padding: 32px 28px 28px;
+      width:100%; max-width:360px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      position:relative; text-align:center;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
+
+    .modal-close {
+      position:absolute; top:16px; right:16px;
+      background:rgba(255,255,255,0.08); border:none;
+      color:rgba(255,255,255,0.5); width:30px;height:30px;
+      border-radius:50%; font-size:16px; cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      transition:background 0.15s,color 0.15s;
+    }
+    .modal-close:hover { background:rgba(255,255,255,0.15); color:#fff; }
+
+    .modal-title { font-size:18px; font-weight:800; margin-bottom:4px; }
+    .modal-sub { font-size:13px; color:rgba(255,255,255,0.45); margin-bottom:20px; }
+
+    .dur-row {
+      display:flex;align-items:center;justify-content:center;
+      gap:14px; margin-bottom:8px;
+    }
+    .dur-btn {
+      width:38px;height:38px;border-radius:50%;
+      border:1.5px solid rgba(52,211,153,0.2);
+      background:rgba(52,211,153,0.07);color:#fff;
+      font-size:20px;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      transition:background 0.15s;
+    }
+    .dur-btn:hover { background:rgba(52,211,153,0.15); }
+    .dur-val { font-size:36px;font-weight:900;color:#34d399;line-height:1; }
+    .dur-unit-lbl { font-size:11px;color:rgba(255,255,255,0.4); }
+    .dur-total { font-size:22px;font-weight:800;color:#fff;margin-bottom:4px; }
+    .dur-hint  { font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:16px; }
+
+    .qr-area { display:none; margin-bottom:16px; }
+    .qr-area.show { display:block; animation:fadeIn 0.3s ease; }
+    .qr-img-wrap { background:#fff;border-radius:12px;padding:12px;display:inline-block;margin-bottom:8px; }
+    .qr-img-wrap img { display:block;width:170px;height:170px;border-radius:6px; }
+    .qr-hint { font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:8px; }
+    .qr-status { font-size:13px;font-weight:600;color:rgba(255,255,255,0.55); }
+
+    .spinner { display:inline-block;width:12px;height:12px;
+      border:2px solid rgba(255,255,255,0.2);border-top-color:#34d399;
+      border-radius:50%;animation:spin 0.9s linear infinite;
+      vertical-align:middle;margin-right:5px; }
+    @keyframes spin { to{transform:rotate(360deg);} }
+
+    .btn-pay-modal {
+      background:linear-gradient(135deg,#065f46,#0369a1);color:#fff;
+      box-shadow:0 4px 18px rgba(6,95,70,0.4);
+    }
+    .btn-pay-modal:hover:not(:disabled) { opacity:0.9; }
+  </style>
+</head>
+<body>
+
+  <a class="back-link" href="/select">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    Kembali
+  </a>
+  <div class="dev-badge" id="devBadge">⚠️ DEV MODE</div>
+
+  <!-- HERO -->
+  <div class="hero">
+    <span class="hero-icon">🔮</span>
+    <div class="hero-eyebrow">Teknologi Unik</div>
+    <h1 class="hero-title">Foto Kamu jadi<br><span>Hologram 3D</span></h1>
+    <p class="hero-sub">Fotomu ditampilkan sebagai hologram melayang di dalam piramida kaca. Efek visual yang memukau dan tidak akan terlupakan!</p>
+  </div>
+
+  <!-- PENJELASAN -->
+  <div class="section">
+    <div class="section-label">✦ Bagaimana Cara Kerjanya?</div>
+    <div class="holo-showcase">
+      <div class="pyramid-view">
+        <div class="pyr-grid">
+          <div class="pc"></div>
+          <div class="pc pc-top">😄</div>
+          <div class="pc"></div>
+          <div class="pc pc-left">😄</div>
+          <div class="pc pc-center">✨</div>
+          <div class="pc pc-right">😄</div>
+          <div class="pc"></div>
+          <div class="pc pc-bottom">😄</div>
+          <div class="pc"></div>
+        </div>
+        <div class="pyr-caption">Tampilan layar 4 panel (dari atas)</div>
+      </div>
+      <div class="holo-info">
+        <p>Foto kamu ditampilkan di <strong style="color:#34d399">4 sisi layar sekaligus</strong>, lalu dicerminkan oleh piramida transparan yang diletakkan di atas layar.</p>
+        <div class="holo-fact"><span>🔺</span> Piramida dari plastik bening / akrilik</div>
+        <div class="holo-fact"><span>💡</span> Terbaik di ruangan gelap / cahaya redup</div>
+        <div class="holo-fact"><span>📐</span> Ukuran menyesuaikan layar yang tersedia</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="section">
+    <div class="section-label">✦ Proses Pembuatan</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-n">1</div>
+        <i>📸</i>
+        <h4>Ambil Foto</h4>
+        <p>Foto diambil dengan pose dan ekspresi bebas. Semakin ekspresif, semakin keren hasilnya!</p>
+      </div>
+      <div class="step">
+        <div class="step-n">2</div>
+        <i>🖥️</i>
+        <h4>Proses 4 Panel</h4>
+        <p>Foto diproses menjadi format khusus 4-panel yang dioptimalkan untuk efek hologram piramida.</p>
+      </div>
+      <div class="step">
+        <div class="step-n">3</div>
+        <i>🔮</i>
+        <h4>Tampil Hologram</h4>
+        <p>Letakkan piramida di atas layar — foto kamu melayang di tengah seperti hologram sungguhan!</p>
+      </div>
+    </div>
+
+    <!-- Tips -->
+    <div class="tips-box">
+      <div class="tips-title">💡 Tips untuk Hasil Terbaik</div>
+      <ul class="tips-list">
+        <li>✓ &nbsp;Gunakan latar belakang gelap agar hologram terlihat tajam</li>
+        <li>✓ &nbsp;Pakai pakaian berwarna cerah untuk kontras yang bagus</li>
+        <li>✓ &nbsp;Matikan lampu sekitar saat melihat hologram</li>
+        <li>✓ &nbsp;Foto portrait (vertikal) bekerja paling baik</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div class="cta-area">
+    <div class="price-display" id="priceDisplay">Mulai dari</div>
+    <span class="price-big" id="priceBig">Rp&nbsp;–</span>
+    <button class="btn btn-primary" id="btnMulai">Mulai &amp; Bayar →</button>
+    <button class="btn btn-bypass" id="btnBypass" style="display:none" onclick="doBypass()">⚡ Bypass Pembayaran (Dev)</button>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="modal-overlay" id="payModal">
+    <div class="modal-box">
+      <button class="modal-close" id="modalClose">✕</button>
+
+      <div class="modal-title">🔮 Pembayaran Hologram</div>
+      <div class="modal-sub" id="modalSub">Pilih durasi sesimu</div>
+
+      <div id="durWrap">
+        <div class="dur-row">
+          <button class="dur-btn" id="btnMinus">−</button>
+          <div style="text-align:center">
+            <div class="dur-val" id="durVal">2</div>
+            <div class="dur-unit-lbl">menit</div>
+          </div>
+          <button class="dur-btn" id="btnPlus">+</button>
+        </div>
+        <div class="dur-total" id="durTotal">Rp&nbsp;–</div>
+        <div class="dur-hint"  id="durHint"></div>
+      </div>
+
+      <div class="qr-area" id="qrArea">
+        <div class="qr-img-wrap"><img id="qrImg" src="" alt="QR QRIS"/></div>
+        <div class="qr-hint">Scan dengan GoPay, OVO, DANA, BCA Mobile</div>
+        <div class="qr-status" id="qrStatus"><span class="spinner"></span>Menunggu pembayaran...</div>
+      </div>
+
+      <button class="btn btn-pay-modal" id="btnPayModal">Bayar dengan QRIS →</button>
+    </div>
+  </div>
+
+  <script>
+    var featureId = new URLSearchParams(window.location.search).get('feature_id') || '';
+    var feature   = null;
+    var unitPrice = 0;
+    var unitMins  = 2;
+    var qty       = 1;
+    var pollTimer = null;
+
+    function fmt(p) { return 'Rp\u00a0' + p.toLocaleString('id-ID'); }
+    function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+    async function loadFeature() {
+      try {
+        var res = await fetch('/api/config');
+        var cfg = await res.json();
+        var features = (cfg.xendit && cfg.xendit.features) || [];
+        feature = featureId ? features.find(function(f){return f.id===featureId;}) : null;
+        if (!feature && features.length) feature = features[0];
+
+        if (cfg.xendit && cfg.xendit.dev_bypass_payment) {
+          document.getElementById('devBadge').style.display = 'inline-block';
+          document.getElementById('btnBypass').style.display = 'block';
+        }
+
+        if (feature) {
+          unitPrice = feature.price || 0;
+          unitMins  = feature.duration_unit_minutes > 0 ? feature.duration_unit_minutes : (feature.duration_minutes || 2);
+
+          if (!feature.duration_unit_minutes) {
+            document.getElementById('priceBig').textContent = fmt(unitPrice);
+            document.getElementById('priceDisplay').textContent = 'Harga sesi ' + unitMins + ' menit';
+          } else {
+            document.getElementById('priceBig').innerHTML = fmt(unitPrice) + ' <span style="font-size:14px;font-weight:500;-webkit-text-fill-color:rgba(255,255,255,0.4)">/ ' + unitMins + 'mnt</span>';
+            document.getElementById('priceDisplay').textContent = 'Harga per ' + unitMins + ' menit';
+          }
+        }
+      } catch(e) {}
+    }
+
+    document.getElementById('btnMulai').addEventListener('click', function() {
+      resetModal();
+      document.getElementById('payModal').classList.add('open');
+    });
+
+    document.getElementById('modalClose').addEventListener('click', function() {
+      stopPoll(); document.getElementById('payModal').classList.remove('open');
+    });
+    document.getElementById('payModal').addEventListener('click', function(e) {
+      if (e.target === this) { stopPoll(); this.classList.remove('open'); }
+    });
+
+    function resetModal() {
+      qty = 1; stopPoll();
+      document.getElementById('qrArea').classList.remove('show');
+      document.getElementById('btnPayModal').style.display = '';
+      document.getElementById('btnPayModal').disabled = false;
+      document.getElementById('btnPayModal').innerHTML = 'Bayar dengan QRIS →';
+      document.getElementById('qrStatus').style.color = 'rgba(255,255,255,0.55)';
+      document.getElementById('qrStatus').innerHTML = '<span class="spinner"></span>Menunggu pembayaran...';
+      document.getElementById('qrImg').src = '';
+      document.getElementById('qrImg').style.opacity = '1';
+      if (feature && feature.duration_unit_minutes > 0) {
+        document.getElementById('durWrap').style.display = '';
+        updateDurDisplay();
+        document.getElementById('modalSub').textContent = 'Pilih berapa menit sesi fotomu';
+      } else {
+        document.getElementById('durWrap').style.display = 'none';
+        document.getElementById('durTotal').textContent = fmt(unitPrice);
+        document.getElementById('modalSub').textContent = 'Sesi ' + unitMins + ' menit · ' + fmt(unitPrice);
+      }
+    }
+
+    function updateDurDisplay() {
+      document.getElementById('durVal').textContent   = unitMins * qty;
+      document.getElementById('durTotal').textContent = fmt(unitPrice * qty);
+      document.getElementById('durHint').textContent  = qty + ' × ' + fmt(unitPrice) + ' per ' + unitMins + ' mnt';
+    }
+
+    document.getElementById('btnMinus').addEventListener('click', function() {
+      if (qty > 1) { qty--; updateDurDisplay(); }
+    });
+    document.getElementById('btnPlus').addEventListener('click', function() {
+      if (qty < 30) { qty++; updateDurDisplay(); }
+    });
+
+    document.getElementById('btnPayModal').addEventListener('click', async function() {
+      var btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Membuat QR...';
+      try {
+        var fid = featureId || (feature && feature.id) || '';
+        var res = await fetch('/payment/session/create?feature_id=' + encodeURIComponent(fid) + '&quantity=' + qty, { method: 'POST' });
+        if (!res.ok) { var b = await res.json().catch(function(){return{};}); throw new Error(b.detail||'HTTP '+res.status); }
+        var data = await res.json();
+
+        document.getElementById('qrImg').src = data.qr_image;
+        document.getElementById('qrArea').classList.add('show');
+        document.getElementById('durWrap').style.display = 'none';
+        btn.style.display = 'none';
+
+        pollTimer = setInterval(async function() {
+          try {
+            var sr = await fetch('/payment/session/status/' + data.session_payment_id);
+            if (!sr.ok) return;
+            var sd = await sr.json();
+            if (sd.status === 'paid') {
+              stopPoll();
+              document.getElementById('qrImg').style.opacity = '0.25';
+              var st = document.getElementById('qrStatus');
+              st.style.color = '#4ade80';
+              st.innerHTML = '✓ Pembayaran berhasil! Memulai sesi...';
+              document.cookie = 'pb_session=' + sd.token + '; path=/; max-age=' + sd.remaining_seconds + '; SameSite=Lax';
+              setTimeout(function() { window.location.replace('/'); }, 1500);
+            }
+          } catch(e) {}
+        }, 3000);
+
+      } catch(err) {
+        btn.disabled = false;
+        btn.innerHTML = 'Bayar dengan QRIS →';
+        var st = document.getElementById('qrStatus');
+        st.style.color = '#f87171';
+        st.textContent = 'Gagal: ' + err.message;
+        document.getElementById('qrArea').classList.add('show');
+      }
+    });
+
+    async function doBypass() {
+      var btn = document.getElementById('btnBypass');
+      btn.disabled = true; btn.textContent = 'Membuat sesi...';
+      try {
+        var res = await fetch('/payment/session/bypass', { method: 'POST' });
+        if (!res.ok) { var b = await res.json().catch(function(){return{};}); throw new Error(b.detail||'HTTP '+res.status); }
+        var data = await res.json();
+        document.cookie = 'pb_session=' + data.token + '; path=/; max-age=' + data.remaining_seconds + '; SameSite=Lax';
+        window.location.replace('/');
+      } catch(e) {
+        btn.disabled = false;
+        btn.textContent = '⚡ Bypass Pembayaran (Dev)';
+      }
+    }
+
+    loadFeature();
+  </script>
+</body>
+</html>

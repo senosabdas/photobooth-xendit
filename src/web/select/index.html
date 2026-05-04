@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photobooth – Pilih Pengalaman</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+      padding: 32px 16px 200px; /* bottom pad for sticky bar */
+    }
+    body::before, body::after {
+      content: ''; position: fixed; border-radius: 50%;
+      filter: blur(80px); opacity: 0.22; pointer-events: none;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    body::before { width:500px;height:500px;background:#7c3aed;top:-150px;left:-150px; }
+    body::after  { width:400px;height:400px;background:#2563eb;bottom:-100px;right:-100px;animation-delay:-6s; }
+    @keyframes drift { from{transform:translate(0,0)scale(1);} to{transform:translate(40px,30px)scale(1.1);} }
+
+    /* Back button */
+    .back-link {
+      position: fixed; top: 20px; left: 20px;
+      display: flex; align-items: center; gap: 6px;
+      color: rgba(255,255,255,0.5); font-size: 14px;
+      text-decoration: none; z-index: 10; transition: color 0.15s;
+    }
+    .back-link:hover { color: #fff; }
+    .back-link svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+
+    /* Dev badge */
+    .dev-badge {
+      position: fixed; top: 16px; right: 16px; display: none;
+      background: rgba(255,165,0,0.15); border: 1px solid rgba(255,165,0,0.35);
+      border-radius: 8px; padding: 4px 10px;
+      font-size: 11px; color: #fbbf24; font-weight: 700; letter-spacing: 0.5px; z-index: 10;
+    }
+
+    .page-header { text-align: center; margin-top: 20px; margin-bottom: 36px; }
+    .page-logo { font-size: 46px; display: block; margin-bottom: 10px; }
+    .page-title { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .page-sub { font-size: 14px; color: rgba(255,255,255,0.45); }
+
+    /* Feature grid */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px; max-width: 860px; margin: 0 auto 16px;
+    }
+
+    /* Skeleton */
+    .skeleton-card {
+      background: rgba(255,255,255,0.05); border: 1.5px solid rgba(255,255,255,0.07);
+      border-radius: 22px; height: 240px; animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:0.8} }
+
+    /* Feature card — now a button-like element */
+    .feature-card {
+      background: rgba(255,255,255,0.05); border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 22px; overflow: hidden; cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+      text-decoration: none; color: inherit; display: block;
+      appearance: none; -webkit-appearance: none; width: 100%;
+      text-align: left;
+    }
+    .feature-card:hover {
+      border-color: rgba(124,58,237,0.6);
+      transform: translateY(-3px);
+      box-shadow: 0 10px 36px rgba(124,58,237,0.22);
+    }
+    .feature-card:active { transform: scale(0.98); }
+
+    .card-hero {
+      height: 110px; display: flex; align-items: center;
+      justify-content: center; font-size: 52px; position: relative;
+    }
+    .badge-popular {
+      position: absolute; top: 10px; right: 10px;
+      background: linear-gradient(135deg,#f59e0b,#ef4444);
+      color: #fff; font-size: 9px; font-weight: 800;
+      padding: 3px 9px; border-radius: 20px; letter-spacing: 0.5px;
+    }
+    .card-body { padding: 16px 18px 18px; }
+    .card-tag {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: rgba(255,255,255,0.35); margin-bottom: 6px;
+    }
+    .card-name { font-size: 18px; font-weight: 800; margin-bottom: 5px; }
+    .card-desc { font-size: 12px; color: rgba(255,255,255,0.45); line-height: 1.55; margin-bottom: 14px; }
+    .card-footer { display: flex; align-items: center; justify-content: flex-end; }
+    .btn-info {
+      padding: 8px 14px; border: 1px solid rgba(124,58,237,0.4);
+      border-radius: 10px; font-size: 11px; font-weight: 700;
+      background: rgba(124,58,237,0.12); color: #a78bfa;
+      white-space: nowrap; pointer-events: none;
+    }
+
+    /* ── STICKY PAY BAR ── */
+    .pay-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(13,13,26,0.92);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding: 16px 20px 20px;
+    }
+    .pay-bar-inner {
+      max-width: 860px; margin: 0 auto;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .pay-bar-info { flex: 1; min-width: 160px; }
+    .pay-bar-label { font-size: 11px; color: rgba(255,255,255,0.4); margin-bottom: 2px; }
+    .pay-bar-price {
+      font-size: 22px; font-weight: 900;
+      background: linear-gradient(135deg,#a78bfa,#60a5fa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .pay-bar-price .per { font-size: 12px; font-weight: 500; -webkit-text-fill-color: rgba(255,255,255,0.35); }
+    .pay-bar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn-pay-bar {
+      padding: 14px 28px; border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff;
+      box-shadow: 0 4px 20px rgba(124,58,237,0.4);
+      transition: opacity 0.15s, transform 0.1s; white-space: nowrap;
+    }
+    .btn-pay-bar:hover { opacity: 0.9; }
+    .btn-pay-bar:active { transform: scale(0.97); }
+    .btn-bypass-bar {
+      padding: 12px 18px; border: 1px solid rgba(255,165,0,0.45);
+      border-radius: 12px; font-size: 13px; font-weight: 700;
+      background: rgba(255,165,0,0.08); color: #fbbf24;
+      cursor: pointer; transition: background 0.15s; white-space: nowrap;
+    }
+    .btn-bypass-bar:hover { background: rgba(255,165,0,0.15); }
+
+    /* ── TUTORIAL MODAL ── */
+    .tut-overlay {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,0.8); align-items: center; justify-content: center;
+      padding: 20px; overflow-y: auto;
+    }
+    .tut-overlay.open { display: flex; }
+    @keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+    @keyframes slideUp { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
+
+    .tut-box {
+      background: #12122a; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 28px; width: 100%; max-width: 780px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      overflow: hidden; animation: slideUp 0.25s ease;
+      position: relative;
+    }
+
+    .tut-close {
+      position: absolute; top: 16px; right: 16px; z-index: 5;
+      background: rgba(255,255,255,0.08); border: none;
+      color: rgba(255,255,255,0.6); width: 34px; height: 34px;
+      border-radius: 50%; font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tut-close:hover { background: rgba(255,255,255,0.16); color: #fff; }
+
+    .tut-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 380px;
+    }
+    @media (max-width: 600px) {
+      .tut-layout { grid-template-columns: 1fr; }
+    }
+
+    /* Left visual column */
+    .tut-visual {
+      padding: 40px 28px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      border-right: 1px solid rgba(255,255,255,0.07);
+    }
+    @media (max-width: 600px) {
+      .tut-visual { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.07); padding: 32px 24px 24px; }
+    }
+
+    .tut-icon-wrap {
+      width: 100px; height: 100px; border-radius: 24px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 56px;
+    }
+
+    /* Photo layout preview grid */
+    .layout-preview { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 180px; }
+    .layout-preview.strip-layout { flex-direction: column; }
+    .layout-preview.grid-layout {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .layout-preview.single-layout { flex-direction: column; align-items: center; }
+
+    .lp-photo {
+      border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; background: rgba(255,255,255,0.05);
+    }
+    .lp-photo.tall  { height: 60px; }
+    .lp-photo.wide  { height: 50px; }
+    .lp-photo.big   { height: 120px; }
+    .lp-photo.small { height: 44px; }
+
+    .tut-caption {
+      font-size: 11px; color: rgba(255,255,255,0.3);
+      text-align: center; letter-spacing: 0.5px;
+    }
+
+    /* Right info column */
+    .tut-info { padding: 40px 32px 40px 28px; }
+    @media (max-width: 600px) { .tut-info { padding: 24px 24px 32px; } }
+
+    .tut-eyebrow {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.35);
+      border-radius: 20px; padding: 3px 12px;
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: #a78bfa; margin-bottom: 12px;
+    }
+
+    .tut-title { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 10px; line-height: 1.2; }
+    .tut-desc { font-size: 14px; color: rgba(255,255,255,0.55); line-height: 1.7; margin-bottom: 24px; }
+
+    .tut-steps-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      color: rgba(255,255,255,0.3); margin-bottom: 12px;
+    }
+    .tut-steps { display: flex; flex-direction: column; gap: 10px; }
+    .tut-step {
+      display: flex; align-items: flex-start; gap: 12px;
+    }
+    .tut-step-n {
+      flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      font-size: 11px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tut-step-body { padding-top: 3px; }
+    .tut-step-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+    .tut-step-text  { font-size: 12px; color: rgba(255,255,255,0.4); line-height: 1.5; }
+
+    /* ── PAYMENT MODAL ── */
+    .pay-overlay {
+      display: none; position: fixed; inset: 0; z-index: 300;
+      background: rgba(0,0,0,0.8); align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .pay-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+
+    .pay-box {
+      background: #16162a; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px; padding: 32px 28px 28px;
+      width: 100%; max-width: 360px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      position: relative; text-align: center;
+      animation: slideUp 0.25s ease;
+    }
+
+    .pay-close {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(255,255,255,0.08); border: none;
+      color: rgba(255,255,255,0.5); width: 30px; height: 30px;
+      border-radius: 50%; font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .pay-close:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+    .pay-modal-icon { font-size: 40px; margin-bottom: 8px; display: block; }
+    .pay-modal-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+    .pay-modal-sub { font-size: 13px; color: rgba(255,255,255,0.45); margin-bottom: 20px; }
+
+    .pay-price-big {
+      font-size: 34px; font-weight: 900;
+      background: linear-gradient(135deg,#a78bfa,#60a5fa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 4px; display: block;
+    }
+    .pay-duration-hint {
+      font-size: 12px; color: rgba(255,255,255,0.35); margin-bottom: 20px;
+    }
+
+    .dur-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 14px; margin-bottom: 8px;
+    }
+    .dur-btn {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.07); color: #fff;
+      font-size: 20px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .dur-btn:hover { background: rgba(255,255,255,0.15); }
+    .dur-val { font-size: 36px; font-weight: 900; color: #a78bfa; line-height: 1; }
+    .dur-unit-lbl { font-size: 11px; color: rgba(255,255,255,0.4); }
+    .dur-total { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .dur-hint  { font-size: 11px; color: rgba(255,255,255,0.35); margin-bottom: 16px; }
+
+    .qr-area { display: none; margin-bottom: 14px; }
+    .qr-area.show { display: block; animation: fadeIn 0.3s ease; }
+    .qr-img-wrap { background:#fff; border-radius:12px; padding:12px; display:inline-block; margin-bottom:8px; }
+    .qr-img-wrap img { display:block; width:170px; height:170px; border-radius:6px; }
+    .qr-hint { font-size:11px; color:rgba(255,255,255,0.35); margin-bottom:6px; }
+    .qr-status { font-size:13px; font-weight:600; color:rgba(255,255,255,0.55); }
+
+    .spinner { display:inline-block; width:12px;height:12px;
+      border:2px solid rgba(255,255,255,0.2); border-top-color:#a78bfa;
+      border-radius:50%; animation:spin 0.9s linear infinite;
+      vertical-align:middle; margin-right:5px; }
+    @keyframes spin { to{transform:rotate(360deg);} }
+
+    .btn-pay-modal {
+      width: 100%; padding: 15px; border: none; border-radius: 14px;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff;
+      box-shadow: 0 4px 18px rgba(124,58,237,0.4);
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-pay-modal:hover:not(:disabled) { opacity: 0.9; }
+    .btn-pay-modal:active:not(:disabled) { transform: scale(0.98); }
+    .btn-pay-modal:disabled { opacity: 0.4; cursor: default; }
+
+    .btn-bypass-modal {
+      width: 100%; padding: 12px; border: 1px solid rgba(255,165,0,0.45);
+      border-radius: 12px; font-size: 13px; font-weight: 700;
+      background: rgba(255,165,0,0.07); color: #fbbf24;
+      cursor: pointer; transition: background 0.15s; margin-top: 8px;
+    }
+    .btn-bypass-modal:hover:not(:disabled) { background: rgba(255,165,0,0.14); }
+    .btn-bypass-modal:disabled { opacity: 0.4; cursor: default; }
+
+    /* ══════════════════════════════════════════
+       FULL-SCREEN LEARN OVERLAY (Hologram / Flipbook)
+    ══════════════════════════════════════════ */
+    #learnOverlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 250;
+      overflow: hidden;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      animation: fadeIn 0.25s ease;
+    }
+    #learnOverlay.open { display: flex; flex-direction: column; }
+
+    .learn-blob {
+      position: absolute; border-radius: 50%;
+      filter: blur(100px); opacity: 0.2; pointer-events: none;
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    .learn-blob1 { width: 600px; height: 600px; top: -200px; left: -200px; }
+    .learn-blob2 { width: 400px; height: 400px; bottom: -120px; right: -120px; animation-delay: -7s; }
+
+    .learn-inner {
+      position: relative; z-index: 2;
+      flex: 1; display: flex; flex-direction: column;
+      height: 100vh; overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .learn-hdr {
+      flex-shrink: 0;
+      padding: 14px 24px 10px;
+      text-align: center; position: relative;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .learn-back-btn {
+      position: absolute; top: 14px; left: 16px;
+      background: none; border: none; color: rgba(255,255,255,0.45);
+      font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      transition: color 0.15s; padding: 0;
+    }
+    .learn-back-btn:hover { color: #fff; }
+    .learn-back-btn svg { width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+
+    .learn-dev-badge {
+      display: none;
+      position: absolute; top: 14px; right: 16px;
+      background: rgba(255,165,0,0.15); border: 1px solid rgba(255,165,0,0.35);
+      border-radius: 8px; padding: 3px 9px;
+      font-size: 10px; color: #fbbf24; font-weight: 700; letter-spacing: 0.5px;
+    }
+
+    .learn-icon-big { font-size: clamp(28px,4.5vh,46px); display: block; margin-bottom: 4px; line-height: 1; }
+
+    .learn-eyebrow-badge {
+      display: inline-block; border-radius: 20px; padding: 3px 12px;
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .learn-main-title {
+      font-size: clamp(18px,3.2vh,28px); font-weight: 900;
+      letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 3px;
+    }
+
+    .learn-main-sub {
+      font-size: clamp(11px,1.6vh,13px); color: rgba(255,255,255,0.45);
+      max-width: 540px; margin: 0 auto; line-height: 1.5;
+    }
+
+    /* ── Body ── */
+    .learn-body {
+      flex: 1; overflow: hidden;
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      gap: 0;
+      max-width: 1000px; width: 100%; margin: 0 auto;
+      padding: 0 24px;
+      align-items: center;
+    }
+    @media (max-width: 640px), (orientation: portrait) {
+      .learn-body { grid-template-columns: 1fr; padding: 12px 20px; }
+    }
+
+    .learn-visual-col {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 10px;
+      padding: 12px 20px 12px 0;
+      border-right: 1px solid rgba(255,255,255,0.06);
+      height: 100%;
+    }
+    @media (max-width: 640px), (orientation: portrait) {
+      .learn-visual-col { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.06); padding: 0 0 16px; height: auto; }
+    }
+
+    .learn-visual-caption {
+      font-size: 11px; color: rgba(255,255,255,0.3);
+      text-align: center; margin-top: 6px;
+    }
+
+    .learn-steps-col {
+      padding: 12px 0 12px 24px;
+      display: flex; flex-direction: column; gap: 0; justify-content: center;
+      height: 100%;
+    }
+    @media (max-width: 640px), (orientation: portrait) { .learn-steps-col { padding: 12px 0 0; } }
+
+    .learn-steps-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      color: rgba(255,255,255,0.3); margin-bottom: 10px;
+    }
+    .learn-steps-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .ls-step {
+      display: flex; align-items: flex-start; gap: 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px; padding: 12px 14px;
+    }
+    .ls-step-n {
+      flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%;
+      font-size: 11px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      margin-top: 1px;
+    }
+    .ls-step-icon-emoji { font-size: clamp(18px,2.6vh,22px); flex-shrink: 0; margin-top: 0px; line-height: 1; }
+    .ls-step-title { font-size: clamp(11px,1.7vh,13px); font-weight: 700; margin-bottom: 2px; }
+    .ls-step-text  { font-size: clamp(10px,1.4vh,12px); color: rgba(255,255,255,0.4); line-height: 1.45; }
+
+    /* ── Footer ── */
+    .learn-ftr {
+      flex-shrink: 0;
+      padding: 10px 24px 16px;
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      background: rgba(0,0,0,0.25);
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-continue-learn {
+      padding: clamp(12px,1.8vh,16px) clamp(32px,5vw,52px);
+      border: none; border-radius: 14px;
+      font-size: clamp(14px,2vh,16px); font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s; letter-spacing: 0.2px;
+      color: #fff;
+    }
+    .btn-continue-learn:hover { opacity: 0.9; }
+    .btn-continue-learn:active { transform: scale(0.97); }
+
+    .btn-bypass-learn {
+      padding: 11px 18px; border-radius: 12px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      background: rgba(255,165,0,0.08); color: #fbbf24;
+      border: 1px solid rgba(255,165,0,0.4);
+      transition: background 0.15s;
+    }
+    .btn-bypass-learn:hover { background: rgba(255,165,0,0.15); }
+    .btn-bypass-learn:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── Flipbook 3D mini visual ── */
+    .fb-3d-mini { width: 100px; height: 124px; position: relative; }
+    .fb-pm {
+      position: absolute; width: 92px; height: 116px;
+      border-radius: 5px 11px 11px 5px;
+      border: 1.5px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px; box-shadow: 3px 3px 10px rgba(0,0,0,0.5);
+    }
+    .fb-pm:nth-child(1) { left:7px;top:7px;background:rgba(79,46,150,0.2);transform:rotate(3.5deg); }
+    .fb-pm:nth-child(2) { left:4px;top:4px;background:rgba(79,46,150,0.3);transform:rotate(2deg); }
+    .fb-pm:nth-child(3) { left:2px;top:2px;background:rgba(79,46,150,0.45);transform:rotate(0.8deg); }
+    .fb-pm:nth-child(4) { left:0;top:0;background:rgba(99,60,180,0.65); }
+    .fb-pm:nth-child(4)::before {
+      content:''; position:absolute; left:-4px; top:4px; bottom:4px; width:4px;
+      background: repeating-linear-gradient(to bottom,rgba(255,255,255,0.18) 0,rgba(255,255,255,0.18) 3px,rgba(0,0,0,0.25) 3px,rgba(0,0,0,0.25) 6px);
+      border-radius: 3px 0 0 3px;
+    }
+
+    /* Sample photos row */
+    .fb-samples { display: flex; gap: 6px; margin-top: 12px; }
+    .fb-sample {
+      width: 44px; height: 56px; border-radius: 8px;
+      border: 1.5px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    /* ── Hologram pyramid mini ── */
+    .pyr-grid-mini {
+      width: clamp(120px,18vh,160px); height: clamp(120px,18vh,160px);
+      background: rgba(52,211,153,0.04);
+      border: 1.5px solid rgba(52,211,153,0.3);
+      border-radius: 6px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      overflow: hidden;
+      animation: holoPulseMini 3s ease-in-out infinite;
+      box-shadow: 0 0 30px rgba(52,211,153,0.12);
+    }
+    @keyframes holoPulseMini {
+      0%,100% { box-shadow: 0 0 20px rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.3); }
+      50%      { box-shadow: 0 0 40px rgba(52,211,153,0.4);  border-color: rgba(52,211,153,0.6); }
+    }
+    .pc-m { border: 0.5px solid rgba(52,211,153,0.1); display:flex;align-items:center;justify-content:center;font-size:clamp(14px,2.2vh,20px); }
+    .pc-top-m    { grid-column:2;grid-row:1; }
+    .pc-bot-m    { grid-column:2;grid-row:3; transform:rotate(180deg); }
+    .pc-left-m   { grid-column:1;grid-row:2; transform:rotate(90deg); }
+    .pc-right-m  { grid-column:3;grid-row:2; transform:rotate(-90deg); }
+    .pc-ctr-m    { grid-column:2;grid-row:2; background:rgba(0,0,0,0.5); border:1px solid rgba(52,211,153,0.35); font-size:12px; color:rgba(52,211,153,0.7); font-weight:700; }
+
+    /* hologram tips */
+    .holo-facts { display:flex; flex-direction:column; gap:6px; margin-top: 10px; width: 100%; max-width: 200px; }
+    .holo-fact-mini {
+      display:flex; align-items:center; gap:8px;
+      padding: 7px 11px;
+      background: rgba(52,211,153,0.07); border: 1px solid rgba(52,211,153,0.15);
+      border-radius: 9px; font-size: 11px; color: rgba(255,255,255,0.6);
+    }
+    .holo-fact-mini span { font-size: 14px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+  <a class="back-link" href="/">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    Kembali
+  </a>
+
+  <div class="dev-badge" id="devBadge">⚠️ DEV MODE</div>
+
+  <div class="page-header">
+    <span class="page-logo">📸</span>
+    <h1 class="page-title">Pilih Pengalamanmu</h1>
+    <p class="page-sub">Klik mode untuk lihat contoh &amp; cara penggunaan</p>
+  </div>
+
+  <div class="feature-grid" id="featureGrid">
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+  </div>
+
+  <!-- ── STICKY PAY BAR ── -->
+  <div class="pay-bar" id="payBar" style="display:none">
+    <div class="pay-bar-inner">
+      <div class="pay-bar-info">
+        <div class="pay-bar-label" id="payBarLabel">Sesi photobooth</div>
+        <div class="pay-bar-price" id="payBarPrice">Rp –</div>
+      </div>
+      <div class="pay-bar-actions">
+        <button class="btn-bypass-bar" id="btnBypassBar" style="display:none" onclick="doBypass()">⚡ Bypass (Dev)</button>
+        <button class="btn-pay-bar" id="btnPayBar" onclick="openPayModal()">Bayar untuk Mulai →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TUTORIAL MODAL ── -->
+  <div class="tut-overlay" id="tutOverlay">
+    <div class="tut-box">
+      <button class="tut-close" id="tutClose">✕</button>
+      <div class="tut-layout">
+
+        <!-- Left: visual -->
+        <div class="tut-visual" id="tutVisual">
+          <div class="tut-icon-wrap" id="tutIconWrap">
+            <span id="tutIconEmoji">📷</span>
+          </div>
+          <div class="layout-preview" id="tutLayoutPreview"></div>
+          <div class="tut-caption" id="tutCaption"></div>
+        </div>
+
+        <!-- Right: info -->
+        <div class="tut-info">
+          <div class="tut-eyebrow" id="tutEyebrow">Mode Foto</div>
+          <h2 class="tut-title" id="tutTitle">–</h2>
+          <p class="tut-desc" id="tutDesc">–</p>
+          <div class="tut-steps-label">Cara Penggunaan</div>
+          <div class="tut-steps" id="tutSteps"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PAYMENT MODAL ── -->
+  <div class="pay-overlay" id="payOverlay">
+    <div class="pay-box">
+      <button class="pay-close" id="payClose">✕</button>
+
+      <span class="pay-modal-icon" id="payModalIcon">📷</span>
+      <div class="pay-modal-title" id="payModalTitle">Mulai Sesi Photobooth</div>
+      <div class="pay-modal-sub" id="payModalSub">Bayar sekali, pakai semua mode</div>
+
+      <!-- Fixed price display (shown when not unit-based) -->
+      <div id="fixedPriceWrap">
+        <span class="pay-price-big" id="payPriceBig">Rp –</span>
+        <div class="pay-duration-hint" id="payDurationHint"></div>
+      </div>
+
+      <!-- Unit-based duration selector -->
+      <div id="durWrap" style="display:none">
+        <div class="dur-row">
+          <button class="dur-btn" id="btnMinus">−</button>
+          <div style="text-align:center">
+            <div class="dur-val" id="durVal">1</div>
+            <div class="dur-unit-lbl" id="durUnitLbl">unit</div>
+          </div>
+          <button class="dur-btn" id="btnPlus">+</button>
+        </div>
+        <div class="dur-total" id="durTotal">Rp –</div>
+        <div class="dur-hint" id="durHint"></div>
+      </div>
+
+      <!-- QR code -->
+      <div class="qr-area" id="qrArea">
+        <div class="qr-img-wrap"><img id="qrImg" src="" alt="QR QRIS" /></div>
+        <div class="qr-hint">Scan dengan GoPay, OVO, DANA, BCA Mobile</div>
+        <div class="qr-status" id="qrStatus"><span class="spinner"></span>Menunggu pembayaran...</div>
+      </div>
+
+      <button class="btn-pay-modal" id="btnPayModal">Bayar dengan QRIS →</button>
+      <button class="btn-bypass-modal" id="btnBypassModal" style="display:none" onclick="doBypass()">⚡ Bypass Pembayaran (Dev)</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       FULL-SCREEN LEARN OVERLAY
+  ══════════════════════════════════════════ -->
+  <div id="learnOverlay">
+    <div class="learn-blob learn-blob1" id="learnBlob1"></div>
+    <div class="learn-blob learn-blob2" id="learnBlob2"></div>
+
+    <div class="learn-inner">
+      <!-- Header -->
+      <div class="learn-hdr">
+        <button class="learn-back-btn" id="learnBackBtn">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          Kembali
+        </button>
+        <div class="learn-dev-badge" id="learnDevBadge">⚠️ DEV MODE</div>
+
+        <span class="learn-icon-big" id="learnIconBig">📷</span>
+        <div class="learn-eyebrow-badge" id="learnEyebrowBadge">Mode</div>
+        <h1 class="learn-main-title" id="learnMainTitle">–</h1>
+        <p class="learn-main-sub" id="learnMainSub">–</p>
+      </div>
+
+      <!-- Body: visual | steps -->
+      <div class="learn-body">
+        <!-- Left: visual -->
+        <div class="learn-visual-col" id="learnVisualCol"></div>
+
+        <!-- Right: steps -->
+        <div class="learn-steps-col">
+          <div class="learn-steps-label">Cara Kerja</div>
+          <div class="learn-steps-list" id="learnStepsList"></div>
+        </div>
+      </div>
+
+      <!-- Footer: continue button -->
+      <div class="learn-ftr">
+        <button class="btn-bypass-learn" id="btnBypassLearn" style="display:none" onclick="doBypass()">⚡ Bypass (Dev)</button>
+        <button class="btn-continue-learn" id="btnContinueLearn">Lanjutkan →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ── STATE ── */
+    var features       = [];
+    var globalAmount   = 10000;
+    var globalDuration = 30;
+    var isUnitPricing  = false;  // true when payment_unit_minutes > 0 in config
+    var unitMins       = 0;
+    var unitPrice      = 0;
+    var qty            = 1;
+    var pollTimer      = null;
+    var devBypass      = false;
+
+    var heroColors = [
+      'linear-gradient(135deg,#3b0764,#1e3a8a)',
+      'linear-gradient(135deg,#14532d,#0c4a6e)',
+      'linear-gradient(135deg,#7c2d12,#4c1d95)',
+      'linear-gradient(135deg,#0f172a,#1e40af)',
+      'linear-gradient(135deg,#831843,#1e1b4b)',
+    ];
+    function fmt(p) { return 'Rp\u00a0' + Number(p).toLocaleString('id-ID'); }
+    function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+    /* ── LOAD CONFIG ── */
+    async function loadFeatures() {
+      try {
+        var res = await fetch('/api/config');
+        if (!res.ok) throw new Error();
+        var cfg = await res.json();
+        var xen = cfg.xendit || {};
+        features       = xen.features || [];
+        globalAmount   = xen.invoice_amount || 10000;
+        globalDuration = xen.session_duration_minutes || 30;
+        devBypass      = !!xen.dev_bypass_payment;
+
+        if (devBypass) {
+          document.getElementById('devBadge').style.display = 'inline-block';
+          document.getElementById('btnBypassBar').style.display = 'block';
+          document.getElementById('btnBypassModal').style.display = 'block';
+        }
+
+        var grid = document.getElementById('featureGrid');
+        grid.innerHTML = '';
+
+        if (features.length === 0) { window.location.replace('/gate'); return; }
+
+        // Global per-time-unit pricing (from payment_unit_minutes / payment_unit_price config)
+        var cfgUnitMins  = xen.payment_unit_minutes || 0;
+        var cfgUnitPrice = xen.payment_unit_price   || 0;
+        if (cfgUnitMins > 0 && cfgUnitPrice > 0) {
+          isUnitPricing = true;
+          unitMins      = cfgUnitMins;
+          unitPrice     = cfgUnitPrice;
+        }
+
+        /* Build pay bar info */
+        var payBarLabel, payBarPriceHtml;
+        if (isUnitPricing) {
+          payBarLabel    = 'Rp\u00a0' + unitPrice.toLocaleString('id-ID') + ' / ' + unitMins + ' menit';
+          payBarPriceHtml = fmt(unitPrice) + ' <span class="per">/ ' + unitMins + ' mnt</span>';
+        } else {
+          payBarLabel    = 'Sesi photobooth · ' + globalDuration + ' menit';
+          payBarPriceHtml = fmt(globalAmount);
+        }
+        document.getElementById('payBarLabel').textContent = payBarLabel;
+        document.getElementById('payBarPrice').innerHTML   = payBarPriceHtml;
+        document.getElementById('payBar').style.display    = 'block';
+
+        /* Render cards */
+        features.forEach(function(f, idx) {
+          var colorBg   = heroColors[idx % heroColors.length];
+          var isPopular = features.length >= 2 && idx === 1;
+
+          var card = document.createElement('button');
+          card.className = 'feature-card';
+          card.setAttribute('data-feature-id', f.id || '');
+          card.onclick = function() { openTutorial(f, colorBg); };
+
+          var hero = '<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:52px;position:relative;background:' + colorBg + '">'
+            + (f.icon || '📷')
+            + (isPopular ? '<div class="badge-popular">✨ Terpopuler</div>' : '')
+            + '</div>';
+
+          var tag = '<div class="card-tag">✦ Lihat Contoh</div>';
+
+          card.innerHTML = hero
+            + '<div class="card-body">'
+            + tag
+            + '<div class="card-name">' + escHtml(f.name || '') + '</div>'
+            + (f.description ? '<div class="card-desc">' + escHtml(f.description) + '</div>' : '')
+            + '<div class="card-footer">'
+            + '<span class="btn-info">Lihat tutorial →</span>'
+            + '</div></div>';
+
+          grid.appendChild(card);
+        });
+
+        /* ── Hardcoded Flipbook card — always shown, links to /flipbook_learn ── */
+        var fbCard = document.createElement('button');
+        fbCard.className = 'feature-card';
+        fbCard.onclick = function() { openLearnOverlay('flipbook', null); };
+        fbCard.innerHTML =
+          '<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:52px;'
+          + 'position:relative;background:linear-gradient(135deg,#1e1b4b,#312e81)">'
+          + '📖'
+          + '<div class="badge-popular" style="background:linear-gradient(135deg,#7c3aed,#2563eb);">📚 Print</div>'
+          + '</div>'
+          + '<div class="card-body">'
+          + '<div class="card-tag">✦ Produk Eksklusif</div>'
+          + '<div class="card-name">Print Flipbook</div>'
+          + '<div class="card-desc">Ubah foto strip jadi buku flipbook mini yang bisa diflip! Kenangan bergerak di ujung jari.</div>'
+          + '<div class="card-footer"><span class="btn-info">Lihat selengkapnya →</span></div>'
+          + '</div>';
+        grid.appendChild(fbCard);
+
+      } catch(e) {
+        window.location.replace('/gate');
+      }
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    /* ── TUTORIAL MODAL ── */
+    var tutorialStepsByType = {
+      strip: [
+        { title: 'Pilih gaya & pose', text: 'Siapkan pose seru untuk 4 foto berurutan. Bisa ganti ekspresi setiap shot!' },
+        { title: 'Foto otomatis', text: 'Kamera mengambil 4 foto secara otomatis dengan jeda pendek. Ikuti countdown di layar.' },
+        { title: 'Lihat hasilmu', text: 'Foto strip tersusun otomatis. Unduh digital atau cetak strip kenanganmu.' },
+      ],
+      '4r': [
+        { title: 'Pilih gaya & pose', text: 'Satu foto terbaik berukuran 4R (10×15 cm). Pastikan semua orang masuk frame!' },
+        { title: 'Ambil foto', text: 'Tekan tombol dan senyum. Sistem langsung memproses foto dengan filter terbaik.' },
+        { title: 'Cetak & bawa pulang', text: 'Cetak langsung ukuran 4R atau unduh file resolusi tinggi untuk disimpan.' },
+      ],
+      collage: [
+        { title: 'Pilih template', text: 'Tersedia berbagai template kolase. Pilih yang paling pas untuk momen kamu.' },
+        { title: 'Foto sesuai slot', text: 'Ambil beberapa foto untuk mengisi setiap slot di template kolase.' },
+        { title: 'Unduh kolase', text: 'Kolase selesai otomatis dan siap diunduh atau dicetak.' },
+      ],
+      boomerang: [
+        { title: 'Siapkan gerakan', text: 'Pilih gerakan yang menarik — melompat, melambaikan tangan, atau ekspresi kocak.' },
+        { title: 'Rekam', text: 'Kamera merekam beberapa detik, lalu diproses jadi video boomerang loop.' },
+        { title: 'Bagikan', text: 'Video boomerang siap diunduh dan langsung bisa dibagikan ke media sosial.' },
+      ],
+      video: [
+        { title: 'Pilih durasi', text: 'Tentukan berapa lama video kamu. Cukup beberapa detik untuk momen terbaik.' },
+        { title: 'Rekam', text: 'Countdown mulai dan kamera langsung merekam. Ekspresikan dirimu!' },
+        { title: 'Unduh video', text: 'Video siap diproses dan bisa langsung diunduh atau dibagikan.' },
+      ],
+      gif: [
+        { title: 'Bergeraklah!', text: 'GIF paling seru saat ada gerakan. Siapkan aksi atau ekspresi berulang.' },
+        { title: 'Ambil foto berurutan', text: 'Kamera mengambil beberapa frame secara cepat untuk membuat animasi GIF.' },
+        { title: 'GIF siap!', text: 'Unduh GIF animasi kamu dan bagikan ke teman-teman.' },
+      ],
+    };
+    var defaultSteps = [
+      { title: 'Posisikan diri', text: 'Berdiri di area yang ditandai dan pastikan pencahayaan cukup.' },
+      { title: 'Ambil foto', text: 'Ikuti instruksi di layar. Kamera akan mengambil foto secara otomatis.' },
+      { title: 'Ambil hasilmu', text: 'Unduh foto digital atau cetak langsung sebagai kenangan.' },
+    ];
+
+    var layoutByType = {
+      strip: { type: 'strip', photos: ['😄','😎','🤩','🥳'], caption: '4 foto vertikal' },
+      '4r':  { type: 'single', photos: ['🖼️'], caption: 'Foto 4R (10×15 cm)' },
+      collage: { type: 'grid', photos: ['📷','📷','📷','📷'], caption: '4 foto kolase' },
+      boomerang: { type: 'wide', photos: ['🎬'], caption: 'Video loop boomerang' },
+      video: { type: 'wide', photos: ['🎥'], caption: 'Video singkat' },
+      gif:   { type: 'grid', photos: ['🤸','💃','🏃','🥳'], caption: 'Animasi GIF' },
+    };
+
+    function openTutorial(f, colorBg) {
+      var id = (f.id || '').toLowerCase();
+
+      /* Hologram & Flipbook get the full-screen learn overlay */
+      if (id === 'hologram' || id.indexOf('hologram') !== -1) {
+        openLearnOverlay('hologram', f);
+        return;
+      }
+      if (id === 'flipbook' || id.indexOf('flipbook') !== -1) {
+        openLearnOverlay('flipbook', f);
+        return;
+      }
+
+      /* Icon */
+      document.getElementById('tutIconWrap').style.background = colorBg;
+      document.getElementById('tutIconEmoji').textContent = f.icon || '📷';
+
+      /* Title + desc */
+      document.getElementById('tutEyebrow').textContent = 'Mode Foto';
+      document.getElementById('tutTitle').textContent   = f.name || 'Mode';
+      document.getElementById('tutDesc').textContent    = f.description || 'Pilih mode ini untuk pengalaman foto yang unik dan menyenangkan.';
+
+      /* Layout preview */
+      var layout = layoutByType[id] || { type: 'strip', photos: ['📷','📷','📷','📷'], caption: 'Mode foto' };
+      var preview = document.getElementById('tutLayoutPreview');
+      preview.className = 'layout-preview ' + layout.type + '-layout';
+      preview.innerHTML = '';
+      layout.photos.forEach(function(emoji) {
+        var div = document.createElement('div');
+        var cls = 'lp-photo ';
+        if (layout.type === 'strip')  cls += 'tall';
+        else if (layout.type === 'grid')  cls += 'small';
+        else if (layout.type === 'single') cls += 'big';
+        else cls += 'wide';
+        div.className = cls;
+        div.textContent = emoji;
+        preview.appendChild(div);
+      });
+      document.getElementById('tutCaption').textContent = layout.caption || '';
+
+      /* Steps */
+      var steps = tutorialStepsByType[id] || defaultSteps;
+      var stepsEl = document.getElementById('tutSteps');
+      stepsEl.innerHTML = '';
+      steps.forEach(function(s, i) {
+        var div = document.createElement('div');
+        div.className = 'tut-step';
+        div.innerHTML = '<div class="tut-step-n">' + (i+1) + '</div>'
+          + '<div class="tut-step-body">'
+          + '<div class="tut-step-title">' + escHtml(s.title) + '</div>'
+          + '<div class="tut-step-text">' + escHtml(s.text) + '</div>'
+          + '</div>';
+        stepsEl.appendChild(div);
+      });
+
+      document.getElementById('tutOverlay').classList.add('open');
+    }
+
+    document.getElementById('tutClose').onclick = function() {
+      document.getElementById('tutOverlay').classList.remove('open');
+    };
+    document.getElementById('tutOverlay').onclick = function(e) {
+      if (e.target === this) this.classList.remove('open');
+    };
+
+    /* ── PAYMENT MODAL ── */
+    function openPayModal() {
+      resetPayModal();
+      document.getElementById('payOverlay').classList.add('open');
+    }
+
+    document.getElementById('payClose').onclick = function() {
+      stopPoll();
+      document.getElementById('payOverlay').classList.remove('open');
+    };
+    document.getElementById('payOverlay').onclick = function(e) {
+      if (e.target === this) { stopPoll(); this.classList.remove('open'); }
+    };
+
+    function resetPayModal() {
+      qty = 1;
+      stopPoll();
+      document.getElementById('qrArea').classList.remove('show');
+      document.getElementById('btnPayModal').style.display = '';
+      document.getElementById('btnPayModal').disabled = false;
+      document.getElementById('btnPayModal').innerHTML = 'Bayar dengan QRIS →';
+      document.getElementById('qrStatus').style.color  = 'rgba(255,255,255,0.55)';
+      document.getElementById('qrStatus').innerHTML    = '<span class="spinner"></span>Menunggu pembayaran...';
+      document.getElementById('qrImg').src = '';
+      document.getElementById('qrImg').style.opacity = '1';
+
+      document.getElementById('payModalIcon').textContent = '📷';
+      document.getElementById('payModalTitle').textContent = 'Mulai Sesi Photobooth';
+      document.getElementById('payModalSub').textContent   = 'Bayar sekali, gunakan semua mode';
+
+      if (isUnitPricing) {
+        document.getElementById('fixedPriceWrap').style.display = 'none';
+        document.getElementById('durWrap').style.display = '';
+        document.getElementById('durUnitLbl').textContent = unitMins + ' menit';
+        updateDurDisplay();
+      } else {
+        document.getElementById('fixedPriceWrap').style.display = '';
+        document.getElementById('durWrap').style.display = 'none';
+        document.getElementById('payPriceBig').textContent = fmt(globalAmount);
+        document.getElementById('payDurationHint').textContent = 'Sesi berlaku ' + globalDuration + ' menit';
+      }
+    }
+
+    function updateDurDisplay() {
+      var totalMins  = unitMins * qty;
+      var totalPrice = unitPrice * qty;
+      document.getElementById('durVal').textContent    = totalMins;
+      document.getElementById('durTotal').textContent  = fmt(totalPrice);
+      document.getElementById('durHint').textContent   = qty + ' × ' + fmt(unitPrice) + ' per ' + unitMins + ' mnt';
+      document.getElementById('payModalSub').textContent = 'Durasi ' + totalMins + ' menit · ' + fmt(totalPrice);
+    }
+
+    document.getElementById('btnMinus').onclick = function() {
+      if (qty > 1) { qty--; updateDurDisplay(); }
+    };
+    document.getElementById('btnPlus').onclick = function() {
+      if (qty < 30) { qty++; updateDurDisplay(); }
+    };
+
+    document.getElementById('btnPayModal').onclick = async function() {
+      var btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Membuat QR...';
+
+      try {
+        var url = '/payment/session/create';
+        if (isUnitPricing) url += '?quantity=' + qty;
+
+        var res = await fetch(url, { method: 'POST' });
+        if (!res.ok) {
+          var b = await res.json().catch(function(){return{};});
+          throw new Error(b.detail || 'HTTP ' + res.status);
+        }
+        var data = await res.json();
+
+        document.getElementById('qrImg').src = data.qr_image;
+        document.getElementById('qrArea').classList.add('show');
+        if (isUnitPricing) document.getElementById('durWrap').style.display = 'none';
+        else document.getElementById('fixedPriceWrap').style.display = 'none';
+        btn.style.display = 'none';
+
+        pollTimer = setInterval(async function() {
+          try {
+            var sr = await fetch('/payment/session/status/' + data.session_payment_id);
+            if (!sr.ok) return;
+            var sd = await sr.json();
+            if (sd.status === 'paid') {
+              stopPoll();
+              document.getElementById('qrImg').style.opacity = '0.3';
+              var st = document.getElementById('qrStatus');
+              st.style.color = '#4ade80';
+              st.innerHTML = '✓ Pembayaran berhasil! Memulai sesi...';
+              document.cookie = 'pb_session=' + sd.token + '; path=/; max-age=' + sd.remaining_seconds + '; SameSite=Lax';
+              setTimeout(function() { window.location.replace('/'); }, 1500);
+            }
+          } catch(e) {}
+        }, 3000);
+
+      } catch(err) {
+        btn.disabled = false;
+        btn.innerHTML = 'Bayar dengan QRIS →';
+        var st = document.getElementById('qrStatus');
+        st.style.color = '#f87171';
+        st.textContent = 'Gagal: ' + err.message;
+        document.getElementById('qrArea').classList.add('show');
+      }
+    };
+
+    async function doBypass() {
+      var barBtn   = document.getElementById('btnBypassBar');
+      var modalBtn = document.getElementById('btnBypassModal');
+      barBtn.disabled   = true;
+      modalBtn.disabled = true;
+      barBtn.textContent   = 'Membuat sesi...';
+      modalBtn.textContent = 'Membuat sesi...';
+      try {
+        var bypassQty = isUnitPricing ? qty : 1;
+        var res = await fetch('/payment/session/bypass?quantity=' + bypassQty, { method: 'POST' });
+        if (!res.ok) {
+          var b = await res.json().catch(function(){return{};});
+          throw new Error(b.detail || 'HTTP ' + res.status);
+        }
+        var data = await res.json();
+        document.cookie = 'pb_session=' + data.token + '; path=/; max-age=' + data.remaining_seconds + '; SameSite=Lax';
+        window.location.replace('/');
+      } catch(e) {
+        barBtn.disabled   = false;
+        modalBtn.disabled = false;
+        barBtn.textContent   = '⚡ Bypass (Dev)';
+        modalBtn.textContent = '⚡ Bypass Pembayaran (Dev)';
+      }
+    }
+
+    /* ══════════════════════════════════════════
+       FULL-SCREEN LEARN OVERLAY
+    ══════════════════════════════════════════ */
+    var learnCurrentType    = '';
+    var learnCurrentFeature = null;
+
+    var learnData = {
+      flipbook: {
+        blobColor1: '#6d28d9', blobColor2: '#2563eb',
+        bg: 'linear-gradient(135deg,#0d0d1a 0%,#1a1030 50%,#0d1a2e 100%)',
+        accentColor: '#a78bfa',
+        accentBg: 'rgba(124,58,237,0.18)', accentBorder: 'rgba(124,58,237,0.4)',
+        stepGrad: 'linear-gradient(135deg,#7c3aed,#2563eb)',
+        continueBg: 'linear-gradient(135deg,#7c3aed,#2563eb)',
+        continueShadow: '0 6px 28px rgba(124,58,237,0.45)',
+        icon: '📖',
+        eyebrow: 'Produk Eksklusif',
+        titleHtml: 'Print <span style="background:linear-gradient(135deg,#a78bfa,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Flipbook</span>',
+        sub: 'Ubah momen foto strip jadi buku kecil yang bisa di-flip! Seperti animasi di ujung jari.',
+        visualHtml: '<div class="fb-3d-mini"><div class="fb-pm">📷</div><div class="fb-pm">🤸</div><div class="fb-pm">😄</div><div class="fb-pm">⭐</div></div>'
+          + '<div class="learn-visual-caption">Buku kecil dari foto-fotomu</div>'
+          + '<div class="fb-samples">'
+          + '<div class="fb-sample" style="background:linear-gradient(135deg,#3b0764,#1e3a8a)">🤸</div>'
+          + '<div class="fb-sample" style="background:linear-gradient(135deg,#14532d,#065f46)">💃</div>'
+          + '<div class="fb-sample" style="background:linear-gradient(135deg,#7c2d12,#78350f)">🫶</div>'
+          + '<div class="fb-sample" style="background:linear-gradient(135deg,#1e1b4b,#312e81)">🥳</div>'
+          + '</div>',
+        steps: [
+          { icon:'📸', title:'Foto Berurutan', text:'Ambil beberapa foto dengan gerakan berbeda. Sistem mengurutkannya otomatis.' },
+          { icon:'🖨️', title:'Cetak Otomatis', text:'Foto dicetak pada kertas khusus flipbook dengan ukuran dan urutan yang benar.' },
+          { icon:'📖', title:'Bawa Pulang!',   text:'Flipbook dijilid rapi dan siap di-flip. Kenangan bergerak di tanganmu!' },
+        ],
+        continueLabel: 'Lanjut ke Pembayaran →',
+        continueAction: 'navigate',
+        navigateTo: '/flipbook_learn',
+      },
+      hologram: {
+        blobColor1: '#065f46', blobColor2: '#0369a1',
+        bg: 'linear-gradient(135deg,#0d0d1a 0%,#0d1a14 50%,#0d1a2e 100%)',
+        accentColor: '#34d399',
+        accentBg: 'rgba(16,185,129,0.12)', accentBorder: 'rgba(16,185,129,0.35)',
+        stepGrad: 'linear-gradient(135deg,#065f46,#0369a1)',
+        continueBg: 'linear-gradient(135deg,#065f46,#0369a1)',
+        continueShadow: '0 6px 28px rgba(6,95,70,0.45)',
+        icon: '🔮',
+        eyebrow: 'Teknologi Unik',
+        titleHtml: 'Foto Kamu jadi <span style="background:linear-gradient(135deg,#34d399,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Hologram 3D</span>',
+        sub: 'Fotomu ditampilkan sebagai hologram melayang di dalam piramida kaca. Efek visual yang memukau!',
+        visualHtml: '<div class="pyr-grid-mini">'
+          + '<div class="pc-m"></div><div class="pc-m pc-top-m">😄</div><div class="pc-m"></div>'
+          + '<div class="pc-m pc-left-m">😄</div><div class="pc-m pc-ctr-m">✨</div><div class="pc-m pc-right-m">😄</div>'
+          + '<div class="pc-m"></div><div class="pc-m pc-bot-m">😄</div><div class="pc-m"></div>'
+          + '</div>'
+          + '<div class="learn-visual-caption">Tampilan 4 panel dari atas piramida</div>'
+          + '<div class="holo-facts">'
+          + '<div class="holo-fact-mini"><span>🔺</span> Piramida plastik bening / akrilik</div>'
+          + '<div class="holo-fact-mini"><span>💡</span> Terbaik di ruangan gelap / remang</div>'
+          + '<div class="holo-fact-mini"><span>📐</span> Ukuran menyesuaikan layar</div>'
+          + '</div>',
+        steps: [
+          { icon:'📸', title:'Ambil Foto',      text:'Foto bebas, pose dan ekspresi semakin ekspresif semakin keren!' },
+          { icon:'🖥️', title:'Proses 4 Panel', text:'Foto diproses jadi format 4-panel khusus untuk efek hologram piramida.' },
+          { icon:'🔮', title:'Tampil Hologram', text:'Letakkan piramida di atas layar — foto melayang seperti hologram sungguhan!' },
+        ],
+        continueLabel: 'Mulai Sesi →',
+        continueAction: 'pay',
+      },
+    };
+
+    function openLearnOverlay(type, feature) {
+      var d = learnData[type];
+      if (!d) return;
+      learnCurrentType    = type;
+      learnCurrentFeature = feature;
+
+      var overlay = document.getElementById('learnOverlay');
+      overlay.style.background = d.bg;
+
+      document.getElementById('learnBlob1').style.background = d.blobColor1;
+      document.getElementById('learnBlob2').style.background = d.blobColor2;
+      document.getElementById('learnIconBig').textContent    = d.icon;
+
+      var eyebrow = document.getElementById('learnEyebrowBadge');
+      eyebrow.textContent    = d.eyebrow;
+      eyebrow.style.background = d.accentBg;
+      eyebrow.style.border     = '1px solid ' + d.accentBorder;
+      eyebrow.style.color      = d.accentColor;
+
+      document.getElementById('learnMainTitle').innerHTML  = d.titleHtml;
+      document.getElementById('learnMainSub').textContent  = d.sub;
+      document.getElementById('learnVisualCol').innerHTML  = d.visualHtml;
+
+      var stepsEl = document.getElementById('learnStepsList');
+      stepsEl.innerHTML = '';
+      d.steps.forEach(function(s, i) {
+        var div = document.createElement('div');
+        div.className = 'ls-step';
+        div.innerHTML = '<div class="ls-step-n" style="background:' + d.stepGrad + '">' + (i+1) + '</div>'
+          + '<div class="ls-step-icon-emoji">' + s.icon + '</div>'
+          + '<div><div class="ls-step-title">' + escHtml(s.title) + '</div>'
+          + '<div class="ls-step-text">' + escHtml(s.text) + '</div></div>';
+        stepsEl.appendChild(div);
+      });
+
+      var btnContinue = document.getElementById('btnContinueLearn');
+      btnContinue.textContent    = d.continueLabel;
+      btnContinue.style.background  = d.continueBg;
+      btnContinue.style.boxShadow   = d.continueShadow;
+
+      if (devBypass) {
+        document.getElementById('learnDevBadge').style.display    = 'inline-block';
+        document.getElementById('btnBypassLearn').style.display   = 'inline-block';
+      }
+
+      overlay.classList.add('open');
+    }
+
+    function closeLearnOverlay() {
+      document.getElementById('learnOverlay').classList.remove('open');
+    }
+
+    document.getElementById('learnBackBtn').onclick = closeLearnOverlay;
+
+    document.getElementById('btnContinueLearn').onclick = function() {
+      var d = learnData[learnCurrentType];
+      if (!d) return;
+      if (d.continueAction === 'navigate') {
+        var url = d.navigateTo;
+        if (learnCurrentFeature && learnCurrentFeature.id) {
+          url += '?feature_id=' + encodeURIComponent(learnCurrentFeature.id);
+        }
+        window.location.href = url;
+      } else {
+        closeLearnOverlay();
+        openPayModal();
+      }
+    };
+
+    loadFeatures();
+  </script>
+</body>
+</html>

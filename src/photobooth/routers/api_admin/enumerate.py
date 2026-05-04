@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from ... import USERDATA_PATH
 from ...utils.enumerate import rclone_remotes, serial_ports, webcameras
+from ...utils.printer import get_printers
 from ...utils.helper import filenames_sanitize
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,11 @@ def get_search(q: str = "") -> list[str]:
     sanitized_input = filenames_sanitize(f"{USERDATA_PATH}**/{search_pattern}").relative_to(Path.cwd())
 
     return [result for result in sorted(glob(str(sanitized_input), recursive=True)) if Path(result).is_file()]
+
+
+@router.get("/printers")
+def api_get_printers() -> list[str]:
+    return get_printers()
 
 
 @router.get("/rclone_remotes")

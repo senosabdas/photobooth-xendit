@@ -8,6 +8,18 @@ from .pluginmanager import PluginManagerService
 
 logger = logging.getLogger(__name__)
 
+_SECRET_MASK = "************"
+
+
+def _restore_masked_secrets(updated: dict, current: dict) -> None:
+    """Recursively replace any masked sentinel with the current real value."""
+    for key, val in updated.items():
+        if isinstance(val, str) and val == _SECRET_MASK:
+            if key in current:
+                updated[key] = current[key]
+        elif isinstance(val, dict) and key in current and isinstance(current[key], dict):
+            _restore_masked_secrets(val, current[key])
+
 
 class ConfigurationService(BaseService):
     def __init__(self, pluginmanager_service: PluginManagerService):
@@ -48,6 +60,11 @@ class ConfigurationService(BaseService):
 
     def validate_and_set_current_and_persist(self, configurable: str, updated_config: dict[AnyStr, Any]):
         appconfig_or_plugin_config = self._get_appconfig_or_pluginconfig(configurable)
+
+        # When the UI submits the masked sentinel back, preserve the existing secret value
+        # rather than overwriting it with the literal mask string.
+        current = appconfig_or_plugin_config.get_current(secrets_is_allowed=True)
+        _restore_masked_secrets(updated_config, current)
 
         # validate posted config and persist
         updated_config_validated = appconfig_or_plugin_config.model_validate(updated_config)

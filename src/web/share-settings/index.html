@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Email & Share – Pengaturan</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0a0a14;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+      display: flex; flex-direction: column;
+    }
+    body::before, body::after {
+      content:''; position:fixed; border-radius:50%; filter:blur(80px);
+      opacity:0.2; pointer-events:none; z-index:0;
+    }
+    body::before { width:500px; height:500px; background:#7c3aed; top:-150px; left:-150px; }
+    body::after  { width:400px; height:400px; background:#2563eb; bottom:-100px; right:-100px; }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      height: 54px; background: #0d0d1a;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display:flex; align-items:center; padding: 0 20px; gap: 14px;
+      position: sticky; top: 0; z-index: 100; flex-shrink: 0;
+    }
+    .topbar-back {
+      display:flex; align-items:center; gap:6px;
+      color: rgba(255,255,255,0.55); font-size:13px; text-decoration:none;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: all .15s;
+    }
+    .topbar-back:hover { color:#fff; border-color: rgba(255,255,255,0.25); }
+    .topbar-title { font-size: 15px; font-weight: 700; flex: 1; color: rgba(255,255,255,0.92); }
+    .topbar-status { font-size: 12px; color: rgba(255,255,255,0.4); }
+    .btn-save {
+      padding: 8px 22px; background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border:none; border-radius:10px; color:#fff;
+      font-size:13px; font-weight:700; cursor:pointer;
+      transition: opacity .15s, transform .1s, box-shadow .15s;
+    }
+    .btn-save:hover { opacity:.9; }
+    .btn-save:active { transform: scale(0.97); }
+    .btn-save:disabled { opacity:.4; cursor:default; }
+
+    /* ── MAIN ── */
+    .container {
+      max-width: 920px; width: 100%; margin: 0 auto;
+      padding: 32px 20px 60px;
+      position: relative; z-index: 1;
+    }
+    .section {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 28px 26px;
+      margin-bottom: 22px;
+      backdrop-filter: blur(12px);
+    }
+    .section-head {
+      display:flex; align-items:center; gap: 12px; margin-bottom: 18px;
+    }
+    .section-icon {
+      font-size: 22px;
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(124,58,237,0.25), rgba(37,99,235,0.25));
+      display:flex; align-items:center; justify-content:center;
+    }
+    .section-title {
+      font-size: 17px; font-weight: 700;
+    }
+    .section-sub {
+      font-size: 12px; color: rgba(255,255,255,0.42); margin-top: 2px;
+    }
+    .section-body { display: flex; flex-direction: column; gap: 14px; }
+
+    /* ── FIELDS ── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-label {
+      font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.7);
+      letter-spacing: 0.2px;
+    }
+    .field-hint {
+      font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 2px;
+    }
+    .input, .textarea {
+      width: 100%; padding: 11px 14px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color:#fff; font-size: 14px; font-family: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .input:focus, .textarea:focus {
+      outline:none; border-color: rgba(124,58,237,0.6); background: rgba(0,0,0,0.45);
+    }
+    .textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .row3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
+    @media (max-width: 600px) {
+      .row2, .row3 { grid-template-columns: 1fr; }
+    }
+
+    /* ── TOGGLE ── */
+    .toggle-row {
+      display:flex; align-items:center; gap: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .toggle-row:hover { border-color: rgba(124,58,237,0.4); background: rgba(124,58,237,0.05); }
+    .toggle-icon { font-size: 20px; width: 28px; text-align:center; flex-shrink:0; }
+    .toggle-info { flex:1; }
+    .toggle-label { font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.9); }
+    .toggle-desc  { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+    .pill {
+      width: 40px; height: 22px; border-radius: 11px;
+      background: rgba(255,255,255,0.12);
+      position: relative; flex-shrink: 0;
+      transition: background .2s;
+    }
+    .pill::after {
+      content:''; position:absolute; top:2px; left:2px;
+      width:18px; height:18px; border-radius:50%;
+      background:#fff; transition: transform .2s;
+    }
+    .toggle-row.on .pill { background: linear-gradient(135deg,#7c3aed,#2563eb); }
+    .toggle-row.on .pill::after { transform: translateX(18px); }
+
+    /* ── SHARE ACTION CARD ── */
+    .action-card {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .action-head {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .action-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(255,255,255,0.07);
+      display:flex; align-items:center; justify-content:center;
+      font-size: 18px;
+    }
+    .action-meta { flex:1; min-width: 0; }
+    .action-name {
+      font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.95);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .action-type {
+      font-size: 11px; color: rgba(255,255,255,0.4);
+      margin-top: 1px;
+      display:inline-block;
+    }
+    .action-type.email { color: #a78bfa; }
+    .action-type.qr_trigger { color: #60a5fa; }
+    .action-type.command { color: rgba(255,255,255,0.4); }
+
+    .action-pill-wrap {
+      display:flex; align-items:center; gap:10px;
+      cursor: pointer; user-select:none;
+    }
+    .action-pill-label { font-size: 12px; color: rgba(255,255,255,0.55); }
+
+    /* ── PASSWORD ── */
+    .pw-wrap { position: relative; }
+    .pw-toggle {
+      position:absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; cursor: pointer;
+      color: rgba(255,255,255,0.5); font-size: 16px; padding: 4px 8px;
+    }
+    .pw-toggle:hover { color: #fff; }
+
+    /* ── PRESET BUTTONS ── */
+    .presets {
+      display:flex; flex-wrap: wrap; gap: 8px; margin-top: 4px;
+    }
+    .preset-btn {
+      padding: 6px 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.65);
+      border-radius: 100px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: all .15s;
+    }
+    .preset-btn:hover {
+      border-color: rgba(124,58,237,0.5);
+      background: rgba(124,58,237,0.1);
+      color: #fff;
+    }
+
+    /* ── HTML EDITOR ── */
+    .html-editor {
+      width: 100%;
+      min-height: 280px;
+      padding: 14px;
+      background: #0a0a18;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      color: #e2e8f0;
+      font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      resize: vertical;
+    }
+    .html-editor:focus {
+      outline: none;
+      border-color: rgba(124,58,237,0.6);
+      background: #050510;
+    }
+    .placeholders-list {
+      display:flex; flex-wrap:wrap; gap: 6px; margin-top: 6px;
+    }
+    .placeholder-tag {
+      padding: 3px 9px;
+      background: rgba(124,58,237,0.12);
+      border: 1px solid rgba(124,58,237,0.3);
+      color: #c4b5fd;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .placeholder-tag:hover {
+      background: rgba(124,58,237,0.25); color: #fff;
+    }
+    .preview-frame {
+      width: 100%;
+      height: 480px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      background: #fff;
+      margin-top: 8px;
+    }
+    .editor-toolbar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;
+    }
+    .small-input {
+      padding: 8px 10px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      width: 90px;
+    }
+
+    /* ── TEST SEND ── */
+    .test-row {
+      display:flex; gap: 10px; flex-wrap: wrap; align-items: stretch;
+      margin-top: 6px;
+    }
+    .test-row .input { flex: 1; min-width: 200px; }
+    .btn-test {
+      padding: 0 18px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      color: rgba(255,255,255,0.9);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .btn-test:hover { background: rgba(124,58,237,0.15); border-color: rgba(124,58,237,0.5); }
+    .btn-test:disabled { opacity:.5; cursor:default; }
+
+    /* ── LOGIN OVERLAY ── */
+    .login-overlay {
+      display: none; position:fixed; inset: 0; z-index: 999;
+      background: rgba(0,0,0,0.75); align-items:center; justify-content:center; padding: 24px;
+    }
+    .login-overlay.show { display: flex; }
+    .login-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 30px 28px; max-width: 380px; width: 100%;
+    }
+    .login-title { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+    .login-input {
+      width: 100%; padding: 12px 14px;
+      background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; color: #fff; font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .login-actions { display:flex; gap: 10px; }
+    .login-actions button { flex:1; padding: 11px; border-radius: 10px; font-size: 13px; font-weight: 700; border:none; cursor:pointer; }
+    .login-cancel { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+    .login-submit { background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff; }
+    .login-err { color: #f87171; font-size: 12px; margin-bottom: 10px; display: none; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #16162a; border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 22px; border-radius: 12px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      transition: transform .3s, opacity .3s;
+      opacity: 0; pointer-events: none; z-index: 1000;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.success { border-color: rgba(34,197,94,0.5); }
+    .toast.error   { border-color: rgba(248,113,113,0.5); }
+
+    .empty {
+      text-align:center; color: rgba(255,255,255,0.35);
+      padding: 32px 16px; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="topbar-back" href="/">← Kembali</a>
+    <div class="topbar-title">📧 Email & Share Settings</div>
+    <span class="topbar-status" id="statusText">Memuat...</span>
+    <button class="btn-save" id="btnSave" disabled onclick="saveConfig()">Simpan</button>
+  </div>
+
+  <div class="container">
+
+    <!-- ── SMTP CONFIG ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">📧</div>
+        <div>
+          <div class="section-title">Konfigurasi Email (SMTP)</div>
+          <div class="section-sub">Atur server email untuk mengirim foto sebagai lampiran</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="row3">
+          <div class="field">
+            <label class="field-label">SMTP Host</label>
+            <input class="input" id="smtp_host" placeholder="smtp.gmail.com" />
+            <div class="presets">
+              <button type="button" class="preset-btn" onclick="setPreset('gmail')">Gmail</button>
+              <button type="button" class="preset-btn" onclick="setPreset('outlook')">Outlook</button>
+              <button type="button" class="preset-btn" onclick="setPreset('yahoo')">Yahoo</button>
+              <button type="button" class="preset-btn" onclick="setPreset('zoho')">Zoho</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">Port</label>
+            <input class="input" type="number" id="smtp_port" min="1" max="65535" placeholder="587" />
+            <div class="field-hint">587 = STARTTLS · 465 = SSL · 25 = no encryption</div>
+          </div>
+          <div class="field">
+            <label class="field-label">Enkripsi</label>
+            <select class="input" id="smtp_encryption">
+              <option value="tls">STARTTLS (port 587)</option>
+              <option value="ssl">SSL/TLS (port 465)</option>
+              <option value="none">Tidak ada (tidak disarankan)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label class="field-label">Username SMTP</label>
+            <input class="input" id="smtp_username" placeholder="email@gmail.com" autocomplete="off" />
+            <div class="field-hint">Biasanya alamat email Anda</div>
+          </div>
+          <div class="field">
+            <label class="field-label">Password SMTP</label>
+            <div class="pw-wrap">
+              <input class="input" id="smtp_password" type="password" placeholder="App password" autocomplete="new-password" />
+              <button type="button" class="pw-toggle" id="pw_toggle_btn" onclick="togglePw()">👁</button>
+            </div>
+            <div class="field-hint">Untuk Gmail, gunakan <strong>App Password</strong> (bukan password akun)</div>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label class="field-label">Nama Pengirim</label>
+            <input class="input" id="sender_name" placeholder="Photobooth" />
+          </div>
+          <div class="field">
+            <label class="field-label">Email Pengirim (From)</label>
+            <input class="input" id="sender_email" placeholder="kosongkan = pakai username SMTP" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Subject Email</label>
+          <input class="input" id="subject" placeholder="Foto kamu dari Photobooth!" />
+        </div>
+
+        <div class="field">
+          <label class="field-label">Isi Pesan Email</label>
+          <textarea class="textarea" id="body_text" rows="3" placeholder="Hai! Ini foto kamu dari photobooth. Semoga suka!"></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Test Kirim Email</label>
+          <div class="test-row">
+            <input class="input" id="test_email" type="email" placeholder="email-tujuan@example.com" />
+            <button type="button" class="btn-test" id="btnTest" onclick="testSend()">Kirim Test</button>
+          </div>
+          <div class="field-hint">Mengirim email kosong untuk verifikasi konfigurasi SMTP. Simpan dulu sebelum test.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DELIVERY MODE ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">📦</div>
+        <div>
+          <div class="section-title">Cara Pengiriman Foto / Video</div>
+          <div class="section-sub">Pilih kombinasi: lampiran file, link download, atau keduanya</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="toggle-row" id="tr-attach-file" onclick="toggleDelivery('attach')">
+          <div class="toggle-icon">📎</div>
+          <div class="toggle-info">
+            <div class="toggle-label">Lampirkan File</div>
+            <div class="toggle-desc">Foto/video dikirim sebagai attachment. File besar (di atas batas) akan dilewati otomatis.</div>
+          </div>
+          <div class="pill"></div>
+        </div>
+
+        <div class="toggle-row" id="tr-include-link" onclick="toggleDelivery('link')">
+          <div class="toggle-icon">🔗</div>
+          <div class="toggle-info">
+            <div class="toggle-label">Sertakan Link Download</div>
+            <div class="toggle-desc">URL ke file di Cloudflare R2. Wajib aktifkan R2 di config R2 dulu — cocok untuk video/GIF besar.</div>
+          </div>
+          <div class="pill"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Batas Ukuran Lampiran (MB)</label>
+          <input class="small-input" type="number" id="attach_max_size_mb" min="1" max="50" />
+          <div class="field-hint">File lebih besar dari ini tidak dilampirkan (Gmail batas ~25MB, Outlook ~20MB). Kalau link aktif, akan pakai link sebagai pengganti.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── HTML TEMPLATE ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">🎨</div>
+        <div>
+          <div class="section-title">Template Email (HTML)</div>
+          <div class="section-sub">Custom tampilan email — wallpaper, warna, layout sesuka hati</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="toggle-row" id="tr-html-enabled" onclick="toggleHtmlEnabled()">
+          <div class="toggle-icon">✨</div>
+          <div class="toggle-info">
+            <div class="toggle-label">Aktifkan HTML Template</div>
+            <div class="toggle-desc">Kalau OFF, email pakai plain text dari "Isi Pesan Email" di atas saja.</div>
+          </div>
+          <div class="pill"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Style Preset</label>
+          <div class="presets">
+            <button type="button" class="preset-btn" onclick="setHtmlPreset('default')">🌌 Klasik Ungu</button>
+            <button type="button" class="preset-btn" onclick="setHtmlPreset('minimal')">⚪ Minimalis</button>
+            <button type="button" class="preset-btn" onclick="setHtmlPreset('party')">🎉 Pesta Pink</button>
+            <button type="button" class="preset-btn" onclick="setHtmlPreset('elegant')">🖤 Elegan</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Source HTML</label>
+          <textarea class="html-editor" id="body_html" spellcheck="false" placeholder="<html>..."></textarea>
+          <div class="field-hint">Klik placeholder di bawah untuk menyalin ke clipboard:</div>
+          <div class="placeholders-list">
+            <span class="placeholder-tag" onclick="copyPh('{subject}')">{subject}</span>
+            <span class="placeholder-tag" onclick="copyPh('{sender_name}')">{sender_name}</span>
+            <span class="placeholder-tag" onclick="copyPh('{recipient}')">{recipient}</span>
+            <span class="placeholder-tag" onclick="copyPh('{message}')">{message}</span>
+            <span class="placeholder-tag" onclick="copyPh('{date}')">{date}</span>
+            <span class="placeholder-tag" onclick="copyPh('{photo_block}')">{photo_block}</span>
+            <span class="placeholder-tag" onclick="copyPh('{download_block}')">{download_block}</span>
+            <span class="placeholder-tag" onclick="copyPh('{photo_url}')">{photo_url}</span>
+            <span class="placeholder-tag" onclick="copyPh('{photo_filename}')">{photo_filename}</span>
+          </div>
+          <div class="editor-toolbar">
+            <button type="button" class="btn-test" onclick="togglePreview()">👁 Preview</button>
+            <button type="button" class="btn-test" onclick="setHtmlPreset('default', true)">🔄 Reset ke Default</button>
+          </div>
+        </div>
+
+        <div class="field" id="previewWrap" style="display:none;">
+          <label class="field-label">Preview (data sample — bukan email asli)</label>
+          <iframe class="preview-frame" id="previewFrame" sandbox="allow-same-origin"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SHARE BUTTON VISIBILITY ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">🔘</div>
+        <div>
+          <div class="section-title">Tombol Share di Halaman Foto</div>
+          <div class="section-sub">Aktifkan/nonaktifkan tampilan setiap tombol share</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="toggle-row" id="tr-sharing-enabled" onclick="toggleSharingEnabled()">
+          <div class="toggle-icon">🌐</div>
+          <div class="toggle-info">
+            <div class="toggle-label">Aktifkan Share Service</div>
+            <div class="toggle-desc">Master switch untuk semua tombol share/print</div>
+          </div>
+          <div class="pill"></div>
+        </div>
+
+        <div id="actionsList"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- LOGIN OVERLAY -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <div class="login-title">🔒 Masukkan Password Admin</div>
+      <div class="login-err" id="loginErr">Password salah</div>
+      <input class="login-input" id="loginPassword" type="password" placeholder="Password admin" onkeydown="if(event.key==='Enter')doLogin()" />
+      <div class="login-actions">
+        <button class="login-cancel" onclick="document.getElementById('loginOverlay').classList.remove('show')">Batal</button>
+        <button class="login-submit" onclick="doLogin()">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  var cfg = { email: {}, share: { sharing_enabled: true, actions: [] } };
+  var dirty = false;
+  var authToken = null;
+
+  /* ── Presets ── */
+  var SMTP_PRESETS = {
+    gmail:   { host: 'smtp.gmail.com',         port: 587, enc: 'tls' },
+    outlook: { host: 'smtp.office365.com',     port: 587, enc: 'tls' },
+    yahoo:   { host: 'smtp.mail.yahoo.com',    port: 587, enc: 'tls' },
+    zoho:    { host: 'smtp.zoho.com',          port: 465, enc: 'ssl' },
+  };
+
+  function setPreset(name) {
+    var p = SMTP_PRESETS[name]; if (!p) return;
+    document.getElementById('smtp_host').value = p.host;
+    document.getElementById('smtp_port').value = p.port;
+    document.getElementById('smtp_encryption').value = p.enc;
+    markDirty();
+  }
+
+  /* ── Password toggle ── */
+  function togglePw() {
+    var el = document.getElementById('smtp_password');
+    var btn = document.getElementById('pw_toggle_btn');
+    if (el.type === 'password') { el.type = 'text'; btn.textContent = '🙈'; }
+    else { el.type = 'password'; btn.textContent = '👁'; }
+  }
+
+  /* ── Load ── */
+  async function loadConfig() {
+    try {
+      var res = await fetch('/api/config');
+      var data = await res.json();
+      cfg.email = Object.assign({
+        smtp_host: 'smtp.gmail.com', smtp_port: 587,
+        smtp_use_tls: true, smtp_use_ssl: false,
+        smtp_username: '', smtp_password: '',
+        sender_name: 'Photobooth', sender_email: '',
+        subject: 'Foto kamu dari Photobooth!',
+        body_text: 'Hai! Ini foto kamu dari photobooth. Semoga suka!',
+        delivery_attach_file: true,
+        delivery_include_link: false,
+        attach_max_size_mb: 15,
+        body_html_enabled: false,
+        body_html: ''
+      }, data.email || {});
+      cfg.share = data.share || { sharing_enabled: true, actions: [] };
+
+      // Apply email fields
+      document.getElementById('smtp_host').value = cfg.email.smtp_host || '';
+      document.getElementById('smtp_port').value = cfg.email.smtp_port || 587;
+      var enc = cfg.email.smtp_use_ssl ? 'ssl' : (cfg.email.smtp_use_tls ? 'tls' : 'none');
+      document.getElementById('smtp_encryption').value = enc;
+      document.getElementById('smtp_username').value = cfg.email.smtp_username || '';
+      document.getElementById('smtp_password').value = cfg.email.smtp_password || '';
+      document.getElementById('sender_name').value = cfg.email.sender_name || '';
+      document.getElementById('sender_email').value = cfg.email.sender_email || '';
+      document.getElementById('subject').value = cfg.email.subject || '';
+      document.getElementById('body_text').value = cfg.email.body_text || '';
+      document.getElementById('attach_max_size_mb').value = cfg.email.attach_max_size_mb || 15;
+      document.getElementById('body_html').value = cfg.email.body_html || '';
+      applyDeliveryRows();
+      applyHtmlEnabledRow();
+
+      // Master share toggle
+      applySharingEnabledRow();
+      // Action list
+      renderActions();
+
+      document.getElementById('statusText').textContent = 'Siap';
+      document.getElementById('btnSave').disabled = false;
+      tryGetToken();
+    } catch(e) {
+      document.getElementById('statusText').textContent = 'Gagal memuat';
+      showToast('Gagal memuat konfigurasi: ' + e.message, 'error');
+    }
+  }
+
+  function tryGetToken() {
+    try {
+      var creds = sessionStorage.getItem('credentials');
+      if (creds) {
+        var p = JSON.parse(creds);
+        if (p && p.access_token) authToken = p.access_token;
+      }
+    } catch(e) {}
+  }
+
+  /* ── Bind email field changes to dirty + cfg ── */
+  function bindEmailFields() {
+    [
+      ['smtp_host','smtp_host','string'],
+      ['smtp_port','smtp_port','int'],
+      ['smtp_username','smtp_username','string'],
+      ['smtp_password','smtp_password','string'],
+      ['sender_name','sender_name','string'],
+      ['sender_email','sender_email','string'],
+      ['subject','subject','string'],
+      ['body_text','body_text','string'],
+      ['attach_max_size_mb','attach_max_size_mb','int'],
+      ['body_html','body_html','string'],
+    ].forEach(function(t){
+      var el = document.getElementById(t[0]);
+      el.addEventListener('input', function(){
+        var v = el.value;
+        if (t[2] === 'int') v = parseInt(v) || 0;
+        cfg.email[t[1]] = v;
+        markDirty();
+      });
+    });
+    document.getElementById('smtp_encryption').addEventListener('change', function(){
+      var v = document.getElementById('smtp_encryption').value;
+      cfg.email.smtp_use_tls = (v === 'tls');
+      cfg.email.smtp_use_ssl = (v === 'ssl');
+      markDirty();
+    });
+  }
+
+  /* ── Delivery toggles ── */
+  function applyDeliveryRows() {
+    var a = document.getElementById('tr-attach-file');
+    var l = document.getElementById('tr-include-link');
+    a.classList.toggle('on', !!cfg.email.delivery_attach_file);
+    a.classList.toggle('off', !cfg.email.delivery_attach_file);
+    l.classList.toggle('on', !!cfg.email.delivery_include_link);
+    l.classList.toggle('off', !cfg.email.delivery_include_link);
+  }
+  function toggleDelivery(which) {
+    if (which === 'attach') cfg.email.delivery_attach_file = !cfg.email.delivery_attach_file;
+    if (which === 'link')   cfg.email.delivery_include_link = !cfg.email.delivery_include_link;
+    applyDeliveryRows();
+    markDirty();
+  }
+
+  /* ── HTML enabled toggle ── */
+  function applyHtmlEnabledRow() {
+    var r = document.getElementById('tr-html-enabled');
+    r.classList.toggle('on', !!cfg.email.body_html_enabled);
+    r.classList.toggle('off', !cfg.email.body_html_enabled);
+  }
+  function toggleHtmlEnabled() {
+    cfg.email.body_html_enabled = !cfg.email.body_html_enabled;
+    applyHtmlEnabledRow();
+    markDirty();
+  }
+
+  /* ── HTML presets ── */
+  var HTML_PRESETS = {
+    default: '<!doctype html>\n<html lang="id"><head><meta charset="UTF-8"/><title>{subject}</title></head>\n<body style="margin:0;padding:0;background:#0f0a1f;font-family:\'Segoe UI\',Helvetica,Arial,sans-serif;">\n<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:linear-gradient(135deg,#1a0f3a 0%,#2d1457 50%,#5b1f8c 100%);padding:40px 16px;">\n<tr><td align="center">\n<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:24px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.4);">\n<tr><td style="background:linear-gradient(135deg,#7c3aed,#ec4899);padding:36px 32px;text-align:center;">\n<div style="font-size:42px;line-height:1;">📸</div>\n<div style="color:#fff;font-size:22px;font-weight:800;margin-top:14px;">{sender_name}</div>\n<div style="color:rgba(255,255,255,0.85);font-size:14px;margin-top:6px;">Foto kamu sudah siap!</div>\n</td></tr>\n<tr><td style="padding:32px 32px 8px 32px;text-align:center;">\n<p style="margin:0;color:#1f1f33;font-size:16px;line-height:1.6;">Halo! Terima kasih sudah main di photobooth kami.<br/>Ini hasil foto kamu — disimpan baik-baik ya 💜</p>\n</td></tr>\n{photo_block}\n{download_block}\n<tr><td style="padding:8px 32px 32px 32px;text-align:center;">\n<p style="margin:0;color:#6b6b85;font-size:13px;line-height:1.6;">Tag kami di sosmed kalau upload foto ini ya!<br/>Sampai jumpa di event berikutnya 🎉</p>\n</td></tr>\n<tr><td style="background:#f5f3ff;padding:18px 32px;text-align:center;border-top:1px solid #ede9fe;">\n<div style="color:#7c3aed;font-size:12px;font-weight:600;">{date}</div>\n<div style="color:#a78bfa;font-size:11px;margin-top:4px;">Powered by Photobooth</div>\n</td></tr>\n</table></td></tr></table></body></html>',
+
+    minimal: '<!doctype html>\n<html><head><meta charset="UTF-8"/><title>{subject}</title></head>\n<body style="margin:0;padding:40px 16px;background:#fafafa;font-family:Helvetica,Arial,sans-serif;">\n<table role="presentation" width="520" align="center" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border-radius:8px;border:1px solid #e5e5e5;">\n<tr><td style="padding:40px 40px 16px;text-align:center;">\n<div style="font-size:13px;color:#999;letter-spacing:2px;text-transform:uppercase;">{sender_name}</div>\n<h1 style="margin:12px 0 0;color:#111;font-size:24px;font-weight:300;">Foto kamu sudah siap</h1>\n</td></tr>\n{photo_block}\n<tr><td style="padding:8px 40px 24px;text-align:center;">\n<p style="margin:0;color:#555;font-size:14px;line-height:1.7;">{message}</p>\n</td></tr>\n{download_block}\n<tr><td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">\n<div style="color:#aaa;font-size:11px;">{date}</div>\n</td></tr></table></body></html>',
+
+    party: '<!doctype html>\n<html><head><meta charset="UTF-8"/><title>{subject}</title></head>\n<body style="margin:0;padding:30px 16px;background:#fce7f3;font-family:\'Comic Sans MS\',\'Segoe UI\',sans-serif;">\n<table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border-radius:30px;overflow:hidden;box-shadow:0 20px 60px rgba(236,72,153,0.3);">\n<tr><td style="background:linear-gradient(135deg,#f472b6,#fbbf24,#f472b6);padding:30px;text-align:center;">\n<div style="font-size:54px;">🎉🎊✨</div>\n<h1 style="margin:8px 0 0;color:#fff;font-size:30px;text-shadow:2px 2px 0 rgba(0,0,0,0.15);">{sender_name}</h1>\n</td></tr>\n{photo_block}\n<tr><td style="padding:20px 30px;text-align:center;">\n<p style="margin:0;color:#831843;font-size:18px;font-weight:600;">YEAY! Foto kamu udah jadi! 💖</p>\n<p style="margin:10px 0 0;color:#9d174d;font-size:14px;">{message}</p>\n</td></tr>\n{download_block}\n<tr><td style="background:#fef3c7;padding:18px;text-align:center;">\n<div style="color:#92400e;font-size:12px;font-weight:700;">📅 {date}</div>\n</td></tr></table></body></html>',
+
+    elegant: '<!doctype html>\n<html><head><meta charset="UTF-8"/><title>{subject}</title></head>\n<body style="margin:0;padding:40px 16px;background:#0a0a0a;font-family:\'Georgia\',\'Times New Roman\',serif;">\n<table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="background:#1a1a1a;border-radius:4px;border:1px solid #2a2a2a;">\n<tr><td style="padding:40px;text-align:center;border-bottom:1px solid #2a2a2a;">\n<div style="color:#d4af37;font-size:11px;letter-spacing:5px;text-transform:uppercase;">— {sender_name} —</div>\n<h1 style="margin:18px 0 0;color:#fff;font-size:28px;font-weight:400;letter-spacing:1px;">A moment, captured.</h1>\n</td></tr>\n{photo_block}\n<tr><td style="padding:24px 40px;text-align:center;">\n<p style="margin:0;color:#c0c0c0;font-size:14px;line-height:1.8;font-style:italic;">{message}</p>\n</td></tr>\n{download_block}\n<tr><td style="padding:20px 40px;border-top:1px solid #2a2a2a;text-align:center;">\n<div style="color:#666;font-size:10px;letter-spacing:3px;">{date}</div>\n</td></tr></table></body></html>'
+  };
+
+  function setHtmlPreset(name, force) {
+    var tpl = HTML_PRESETS[name]; if (!tpl) return;
+    if (!force && cfg.email.body_html && !confirm('Ganti template HTML saat ini? Perubahan kustom akan hilang.')) return;
+    cfg.email.body_html = tpl;
+    document.getElementById('body_html').value = tpl;
+    markDirty();
+    // Refresh preview if open
+    if (document.getElementById('previewWrap').style.display !== 'none') renderPreview();
+  }
+
+  function copyPh(text) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function(){
+        showToast('Disalin: ' + text, 'success');
+      }, function(){ /* ignore */ });
+    } else {
+      // fallback
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch(e){}
+      document.body.removeChild(ta);
+      showToast('Disalin: ' + text, 'success');
+    }
+  }
+
+  function togglePreview() {
+    var w = document.getElementById('previewWrap');
+    if (w.style.display === 'none') {
+      w.style.display = 'block';
+      renderPreview();
+    } else {
+      w.style.display = 'none';
+    }
+  }
+
+  function renderPreview() {
+    var tpl = document.getElementById('body_html').value || '';
+    var sampleUrl = 'https://placehold.co/600x400/7c3aed/ffffff?text=Sample+Photo';
+    var photoBlock = '<tr><td style="padding:24px 32px 8px 32px;text-align:center;">' +
+      '<img src="' + sampleUrl + '" alt="Sample" style="max-width:100%;height:auto;border-radius:14px;border:4px solid #ede9fe;box-shadow:0 8px 24px rgba(124,58,237,0.2);" />' +
+      '</td></tr>';
+    var downloadBlock = '<tr><td style="padding:8px 32px 24px 32px;text-align:center;">' +
+      '<a href="' + sampleUrl + '" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;text-decoration:none;padding:14px 28px;border-radius:100px;font-weight:700;font-size:14px;">⬇️ Download Foto / Video</a></td></tr>';
+    var subj = cfg.email.subject || '(Subject)';
+    var sender = cfg.email.sender_name || 'Photobooth';
+    var msg = cfg.email.body_text || '';
+    var dt = new Date().toLocaleString('id-ID');
+    var html = tpl
+      .replace(/\{subject\}/g, subj)
+      .replace(/\{sender_name\}/g, sender)
+      .replace(/\{recipient\}/g, 'preview@example.com')
+      .replace(/\{message\}/g, msg)
+      .replace(/\{photo_block\}/g, photoBlock)
+      .replace(/\{download_block\}/g, downloadBlock)
+      .replace(/\{photo_url\}/g, sampleUrl)
+      .replace(/\{photo_filename\}/g, 'sample.jpg')
+      .replace(/\{date\}/g, dt);
+    var iframe = document.getElementById('previewFrame');
+    iframe.srcdoc = html;
+  }
+
+  /* ── Sharing master ── */
+  function applySharingEnabledRow() {
+    var row = document.getElementById('tr-sharing-enabled');
+    var on = cfg.share.sharing_enabled !== false;
+    row.classList.toggle('on', on);
+    row.classList.toggle('off', !on);
+  }
+  function toggleSharingEnabled() {
+    cfg.share.sharing_enabled = !(cfg.share.sharing_enabled !== false);
+    applySharingEnabledRow();
+    markDirty();
+  }
+
+  /* ── Render share actions ── */
+  function iconForType(t) {
+    if (t === 'email') return '📧';
+    if (t === 'qr_trigger') return '📱';
+    return '🖨';
+  }
+  function labelForType(t) {
+    if (t === 'email') return 'Email';
+    if (t === 'qr_trigger') return 'QR Code';
+    return 'Command';
+  }
+
+  function renderActions() {
+    var list = document.getElementById('actionsList');
+    list.innerHTML = '';
+    var actions = cfg.share.actions || [];
+    if (!actions.length) {
+      list.innerHTML = '<div class="empty">Belum ada share action terdefinisi. Tambahkan via Admin Panel.</div>';
+      return;
+    }
+    actions.forEach(function(act, idx){
+      var ui = (act.trigger && act.trigger.ui_trigger) || {};
+      var typ = (act.processing && act.processing.share_type) || 'command';
+      var card = document.createElement('div');
+      card.className = 'action-card';
+      card.innerHTML =
+        '<div class="action-head">' +
+          '<div class="action-icon">' + iconForType(typ) + '</div>' +
+          '<div class="action-meta">' +
+            '<div class="action-name">' + (escapeHtml(ui.title || act.name || 'Action ' + (idx+1))) + '</div>' +
+            '<span class="action-type ' + typ + '">' + labelForType(typ) + ' · ' + escapeHtml(act.name || '') + '</span>' +
+          '</div>' +
+          '<div class="action-pill-wrap" data-idx="' + idx + '">' +
+            '<span class="action-pill-label">Tampilkan</span>' +
+            '<div class="pill"></div>' +
+          '</div>' +
+        '</div>';
+      list.appendChild(card);
+      var wrap = card.querySelector('.action-pill-wrap');
+      var row = document.createElement('div');
+      row.className = 'toggle-row';
+      // We don't want the toggle-row styling; instead apply on/off class to wrap and style its pill
+      // Use action-pill-wrap directly
+      var on = ui.show_button !== false;
+      // Apply via classList on the wrap (CSS .toggle-row.on is defined globally; reuse: replace wrap class to toggle-row variant)
+      wrap.classList.add('toggle-row');
+      wrap.classList.toggle('on', on);
+      wrap.classList.toggle('off', !on);
+      wrap.style.background = 'transparent';
+      wrap.style.border = 'none';
+      wrap.style.padding = '0';
+      wrap.addEventListener('click', function(){
+        toggleActionVisible(idx);
+      });
+    });
+  }
+
+  function toggleActionVisible(idx) {
+    var act = cfg.share.actions[idx];
+    if (!act) return;
+    if (!act.trigger) act.trigger = {};
+    if (!act.trigger.ui_trigger) act.trigger.ui_trigger = {};
+    var cur = act.trigger.ui_trigger.show_button !== false;
+    act.trigger.ui_trigger.show_button = !cur;
+    renderActions();
+    markDirty();
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  /* ── Dirty state ── */
+  function markDirty() {
+    dirty = true;
+    document.getElementById('btnSave').style.boxShadow = '0 0 0 3px rgba(124,58,237,0.35)';
+    document.getElementById('statusText').textContent = 'Belum disimpan';
+  }
+
+  /* ── Save ── */
+  async function saveConfig() {
+    if (!authToken) {
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      return;
+    }
+    await doSave();
+  }
+
+  async function doSave() {
+    var btn = document.getElementById('btnSave');
+    btn.disabled = true;
+    var orig = btn.textContent;
+    btn.textContent = 'Menyimpan...';
+    try {
+      // Fetch the full current config first; the PATCH endpoint replaces (not merges)
+      // every top-level group, so we must send the complete config to avoid wiping others.
+      var curRes = await fetch('/api/config');
+      if (!curRes.ok) throw new Error('Tidak bisa baca config saat ini');
+      var fullCfg = await curRes.json();
+      fullCfg.email = cfg.email;
+      fullCfg.share = cfg.share;
+
+      var res = await fetch('/api/admin/config/app', {
+        method: 'PATCH',
+        headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify(fullCfg),
+      });
+      if (res.status === 401) {
+        authToken = null;
+        document.getElementById('loginOverlay').classList.add('show');
+        document.getElementById('loginPassword').focus();
+        btn.disabled = false; btn.textContent = orig;
+        return;
+      }
+      if (!res.ok) {
+        var t = await res.text();
+        throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 200));
+      }
+      dirty = false;
+      btn.style.boxShadow = '';
+      document.getElementById('statusText').textContent = 'Tersimpan ✓';
+      showToast('Pengaturan tersimpan', 'success');
+      setTimeout(function(){ document.getElementById('statusText').textContent = 'Siap'; }, 3000);
+    } catch(e) {
+      showToast('Gagal simpan: ' + e.message, 'error');
+    }
+    btn.disabled = false; btn.textContent = orig;
+  }
+
+  /* ── Test send ── */
+  async function testSend() {
+    var emailVal = document.getElementById('test_email').value.trim();
+    if (!emailVal) { showToast('Isi email tujuan dulu', 'error'); return; }
+    if (dirty) { showToast('Simpan perubahan dulu sebelum test', 'error'); return; }
+    if (!authToken) {
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      return;
+    }
+    var btn = document.getElementById('btnTest');
+    btn.disabled = true;
+    var orig = btn.textContent;
+    btn.textContent = 'Mengirim...';
+    try {
+      var res = await fetch('/api/admin/email/test', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify({ recipient: emailVal }),
+      });
+      if (res.status === 401) {
+        authToken = null;
+        document.getElementById('loginOverlay').classList.add('show');
+        btn.disabled = false; btn.textContent = orig;
+        return;
+      }
+      var data = {};
+      try { data = await res.json(); } catch(e) {}
+      if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+      showToast('Email test terkirim ke ' + emailVal, 'success');
+    } catch(e) {
+      showToast('Test gagal: ' + e.message, 'error');
+    }
+    btn.disabled = false; btn.textContent = orig;
+  }
+
+  /* ── Login ── */
+  async function doLogin() {
+    var pass = document.getElementById('loginPassword').value;
+    var err  = document.getElementById('loginErr');
+    err.style.display = 'none';
+    try {
+      var fd = new FormData();
+      fd.append('username', 'admin');
+      fd.append('password', pass);
+      var res = await fetch('/api/admin/auth/token', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error('bad');
+      var data = await res.json();
+      authToken = data.access_token;
+      document.getElementById('loginOverlay').classList.remove('show');
+      document.getElementById('loginPassword').value = '';
+      // Resume the action that triggered login (save by default)
+      if (dirty) await doSave();
+    } catch(e) {
+      err.style.display = 'block';
+    }
+  }
+
+  /* ── Toast ── */
+  var _toastTimer = null;
+  function showToast(msg, type) {
+    var t = document.getElementById('toast');
+    t.textContent = (type === 'success' ? '✓ ' : type === 'error' ? '✕ ' : '') + msg;
+    t.className = 'toast show ' + (type || '');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3000);
+  }
+
+  /* ── Init ── */
+  bindEmailFields();
+  loadConfig();
+</script>
+</body>
+</html>

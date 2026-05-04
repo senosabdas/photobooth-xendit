@@ -4,12 +4,18 @@ Photobooth Application start script
 """
 
 import argparse
+import asyncio
 import logging
 import sys
 from importlib.metadata import version
 from pathlib import Path
 
 import uvicorn
+
+# ProactorEventLoop (Windows default) throws spurious errors on SSE disconnect.
+# SelectorEventLoop is compatible with uvicorn and avoids this.
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from .database.database import create_db_and_tables
 

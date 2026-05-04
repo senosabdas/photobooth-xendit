@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Processing Settings</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{min-height:100vh;background:#0a0a14;font-family:'Segoe UI',system-ui,sans-serif;color:#fff;display:flex;flex-direction:column;}
+
+    .topbar{height:54px;background:#0d0d1a;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;padding:0 20px;gap:14px;flex-shrink:0;position:sticky;top:0;z-index:100;}
+    .topbar-back{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.45);font-size:13px;text-decoration:none;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);transition:all 0.15s;}
+    .topbar-back:hover{color:#fff;border-color:rgba(255,255,255,0.25);}
+    .topbar-title{font-size:15px;font-weight:700;flex:1;color:rgba(255,255,255,0.9);}
+    .topbar-status{font-size:12px;color:rgba(255,255,255,0.35);transition:color 0.3s;}
+    .topbar-status.saved{color:#22c55e;}
+    .topbar-status.error{color:#ef4444;}
+    .btn-save{padding:8px 22px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:opacity 0.15s,transform 0.1s;}
+    .btn-save:hover{opacity:0.9;}.btn-save:active{transform:scale(0.97);}.btn-save:disabled{opacity:0.4;cursor:default;}
+
+    .main{display:flex;flex:1;overflow:hidden;height:calc(100vh - 54px);}
+
+    /* SIDEBAR */
+    .sidebar{width:230px;flex-shrink:0;background:#0d0d1a;border-right:1px solid rgba(255,255,255,0.07);overflow-y:auto;padding:16px 10px 40px;}
+    .sec-head{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,0.3);margin:16px 0 8px;padding-left:6px;}
+    .sec-head:first-child{margin-top:0;}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;transition:all 0.15s;border:1px solid transparent;margin-bottom:3px;}
+    .nav-item:hover{background:rgba(255,255,255,0.05);}
+    .nav-item.active{background:rgba(124,58,237,0.15);border-color:rgba(124,58,237,0.3);}
+    .nav-icon{font-size:16px;width:24px;text-align:center;}
+    .nav-label{font-size:13px;font-weight:600;color:rgba(255,255,255,0.8);}
+    .nav-item.active .nav-label{color:#a78bfa;}
+    .nav-badge{margin-left:auto;font-size:10px;background:rgba(124,58,237,0.3);color:#a78bfa;padding:1px 7px;border-radius:20px;font-weight:700;}
+
+    /* CONTENT */
+    .content{flex:1;overflow-y:auto;padding:24px;}
+    .section{display:none;}
+    .section.active{display:block;}
+
+    .page-title{font-size:18px;font-weight:700;margin-bottom:4px;}
+    .page-desc{font-size:13px;color:rgba(255,255,255,0.4);margin-bottom:20px;}
+
+    /* Action tabs */
+    .action-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;}
+    .action-tab{padding:6px 16px;border-radius:20px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.55);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s;}
+    .action-tab:hover{border-color:rgba(124,58,237,0.4);color:rgba(255,255,255,0.8);}
+    .action-tab.active{background:rgba(124,58,237,0.2);border-color:#7c3aed;color:#a78bfa;}
+
+    /* Setting cards */
+    .settings-grid{display:grid;gap:10px;}
+    .card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:16px 18px;}
+    .card-title{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,0.3);margin-bottom:14px;}
+
+    .field-row{display:flex;align-items:flex-start;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);}
+    .field-row:last-child{border-bottom:none;padding-bottom:0;}
+    .field-info{flex:1;}
+    .field-label{font-size:13px;font-weight:600;color:rgba(255,255,255,0.85);}
+    .field-desc{font-size:11px;color:rgba(255,255,255,0.3);margin-top:2px;line-height:1.4;}
+    .field-control{flex-shrink:0;display:flex;align-items:center;}
+
+    /* Toggle pill */
+    .pill{width:42px;height:24px;border-radius:12px;background:rgba(255,255,255,0.12);position:relative;cursor:pointer;transition:background 0.2s;flex-shrink:0;}
+    .pill::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform 0.2s;box-shadow:0 1px 4px rgba(0,0,0,0.4);}
+    .pill.on{background:#7c3aed;}.pill.on::after{transform:translateX(18px);}
+    .pill.warn.on{background:#f59e0b;}
+
+    /* Inputs */
+    input[type=text],input[type=number],select{padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:13px;outline:none;transition:border-color 0.15s;min-width:160px;}
+    input[type=text]:focus,input[type=number]:focus,select:focus{border-color:#7c3aed;}
+    select option{background:#1a1a2e;}
+    input[type=range]{accent-color:#7c3aed;width:140px;}
+    .range-wrap{display:flex;align-items:center;gap:8px;}
+    .range-val{font-size:12px;color:rgba(255,255,255,0.5);min-width:28px;text-align:right;}
+
+    /* Color picker */
+    input[type=color]{width:38px;height:30px;padding:2px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;cursor:pointer;}
+    .color-wrap{display:flex;align-items:center;gap:8px;}
+    .color-hex{width:88px;}
+
+    /* File picker */
+    .file-wrap{display:flex;align-items:center;gap:6px;}
+    .file-wrap select{min-width:200px;}
+
+    /* Warning badge */
+    .warn-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;margin-left:8px;}
+
+    /* Empty state */
+    .empty{text-align:center;padding:60px 20px;color:rgba(255,255,255,0.25);}
+    .empty-icon{font-size:40px;margin-bottom:12px;}
+
+    /* Login overlay */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(6px);}
+    .login-box{background:#141420;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:36px;width:340px;text-align:center;}
+    .login-box h2{font-size:18px;font-weight:700;margin-bottom:6px;}
+    .login-box p{font-size:13px;color:rgba(255,255,255,0.4);margin-bottom:24px;}
+    .login-box input{width:100%;padding:10px 14px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:15px;text-align:center;letter-spacing:4px;outline:none;margin-bottom:14px;}
+    .login-box input:focus{border-color:#7c3aed;}
+    .btn-login{width:100%;padding:11px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;}
+    .login-err{color:#ef4444;font-size:12px;margin-top:8px;min-height:18px;}
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <a href="/admin" class="topbar-back">← Admin</a>
+  <span class="topbar-title">Processing Settings</span>
+  <span class="topbar-status" id="status"></span>
+  <button class="btn-save" id="btnSave" onclick="saveConfig()">Save</button>
+</div>
+
+<div class="main">
+  <nav class="sidebar">
+    <div class="sec-head">Action Type</div>
+    <div class="nav-item active" data-section="image" onclick="switchSection('image',this)">
+      <span class="nav-icon">📷</span>
+      <span class="nav-label">Single Image</span>
+    </div>
+    <div class="nav-item" data-section="collage" onclick="switchSection('collage',this)">
+      <span class="nav-icon">🖼</span>
+      <span class="nav-label">Collage</span>
+    </div>
+    <div class="nav-item" data-section="animation" onclick="switchSection('animation',this)">
+      <span class="nav-icon">🎞</span>
+      <span class="nav-label">Animation/GIF</span>
+    </div>
+    <div class="nav-item" data-section="video" onclick="switchSection('video',this)">
+      <span class="nav-icon">🎬</span>
+      <span class="nav-label">Video</span>
+    </div>
+    <div class="sec-head">Global</div>
+    <div class="nav-item" data-section="global" onclick="switchSection('global',this)">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Media Processing</span>
+    </div>
+  </nav>
+
+  <div class="content">
+    <!-- SINGLE IMAGE -->
+    <div class="section active" id="section-image">
+      <div class="page-title">Single Image Processing</div>
+      <div class="page-desc">Settings applied to each single image capture.</div>
+      <div class="action-tabs" id="tabs-image"></div>
+      <div id="fields-image"></div>
+    </div>
+
+    <!-- COLLAGE -->
+    <div class="section" id="section-collage">
+      <div class="page-title">Collage Processing</div>
+      <div class="page-desc">Per-capture and final canvas processing settings for collages.</div>
+      <div class="action-tabs" id="tabs-collage"></div>
+      <div id="fields-collage"></div>
+    </div>
+
+    <!-- ANIMATION -->
+    <div class="section" id="section-animation">
+      <div class="page-title">Animation / GIF Processing</div>
+      <div class="page-desc">Canvas size and sequence settings for animated captures.</div>
+      <div class="action-tabs" id="tabs-animation"></div>
+      <div id="fields-animation"></div>
+    </div>
+
+    <!-- VIDEO -->
+    <div class="section" id="section-video">
+      <div class="page-title">Video Processing</div>
+      <div class="page-desc">Duration, boomerang and framerate settings for video captures.</div>
+      <div class="action-tabs" id="tabs-video"></div>
+      <div id="fields-video"></div>
+    </div>
+
+    <!-- GLOBAL -->
+    <div class="section" id="section-global">
+      <div class="page-title">Global Media Processing</div>
+      <div class="page-desc">Settings that apply to all captures globally.</div>
+      <div id="fields-global"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Login overlay -->
+<div class="overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>Admin Login</h2>
+    <p>Enter admin password to access settings</p>
+    <input type="password" id="loginPwd" placeholder="••••" onkeydown="if(event.key==='Enter')doLogin()"/>
+    <button class="btn-login" onclick="doLogin()">Login</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<script>
+var cfg = null;
+var userfiles = [];
+var activeSection = 'image';
+var activeActionIdx = {image:0, collage:0, animation:0, video:0};
+
+/* ── Auth ── */
+var token = null;
+// reuse token from Quasar admin session if available
+try{var _c=sessionStorage.getItem('credentials');if(_c){var _p=JSON.parse(_c);token=_p.access_token||null;}}catch(e){}
+if(token) document.getElementById('loginOverlay').style.display='none';
+
+function doLogin(){
+  var pwd = document.getElementById('loginPwd').value;
+  var err = document.getElementById('loginErr');
+  err.textContent = '';
+  var fd = new FormData();
+  fd.append('username','admin');
+  fd.append('password', pwd);
+  fetch('/api/admin/auth/token',{method:'POST',body:fd})
+    .then(function(r){if(!r.ok)throw new Error('bad');return r.json();})
+    .then(function(d){
+      token = d.access_token;
+      document.getElementById('loginOverlay').style.display='none';
+      document.getElementById('loginPwd').value='';
+      loadAll();
+    }).catch(function(){err.textContent='Password salah';});
+}
+
+/* ── Load ── */
+function loadAll(){
+  Promise.all([
+    fetch('/api/config').then(function(r){return r.json();}),
+    fetch('/api/admin/enumerate/userfiles',{headers:authHeaders()}).then(function(r){return r.json();}).catch(function(){return[];})
+  ]).then(function(results){
+    cfg = results[0];
+    userfiles = results[1] || [];
+    renderAll();
+  });
+}
+
+function authHeaders(){
+  return token ? {Authorization:'Bearer '+token} : {};
+}
+
+if(token) loadAll();
+
+/* ── Section switch ── */
+function switchSection(name, el){
+  activeSection = name;
+  document.querySelectorAll('.section').forEach(function(s){s.classList.remove('active');});
+  document.getElementById('section-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active');});
+  el.classList.add('active');
+}
+
+/* ── Render all sections ── */
+function renderAll(){
+  renderActionSection('image', imageFields);
+  renderActionSection('collage', collageFields);
+  renderActionSection('animation', animationFields);
+  renderActionSection('video', videoFields);
+  renderGlobal();
+}
+
+function renderActionSection(type, fieldsDef){
+  var actions = (cfg.actions && cfg.actions[type]) || [];
+  var tabsEl = document.getElementById('tabs-'+type);
+  var fieldsEl = document.getElementById('fields-'+type);
+  tabsEl.innerHTML = '';
+  fieldsEl.innerHTML = '';
+
+  if(!actions.length){
+    fieldsEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>No '+type+' actions configured</div>';
+    return;
+  }
+
+  actions.forEach(function(action, i){
+    var tab = document.createElement('div');
+    tab.className = 'action-tab' + (i===activeActionIdx[type]?' active':'');
+    tab.textContent = action.name || (type+' '+(i+1));
+    tab.onclick = (function(idx){return function(){
+      activeActionIdx[type] = idx;
+      document.querySelectorAll('#tabs-'+type+' .action-tab').forEach(function(t,ti){
+        t.classList.toggle('active', ti===idx);
+      });
+      renderActionFields(type, fieldsDef, idx);
+    };})(i);
+    tabsEl.appendChild(tab);
+  });
+
+  renderActionFields(type, fieldsDef, activeActionIdx[type]);
+}
+
+function renderActionFields(type, fieldsDef, idx){
+  var fieldsEl = document.getElementById('fields-'+type);
+  var actions = cfg.actions[type];
+  if(!actions||!actions[idx]) return;
+  var proc = actions[idx].processing;
+  fieldsEl.innerHTML = '';
+
+  fieldsDef.forEach(function(group){
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="card-title">'+group.title+'</div>';
+    var hasFields = false;
+    group.fields.forEach(function(f){
+      if(!(f.key in proc)) return;
+      hasFields = true;
+      card.appendChild(buildField(f, proc, function(key,val){
+        cfg.actions[type][idx].processing[key] = val;
+      }));
+    });
+    if(hasFields) fieldsEl.appendChild(card);
+  });
+}
+
+/* ── Field definitions ── */
+var imageFields = [
+  { title: 'Background Removal', fields: [
+    { key:'remove_background', label:'Remove Background', desc:'AI background removal. Requires rembg model. High CPU usage.', type:'toggle', warn:true },
+    { key:'fill_background_enable', label:'Fill with Color', desc:'Apply solid color to transparent areas after removal.', type:'toggle' },
+    { key:'fill_background_color', label:'Fill Color', desc:'Color to fill transparent background.', type:'color', dep:'fill_background_enable' },
+    { key:'img_background_enable', label:'Image Background', desc:'Replace background with an image file.', type:'toggle' },
+    { key:'img_background_file', label:'Background File', desc:'PNG/JPG from userdata folder.', type:'file', dep:'img_background_enable' },
+  ]},
+  { title: 'Frame & Overlay', fields: [
+    { key:'img_frame_enable', label:'Enable Frame', desc:'Overlay a PNG frame on top of captured image.', type:'toggle' },
+    { key:'img_frame_file', label:'Frame File', desc:'Transparent PNG frame from userdata folder.', type:'file', dep:'img_frame_enable' },
+  ]},
+  { title: 'Filter', fields: [
+    { key:'image_filter', label:'Image Filter', desc:'Visual filter applied to the captured image.', type:'filter' },
+  ]},
+];
+
+var collageFields = [
+  { title: 'Per-Capture Background Removal', fields: [
+    { key:'capture_remove_background', label:'Remove Background (per capture)', desc:'AI background removal applied to each individual photo before compositing. High CPU.', type:'toggle', warn:true },
+    { key:'capture_fill_background_enable', label:'Fill Capture with Color', desc:'Solid color fill after per-capture background removal.', type:'toggle' },
+    { key:'capture_fill_background_color', label:'Fill Color', desc:'Color to fill.', type:'color', dep:'capture_fill_background_enable' },
+    { key:'capture_img_background_enable', label:'Capture Image Background', desc:'Image background for per-capture removal.', type:'toggle' },
+    { key:'capture_img_background_file', label:'Background File', desc:'File from userdata.', type:'file', dep:'capture_img_background_enable' },
+  ]},
+  { title: 'Canvas', fields: [
+    { key:'canvas_width', label:'Canvas Width (px)', desc:'Final collage width in pixels.', type:'number', min:400, max:8000 },
+    { key:'canvas_height', label:'Canvas Height (px)', desc:'Final collage height in pixels.', type:'number', min:300, max:6000 },
+    { key:'canvas_fill_background_enable', label:'Canvas Background Color', desc:'Fill canvas with a solid color.', type:'toggle' },
+    { key:'canvas_fill_background_color', label:'Canvas Color', desc:'Background color for canvas.', type:'color', dep:'canvas_fill_background_enable' },
+    { key:'canvas_img_background_enable', label:'Canvas Image Background', desc:'Image behind all photos on the canvas.', type:'toggle' },
+    { key:'canvas_img_background_file', label:'Canvas BG File', desc:'File from userdata.', type:'file', dep:'canvas_img_background_enable' },
+  ]},
+  { title: 'Frame Overlay', fields: [
+    { key:'canvas_img_front_enable', label:'Enable Front Overlay', desc:'PNG frame overlaid on top of the entire collage.', type:'toggle' },
+    { key:'canvas_img_front_file', label:'Frame File', desc:'Transparent PNG file from userdata.', type:'file', dep:'canvas_img_front_enable' },
+  ]},
+];
+
+var animationFields = [
+  { title: 'Canvas Size', fields: [
+    { key:'canvas_width', label:'Canvas Width (px)', desc:'Output animation width in pixels.', type:'number', min:400, max:4000 },
+    { key:'canvas_height', label:'Canvas Height (px)', desc:'Output animation height in pixels.', type:'number', min:300, max:3000 },
+  ]},
+];
+
+var videoFields = [
+  { title: 'Video Settings', fields: [
+    { key:'video_duration', label:'Max Duration (s)', desc:'Maximum recording length in seconds.', type:'number', min:1, max:60 },
+    { key:'boomerang', label:'Boomerang', desc:'Reverse and loop the video like Instagram boomerang.', type:'toggle' },
+    { key:'boomerang_speed', label:'Boomerang Speed', desc:'Playback speed multiplier for boomerang (0.5–2×).', type:'range', min:0.5, max:2, step:0.1 },
+    { key:'video_framerate', label:'Framerate', desc:'Frames per second for recording (1–30).', type:'number', min:1, max:30 },
+  ]},
+];
+
+/* ── Global section ── */
+function renderGlobal(){
+  var el = document.getElementById('fields-global');
+  el.innerHTML = '';
+  if(!cfg.mediaprocessing) return;
+  var mp = cfg.mediaprocessing;
+
+  var globalDefs = [
+    { title: 'Image Quality', fields: [
+      { key:'full_still_length', label:'Full Still Size (px)', desc:'Longer side for full-res captures.', type:'number', min:800, max:5000 },
+      { key:'preview_still_length', label:'Preview Size (px)', desc:'Longer side for preview images.', type:'number', min:200, max:2500 },
+      { key:'thumbnail_still_length', label:'Thumbnail Size (px)', desc:'Longer side for thumbnails.', type:'number', min:100, max:1000 },
+    ]},
+    { title: 'AI Background Removal', fields: [
+      { key:'remove_background_model', label:'AI Model', desc:'modnet: best quality. u2netp: fastest. u2net: balanced.', type:'select',
+        options:[{v:'modnet',l:'modnet (recommended)'},{v:'u2netp',l:'u2netp (fastest)'},{v:'u2net',l:'u2net'}] },
+    ]},
+    { title: 'Video & Animation', fields: [
+      { key:'video_bitrate', label:'Video Bitrate (k)', desc:'Higher = better quality, larger file.', type:'number', min:1000, max:10000 },
+      { key:'video_compatibility_mode', label:'iOS/Firefox Compatibility', desc:'Improves playback on iOS and Firefox.', type:'toggle' },
+      { key:'fileformat_animations', label:'Animation Format', desc:'Output format for GIF/animation actions.', type:'select',
+        options:[{v:'mp4',l:'MP4 (recommended)'},{v:'webp',l:'WebP'},{v:'avif',l:'AVIF'},{v:'gif',l:'GIF (legacy)'}] },
+      { key:'also_export_animation_as_mp4', label:'Also Export MP4', desc:'Generate extra MP4 copy for every animation.', type:'toggle' },
+    ]},
+  ];
+
+  globalDefs.forEach(function(group){
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="card-title">'+group.title+'</div>';
+    group.fields.forEach(function(f){
+      if(!(f.key in mp)) return;
+      card.appendChild(buildField(f, mp, function(key,val){
+        cfg.mediaprocessing[key] = val;
+      }));
+    });
+    el.appendChild(card);
+  });
+}
+
+/* ── Build a single field row ── */
+function buildField(f, obj, onChange){
+  var row = document.createElement('div');
+  row.className = 'field-row';
+
+  var info = document.createElement('div');
+  info.className = 'field-info';
+  var lbl = document.createElement('div');
+  lbl.className = 'field-label';
+  lbl.textContent = f.label;
+  if(f.warn){
+    var badge = document.createElement('span');
+    badge.className = 'warn-badge';
+    badge.textContent = '⚡ CPU intensive';
+    lbl.appendChild(badge);
+  }
+  info.appendChild(lbl);
+  if(f.desc){
+    var d = document.createElement('div');
+    d.className = 'field-desc';
+    d.textContent = f.desc;
+    info.appendChild(d);
+  }
+  row.appendChild(info);
+
+  var ctrl = document.createElement('div');
+  ctrl.className = 'field-control';
+
+  var val = obj[f.key];
+
+  if(f.type === 'toggle'){
+    var pill = document.createElement('div');
+    pill.className = 'pill' + (val?' on':'') + (f.warn?' warn':'');
+    pill.onclick = function(){
+      var newVal = !obj[f.key];
+      obj[f.key] = newVal;
+      pill.classList.toggle('on', newVal);
+      onChange(f.key, newVal);
+      // toggle dependent fields visibility
+      row.parentElement && row.parentElement.querySelectorAll('[data-dep="'+f.key+'"]').forEach(function(r){
+        r.style.opacity = newVal ? '1' : '0.3';
+        r.style.pointerEvents = newVal ? '' : 'none';
+      });
+    };
+    ctrl.appendChild(pill);
+  } else if(f.type === 'color'){
+    var wrap = document.createElement('div');
+    wrap.className = 'color-wrap';
+    var colorStr = val && val.constructor===Object ? (val.hex||'#2d68c4') : (val||'#2d68c4');
+    var cp = document.createElement('input');
+    cp.type = 'color';
+    cp.value = colorStr.startsWith('#') ? colorStr : '#'+colorStr;
+    var hex = document.createElement('input');
+    hex.type = 'text';
+    hex.className = 'color-hex';
+    hex.value = cp.value;
+    cp.oninput = function(){hex.value=cp.value; onChange(f.key, cp.value);};
+    hex.oninput = function(){if(/^#[0-9a-f]{6}$/i.test(hex.value)){cp.value=hex.value; onChange(f.key, hex.value);}};
+    wrap.appendChild(cp); wrap.appendChild(hex);
+    ctrl.appendChild(wrap);
+  } else if(f.type === 'file'){
+    var fw = document.createElement('div');
+    fw.className = 'file-wrap';
+    var sel = document.createElement('select');
+    var none = document.createElement('option');
+    none.value = ''; none.textContent = '— none —';
+    sel.appendChild(none);
+    userfiles.forEach(function(uf){
+      var o = document.createElement('option');
+      o.value = uf; o.textContent = uf.replace(/^userdata\//,'');
+      if(val && (val===uf||uf.endsWith(val)||val.endsWith(uf))) o.selected=true;
+      sel.appendChild(o);
+    });
+    sel.onchange = function(){onChange(f.key, sel.value||null);};
+    fw.appendChild(sel);
+    ctrl.appendChild(fw);
+  } else if(f.type === 'filter'){
+    var fsel = document.createElement('select');
+    var filters = ['original','predefined_1960s','predefined_blackwhite','predefined_blur','predefined_dslr','predefined_blurry_circle','predefined_vintage'];
+    filters.forEach(function(fv){
+      var o = document.createElement('option');
+      o.value = fv; o.textContent = fv.replace('predefined_','');
+      if(val===fv) o.selected=true;
+      fsel.appendChild(o);
+    });
+    fsel.onchange = function(){onChange(f.key, fsel.value);};
+    ctrl.appendChild(fsel);
+  } else if(f.type === 'select'){
+    var sEl = document.createElement('select');
+    (f.options||[]).forEach(function(opt){
+      var o = document.createElement('option');
+      o.value = opt.v; o.textContent = opt.l;
+      if(val===opt.v) o.selected=true;
+      sEl.appendChild(o);
+    });
+    sEl.onchange = function(){onChange(f.key, sEl.value);};
+    ctrl.appendChild(sEl);
+  } else if(f.type === 'range'){
+    var rw = document.createElement('div');
+    rw.className = 'range-wrap';
+    var ri = document.createElement('input');
+    ri.type = 'range';
+    ri.min = f.min||0; ri.max = f.max||10; ri.step = f.step||1; ri.value = val;
+    var rv = document.createElement('span');
+    rv.className = 'range-val';
+    rv.textContent = val;
+    ri.oninput = function(){rv.textContent=ri.value; onChange(f.key, parseFloat(ri.value));};
+    rw.appendChild(ri); rw.appendChild(rv);
+    ctrl.appendChild(rw);
+  } else if(f.type === 'number'){
+    var ni = document.createElement('input');
+    ni.type = 'number';
+    ni.value = val;
+    if(f.min!=null) ni.min=f.min;
+    if(f.max!=null) ni.max=f.max;
+    ni.style.width='110px';
+    ni.onchange = function(){onChange(f.key, parseInt(ni.value)||0);};
+    ctrl.appendChild(ni);
+  }
+
+  row.appendChild(ctrl);
+
+  if(f.dep){
+    row.dataset.dep = f.dep;
+    var depVal = obj[f.dep];
+    if(!depVal){row.style.opacity='0.3'; row.style.pointerEvents='none';}
+  }
+
+  return row;
+}
+
+/* ── Save ── */
+function saveConfig(){
+  var btn = document.getElementById('btnSave');
+  var status = document.getElementById('status');
+  btn.disabled = true;
+  status.textContent = 'Saving…';
+  status.className = 'topbar-status';
+
+  fetch('/api/admin/config/app',{
+    method:'PATCH',
+    headers:Object.assign({'Content-Type':'application/json'}, authHeaders()),
+    body: JSON.stringify(cfg)
+  }).then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    status.textContent = 'Saved ✓';
+    status.className = 'topbar-status saved';
+    setTimeout(function(){status.textContent='';status.className='topbar-status';},2500);
+  }).catch(function(e){
+    status.textContent = 'Error: '+e.message;
+    status.className = 'topbar-status error';
+  }).finally(function(){btn.disabled=false;});
+}
+</script>
+</body>
+</html>

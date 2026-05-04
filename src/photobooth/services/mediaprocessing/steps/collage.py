@@ -23,6 +23,10 @@ class MergeCollageStep(PipelineStep):
         for merge_def, img in sorted(layer_pairs, key=lambda p: p[0].pos_z, reverse=False):
             logger.debug(merge_def)
 
+            # QR slots are drawn after the frame overlay (PasteQrSlotsStep in Phase 2) — skip here
+            if getattr(merge_def, "slot_type", "") == "qr":
+                continue
+
             img = ImageOps.fit(img, (merge_def.width, merge_def.height), method=Image.Resampling.LANCZOS)
             img, offset_x, offset_y = __class__.rotate(img, merge_def.rotate)
 

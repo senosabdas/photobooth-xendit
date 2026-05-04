@@ -3,13 +3,14 @@ AppConfig class providing central config
 
 """
 
-from typing import Literal
+from typing import Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.trigger import GpioTrigger, KeyboardTrigger, Trigger, UiTrigger
 
 ParameterUiType = Literal["input", "int"]
+ShareType = Literal["command", "qr_trigger", "email"]
 
 
 class ShareProcessingParameters(BaseModel):
@@ -44,17 +45,14 @@ class ShareProcessing(BaseModel):
 
     model_config = ConfigDict(title="Share/Print Actions")
 
+    share_type: ShareType = Field(
+        default="command",
+        description="Type of share action. 'command' runs share_command as a shell command. 'qr_trigger' shows a QR code modal on screen for the customer to scan (requires R2 upload). 'email' sends the photo as email attachment (configure SMTP in Email config group).",
+    )
+
     share_command: str = Field(
         default="echo {filename}",
-        description="Command issued to share/print. Use {filename} as placeholder for the mediaitem to be shared/printed. Also available: {printer_name}=given printer name below, {media_type}=[image,collage,video,animation] and {action_config_name} which is the action name defined in the config.",
-    )
-    printer_name: str = Field(
-        default="PDF",
-        description="When the command is to print to a real printer, you can set it's name here and it will be available as {printer_name} in the share command. Doing so allows to check if the printer is idle before a print.",
-    )
-    check_if_printer_is_idle: bool = Field(
-        default=False,
-        description="Check if the printer is idle, which is an indicator for availablity. Otherwise the OS may state the printer is busy (actually printing or missing paper, ...). This way, prints can be stopped in the app to avoid flooding the print spooler.",
+        description="Command issued to share/print. Use {filename} as placeholder for the mediaitem to be shared/printed. Also available: {printer_name} (from Printer Setup config), {media_type}=[image,collage,video,animation], {action_config_name} which is the action name defined in the config, and {identifier} which is the mediaitem UUID.",
     )
 
     ask_user_for_parameter_input: bool = Field(
@@ -126,7 +124,7 @@ class GroupShare(BaseModel):
                 name="Printing",
                 handles_images_only=True,
                 processing=ShareProcessing(
-                    share_command="echo printing {filename} on {printer_name} media_type={media_type} action_config_name={action_config_name} copies={copies}",
+                    share_command="echo printing {filename} on {printer_name} media_type={media_type} action_config_name={action_config_name} copies={copies}",  # noqa: E501
                     ask_user_for_parameter_input=False,
                     share_blocked_time=3,
                     parameters=[ShareProcessingParameters()],
@@ -141,7 +139,7 @@ class GroupShare(BaseModel):
                 name="Printing copies",
                 handles_images_only=True,
                 processing=ShareProcessing(
-                    share_command="echo printing {filename} on {printer_name} media_type={media_type} action_config_name={action_config_name} copies={copies}",
+                    share_command="echo printing {filename} on {printer_name} media_type={media_type} action_config_name={action_config_name} copies={copies}",  # noqa: E501
                     ask_user_for_parameter_input=True,
                     parameters_dialog_caption="How many copies?",
                     share_blocked_time=3,
@@ -154,28 +152,45 @@ class GroupShare(BaseModel):
                 ),
             ),
             ShareConfigurationSet(
-                name="Mailing action",
+                name="QR Code",
                 handles_images_only=False,
                 processing=ShareProcessing(
-                    share_command="echo {filename} media_type={media_type} action_config_name={action_config_name} to mail {mail}",
+                    share_type="qr_trigger",
+                    share_command="echo qr_trigger",
+                    ask_user_for_parameter_input=False,
+                    share_blocked_time=3,
+                    parameters=[],
+                ),
+                trigger=Trigger(
+                    ui_trigger=UiTrigger(show_button=True, title="QR Code", icon="qr_code"),
+                    gpio_trigger=GpioTrigger(pin="", trigger_on="pressed"),
+                    keyboard_trigger=KeyboardTrigger(keycode=""),
+                ),
+            ),
+            ShareConfigurationSet(
+                name="Kirim via Email",
+                handles_images_only=False,
+                processing=ShareProcessing(
+                    share_type="email",
+                    share_command="",
                     ask_user_for_parameter_input=True,
-                    parameters_dialog_caption="E-Mail your image...",
-                    parameters_dialog_action_icon="mail",
-                    parameters_dialog_action_label="Send",
+                    parameters_dialog_caption="Kirim foto ke email kamu",
+                    parameters_dialog_action_icon="send",
+                    parameters_dialog_action_label="Kirim",
                     share_blocked_time=3,
                     parameters=[
                         ShareProcessingParameters(
-                            key="mail",
-                            label="E-Mail address",
+                            key="recipientemail",
+                            label="Alamat Email",
                             ui_type="input",
-                            default="me@mgineer85.de",
+                            default="",
                             valid_min="5",
                             valid_max="128",
                         ),
                     ],
                 ),
                 trigger=Trigger(
-                    ui_trigger=UiTrigger(show_button=True, title="Send Mail", icon="mail"),
+                    ui_trigger=UiTrigger(show_button=True, title="Email", icon="mail"),
                     gpio_trigger=GpioTrigger(pin="", trigger_on="pressed"),
                     keyboard_trigger=KeyboardTrigger(keycode=""),
                 ),

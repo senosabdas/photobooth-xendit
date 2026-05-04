@@ -10,6 +10,7 @@ from .services.information import InformationService
 from .services.logging import LoggingService
 from .services.pluginmanager import PluginManagerService
 from .services.processing import ProcessingService
+from .services.r2_upload import R2UploadService
 from .services.share import ShareService
 from .services.system import SystemService
 
@@ -23,6 +24,7 @@ class Container:
 
     acquisition_service = AcquisitionService()
     mediacollection_service = MediacollectionService()
+    r2_upload_service = R2UploadService(mediacollection_service)
     information_service = InformationService(acquisition_service)
     processing_service = ProcessingService(acquisition_service, mediacollection_service, information_service)
     system_service = SystemService()

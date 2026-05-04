@@ -58,6 +58,22 @@
       box-shadow: 0 24px 80px rgba(0,0,0,0.5);
     }
 
+    /* Back button */
+    .back-link {
+      position: absolute;
+      top: 20px;
+      left: 22px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: rgba(255,255,255,0.55);
+      font-size: 14px;
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: #fff; }
+    .back-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
     .camera-icon {
       font-size: 54px;
       line-height: 1;
@@ -132,6 +148,16 @@
       color: #fff;
     }
     .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+
+    .btn-bypass {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,165,0,0.5);
+      color: #fbbf24;
+      font-size: 14px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .btn-bypass:hover:not(:disabled) { background: rgba(255,165,0,0.12); }
 
     /* QR section */
     .qr-section {
@@ -213,10 +239,79 @@
       color: #fca5a5;
       margin-top: 16px;
     }
+
+    /* Voucher */
+    .voucher-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .voucher-row input {
+      flex: 1;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      color: #fff;
+      padding: 10px 14px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .voucher-row input::placeholder { color: rgba(255,255,255,0.3); text-transform: none; letter-spacing: 0; }
+    .voucher-row input:focus { outline: none; border-color: #a78bfa; }
+    .voucher-btn {
+      background: rgba(167,139,250,0.2);
+      border: 1px solid rgba(167,139,250,0.4);
+      color: #a78bfa;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .voucher-btn:hover { background: rgba(167,139,250,0.3); }
+    .voucher-success {
+      background: rgba(74,222,128,0.12);
+      border: 1px solid rgba(74,222,128,0.3);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #4ade80;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .price-original {
+      color: rgba(255,255,255,0.35);
+      text-decoration: line-through;
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    /* Dev bypass badge */
+    .dev-badge {
+      display: inline-block;
+      background: rgba(255,165,0,0.15);
+      border: 1px solid rgba(255,165,0,0.3);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11px;
+      color: #fbbf24;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+    }
   </style>
 </head>
 <body>
   <div class="card">
+
+    <!-- Back button -->
+    <a id="backLink" class="back-link" href="/select">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      Kembali
+    </a>
 
     <!-- Loading state -->
     <div id="loadingState">
@@ -228,10 +323,12 @@
 
     <!-- Main payment state -->
     <div id="mainState" style="display:none">
-      <span class="camera-icon">📷</span>
-      <h1>Photobooth</h1>
-      <p class="subtitle">Bayar untuk memulai sesi foto Anda</p>
+      <div id="devBadge" class="dev-badge" style="display:none">⚠️ DEV MODE</div>
+      <span class="camera-icon" id="featureIcon">📷</span>
+      <h1 id="featureTitle">Photobooth</h1>
+      <p class="subtitle" id="featureSubtitle">Bayar untuk memulai sesi foto Anda</p>
 
+      <div id="priceOriginalRow" class="price-original" style="display:none"></div>
       <div class="price-row">
         <div class="price-badge" id="priceDisplay">Rp –</div>
       </div>
@@ -241,8 +338,19 @@
         Sesi berlaku selama <span id="durationDisplay">–</span> menit setelah pembayaran
       </div>
 
+      <!-- Voucher input -->
+      <div class="voucher-row">
+        <input id="voucherInput" type="text" placeholder="Kode voucher (opsional)" maxlength="30" />
+        <button class="voucher-btn" onclick="applyVoucher()">Terapkan</button>
+      </div>
+      <div class="voucher-success" id="voucherSuccess"></div>
+
       <button class="btn btn-primary" id="btnPay" onclick="startPayment()">
         Bayar dengan QRIS
+      </button>
+
+      <button class="btn btn-bypass" id="btnBypass" onclick="doBypass()" style="display:none">
+        ⚡ Bypass Pembayaran (Dev)
       </button>
 
       <!-- QR code section -->
@@ -273,6 +381,10 @@
     var sessionPaymentId = null;
     var paymentUrl = null;
     var pollTimer = null;
+    var featureId = new URLSearchParams(window.location.search).get('feature_id') || '';
+    var originalAmount = 0;
+    var finalAmount = 0;
+    var appliedVoucherCode = '';
 
     async function loadConfig() {
       try {
@@ -280,21 +392,85 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         var cfg = await res.json();
 
-        var amount = (cfg.xendit && cfg.xendit.invoice_amount) ? cfg.xendit.invoice_amount : 10000;
-        var desc = (cfg.xendit && cfg.xendit.invoice_description) ? cfg.xendit.invoice_description : 'Sesi Photobooth';
-        var duration = (cfg.xendit && cfg.xendit.session_duration_minutes) ? cfg.xendit.session_duration_minutes : 30;
+        var xendit = cfg.xendit || {};
+        var amount = xendit.invoice_amount || 10000;
+        var desc = xendit.invoice_description || 'Sesi Photobooth';
+        var duration = xendit.session_duration_minutes || 30;
+        var featureIcon = '📷';
+        var featureTitle = 'Photobooth';
+        var featureSubtitle = 'Bayar untuk memulai sesi foto Anda';
 
+        // If a feature_id is selected, use that feature's price and info
+        if (featureId && xendit.features && xendit.features.length) {
+          var matched = xendit.features.find(function(f) { return f.id === featureId; });
+          if (matched) {
+            amount = matched.price;
+            desc = matched.description || desc;
+            featureIcon = matched.icon || featureIcon;
+            featureTitle = matched.name || featureTitle;
+            featureSubtitle = matched.description || featureSubtitle;
+          }
+        }
+
+        originalAmount = amount;
+        finalAmount = amount;
+
+        document.getElementById('featureIcon').textContent = featureIcon;
+        document.getElementById('featureTitle').textContent = featureTitle;
+        document.getElementById('featureSubtitle').textContent = featureSubtitle;
         document.getElementById('priceDisplay').textContent = 'Rp ' + amount.toLocaleString('id-ID');
         document.getElementById('descDisplay').textContent = desc;
         document.getElementById('durationDisplay').textContent = duration;
         document.getElementById('sessionInfo').style.display = 'block';
 
+        // Show dev bypass button if enabled
+        if (xendit.dev_bypass_payment) {
+          document.getElementById('btnBypass').style.display = 'block';
+          document.getElementById('devBadge').style.display = 'inline-block';
+        }
+
+        // Update back button destination based on context
+        document.getElementById('backLink').href = featureId ? '/select' : '/';
+
         document.getElementById('loadingState').style.display = 'none';
         document.getElementById('mainState').style.display = 'block';
       } catch (e) {
         // Fallback: show page even if config fetch fails
+        document.getElementById('backLink').href = featureId ? '/select' : '/';
         document.getElementById('loadingState').style.display = 'none';
         document.getElementById('mainState').style.display = 'block';
+      }
+    }
+
+    async function applyVoucher() {
+      var code = document.getElementById('voucherInput').value.trim();
+      if (!code) return;
+      hideError();
+
+      try {
+        var res = await fetch('/api/voucher/validate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({code: code, original_amount: originalAmount}),
+        });
+        var data = await res.json();
+        if (!data.valid) {
+          showError(data.message || 'Voucher tidak valid.');
+          return;
+        }
+        appliedVoucherCode = data.code;
+        finalAmount = data.final_amount;
+        var disc = data.discount_value;
+
+        document.getElementById('priceOriginalRow').textContent = 'Rp ' + originalAmount.toLocaleString('id-ID');
+        document.getElementById('priceOriginalRow').style.display = 'block';
+        document.getElementById('priceDisplay').textContent = 'Rp ' + finalAmount.toLocaleString('id-ID');
+        document.getElementById('voucherInput').disabled = true;
+        var el = document.getElementById('voucherSuccess');
+        el.textContent = 'Voucher diterapkan! Hemat Rp ' + disc.toLocaleString('id-ID');
+        el.style.display = 'block';
+      } catch(e) {
+        showError('Gagal memvalidasi voucher: ' + e.message);
       }
     }
 
@@ -305,9 +481,12 @@
       hideError();
 
       try {
-        var res = await fetch('/payment/session/create', { method: 'POST' });
+        var params = featureId ? '?feature_id=' + encodeURIComponent(featureId) : '?';
+        if (appliedVoucherCode) params += (featureId ? '&' : '') + 'voucher_code=' + encodeURIComponent(appliedVoucherCode);
+        var url = '/payment/session/create' + (params !== '?' ? params : '');
+        var res = await fetch(url, { method: 'POST' });
         if (!res.ok) {
-          var body = await res.json().catch(() => ({}));
+          var body = await res.json().catch(function() { return {}; });
           throw new Error(body.detail || 'HTTP ' + res.status);
         }
         var data = await res.json();
@@ -316,7 +495,9 @@
         paymentUrl = data.payment_url;
 
         // Show QR code (generated server-side)
-        btn.textContent = 'Scan QR di bawah untuk membayar';
+        var label = 'Scan QR di bawah untuk membayar';
+        if (data.feature_name) label = data.feature_name + ' — Scan QR untuk membayar';
+        btn.textContent = label;
         document.getElementById('qrSection').style.display = 'block';
         document.getElementById('qrImg').src = data.qr_image;
 
@@ -330,6 +511,27 @@
       }
     }
 
+    async function doBypass() {
+      var btn = document.getElementById('btnBypass');
+      btn.disabled = true;
+      btn.textContent = 'Membuat sesi...';
+      hideError();
+
+      try {
+        var res = await fetch('/payment/session/bypass', { method: 'POST' });
+        if (!res.ok) {
+          var body = await res.json().catch(function() { return {}; });
+          throw new Error(body.detail || 'HTTP ' + res.status);
+        }
+        var data = await res.json();
+        onPaymentSuccess(data.token, data.remaining_seconds);
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = '⚡ Bypass Pembayaran (Dev)';
+        showError('Bypass gagal: ' + e.message);
+      }
+    }
+
     async function checkPaymentStatus() {
       if (!sessionPaymentId) return;
       try {
@@ -339,23 +541,24 @@
 
         if (data.status === 'paid') {
           clearInterval(pollTimer);
-
-          // Store session token in cookie
-          document.cookie = 'pb_session=' + data.token
-            + '; path=/; max-age=' + data.remaining_seconds
-            + '; SameSite=Lax';
-
-          // Show success then redirect
-          document.getElementById('mainState').style.display = 'none';
-          document.getElementById('successState').style.display = 'block';
-
-          setTimeout(function() {
-            window.location.replace('/');
-          }, 1800);
+          onPaymentSuccess(data.token, data.remaining_seconds);
         }
       } catch (e) {
         // ignore polling errors
       }
+    }
+
+    function onPaymentSuccess(token, remainingSeconds) {
+      document.cookie = 'pb_session=' + token
+        + '; path=/; max-age=' + remainingSeconds
+        + '; SameSite=Lax';
+
+      document.getElementById('mainState').style.display = 'none';
+      document.getElementById('successState').style.display = 'block';
+
+      setTimeout(function() {
+        window.location.replace('/');
+      }, 1800);
     }
 
     function showError(msg) {

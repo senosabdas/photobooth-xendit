@@ -11,7 +11,7 @@ from ...utils.helper import filename_str_time
 from ..acquisition import AcquisitionService
 from ..config.groups.actions import AnimationConfigurationSet, SingleImageProcessing
 from ..config.models.models import PluginFilters
-from ..mediaprocessing.processes import process_and_generate_animation
+from ..mediaprocessing.processes import process_and_generate_animation, process_and_generate_animation_as_mp4
 from .base import Capture, CaptureSet, JobModelBase
 
 logger = logging.getLogger(__name__)
@@ -105,13 +105,33 @@ class JobModelAnimation(JobModelBase[AnimationConfigurationSet]):
             pipeline_config=self._configuration_set.processing.model_dump(mode="json"),
         )
 
-        process_and_generate_animation([item.processed for item in phase1_mediaitems], phase2_mediaitem)
+        if appconfig.mediaprocessing.fileformat_animations == "mp4":
+            process_and_generate_animation_as_mp4([item.processed for item in phase1_mediaitems], phase2_mediaitem)
+        else:
+            process_and_generate_animation([item.processed for item in phase1_mediaitems], phase2_mediaitem)
 
         assert phase2_mediaitem.unprocessed.is_file()
         assert phase2_mediaitem.processed.is_file()
 
+        result_items: list[Mediaitem] = [*phase1_mediaitems, phase2_mediaitem]
+
+        # Also export MP4 if configured (only when primary format is not already mp4)
+        if appconfig.mediaprocessing.also_export_animation_as_mp4 and appconfig.mediaprocessing.fileformat_animations != "mp4":
+            mp4_path = Path(filename_str_time()).with_suffix(".mp4")
+            mp4_mediaitem = Mediaitem(
+                id=uuid4(),
+                job_identifier=self._job_identifier,
+                media_type=self._media_type,
+                unprocessed=Path(PATH_UNPROCESSED, mp4_path),
+                processed=Path(PATH_PROCESSED, mp4_path),
+                pipeline_config=phase2_mediaitem.pipeline_config,
+            )
+            process_and_generate_animation_as_mp4([item.processed for item in phase1_mediaitems], mp4_mediaitem)
+            logger.info(f"also_export_mp4: generated {mp4_mediaitem.id}")
+            result_items.append(mp4_mediaitem)
+
         # out to db/ui
-        self.set_results([*phase1_mediaitems, phase2_mediaitem], phase2_mediaitem.id)
+        self.set_results(result_items, phase2_mediaitem.id)
 
     def on_exit_completed(self): ...
 

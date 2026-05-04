@@ -93,6 +93,53 @@ class SseEventProcessStateinfo(SseEventBase):
 
 
 @dataclass
+class SseEventLivePhotoReady(SseEventBase):
+    """Fired after a live-photo video is saved — tells the strip to append the video thumbnail."""
+
+    mediaitem_id: str
+    ext: str = "mp4"
+
+    @property
+    def event(self) -> str:
+        return "ProcessStateinfo"
+
+    @property
+    def data(self) -> str:
+        return json.dumps(
+            dict(
+                source="completed",
+                target="finished",
+                jobmodel=dict(
+                    typ="video",
+                    result_items=[{"id": self.mediaitem_id, "type": "video", "ext": self.ext}],
+                    total_captures_to_take=1,
+                    remaining_captures_to_take=0,
+                    number_captures_taken=1,
+                    duration=0,
+                    present_mediaitem_id=None,
+                    approval_id=None,
+                    configuration_set={},
+                ),
+            )
+        )
+
+
+@dataclass
+class SseEventQrTrigger(SseEventBase):
+    """Trigger QR code modal for a specific media item."""
+
+    mediaitem_id: str
+
+    @property
+    def event(self) -> str:
+        return "QrTrigger"
+
+    @property
+    def data(self) -> str:
+        return json.dumps({"mediaitem_id": self.mediaitem_id})
+
+
+@dataclass
 class SseEventDbInsert(SseEventBase):
     mediaitem: MediaitemPublic
 

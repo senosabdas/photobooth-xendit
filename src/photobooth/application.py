@@ -1,7 +1,9 @@
 """Application module."""
 
+import asyncio
 import logging
 import signal
+import sys
 import threading
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -16,6 +18,9 @@ from fastapi.staticfiles import StaticFiles
 
 from .container import container
 from .routers import api, api_admin
+from .routers.api.booth import booth_router
+from .routers.api.voucher import voucher_router
+from .routers.api.r2 import r2_router
 from .routers.media import media_router
 from .routers.payment import payment_router
 from .routers.static import static_router
@@ -29,6 +34,19 @@ logger = logging.getLogger(f"{__name__}")
 async def lifespan(_: FastAPI):
     # workaround to free resources on shutdown and prevent stalling
     # https://github.com/encode/uvicorn/issues/1579#issuecomment-1419635974
+
+    # On Windows, ProactorEventLoop throws ConnectionResetError when an SSE
+    # client disconnects. Silence it — it's harmless transport cleanup noise.
+    if sys.platform == "win32":
+        loop = asyncio.get_event_loop()
+
+        def _win_exc_handler(loop, context):
+            exc = context.get("exception")
+            if isinstance(exc, ConnectionResetError) and "call_connection_lost" in context.get("message", ""):
+                return
+            loop.default_exception_handler(context)
+
+        loop.set_exception_handler(_win_exc_handler)
 
     # start app
     default_sigint_handler = signal.getsignal(signal.SIGINT)
@@ -60,6 +78,11 @@ async def lifespan(_: FastAPI):
 def _create_app() -> FastAPI:
     container.logging_service.start()
 
+    # Run config migrations for existing installs
+    from .appconfig import appconfig as _appconfig
+
+    _appconfig.migrate()
+
     _app = FastAPI(
         title="Photobooth-App API",
         description="API may change any time.",
@@ -81,6 +104,9 @@ def _create_app() -> FastAPI:
     )
     _app.include_router(api.router)
     _app.include_router(api_admin.router)
+    _app.include_router(booth_router)
+    _app.include_router(voucher_router)
+    _app.include_router(r2_router)
     _app.include_router(media_router)
     _app.include_router(payment_router)
     _app.include_router(static_router)
@@ -89,6 +115,9 @@ def _create_app() -> FastAPI:
     # also for convenience serve the share file so when a local hotspot is open it works just out of the box.
     _app.mount(
         "/sharepage/", StaticFiles(directory=Path(__file__).parent.parent.resolve().joinpath("web/sharepage"), html=True), name="web_sharepage"
+    )
+    _app.mount(
+        "/qrpage/", StaticFiles(directory=Path(__file__).parent.parent.resolve().joinpath("web/qrpage"), html=True), name="web_qrpage"
     )
     # serve the spa # this is last so it catches all if not found a match earlier.
     _app.mount("/", StaticFiles(directory=Path(__file__).parent.parent.resolve().joinpath("web/frontend"), html=True), name="web_spa")

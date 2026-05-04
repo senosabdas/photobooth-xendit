@@ -33,14 +33,14 @@ class MultiImageJobControl(BaseModel):
         multiple_of=0.1,
         ge=0,
         le=20,
-        description="Countdown in seconds, when user starts a capture process",
+        description="Countdown in seconds, when user starts a capture process. Applied to every capture (first AND following) — the longer of this and countdown_capture_second_following is used for all captures so each slot has the same countdown / live-recording length.",
     )
     countdown_capture_second_following: float = Field(
         default=1.0,
         multiple_of=0.1,
         ge=0,
         le=20,
-        description="Countdown in seconds, used for second and following captures for collages",
+        description="DEPRECATED: kept for backwards compatibility. The countdown is now uniform across all captures (max of this and countdown_capture is used). Set this equal to countdown_capture or just leave default.",
     )
 
     ask_approval_each_capture: bool = Field(
@@ -211,6 +211,10 @@ class CollageProcessing(BaseModel):
         description="Image file to paste on top over photos and backgrounds. Photos are visible only through transparant parts. Image needs to be transparent (PNG). File needs to be located in working directory/userdata/*",
         json_schema_extra={"list_api": "/api/admin/enumerate/userfiles"},
     )
+    canvas_img_front_z: int = Field(
+        default=-1,
+        description="Z-order of the frame overlay relative to other layers. QR slots with pos_z > this value render on top of the frame; those with pos_z <= this value render below.",
+    )
     canvas_texts_enable: bool = Field(
         default=False,
         description="General enable apply texts below.",
@@ -266,6 +270,65 @@ class VideoProcessing(BaseModel):
         ge=1,
         le=30,
         description="Video framerate (frames per second).",
+    )
+
+
+class LiveModeJobControl(BaseModel):
+    """Configure job control for live mode video (recording starts at countdown)."""
+
+    model_config = ConfigDict(title="Job control for live mode video")
+
+    countdown_capture: float = Field(
+        default=3.0,
+        multiple_of=0.1,
+        ge=0,
+        le=20,
+        description="Countdown in seconds. Video recording begins immediately when countdown starts.",
+    )
+    post_capture_duration: float = Field(
+        default=3.0,
+        multiple_of=0.1,
+        ge=0.5,
+        le=30,
+        description="How many seconds to continue recording after the capture moment. User can stop early.",
+    )
+
+
+class LiveModeProcessing(BaseModel):
+    """Configure how to process live mode video after capture."""
+
+    model_config = ConfigDict(title="Live mode video processing")
+
+    video_framerate: int = Field(
+        default=25,
+        ge=1,
+        le=60,
+        description="Video framerate (frames per second) for recording.",
+    )
+    img_frame_enable: bool = Field(
+        default=False,
+        description="Overlay a frame/template image on top of the recorded video.",
+    )
+    img_frame_file: Annotated[FilePath | None, BeforeValidator(ensure_demoassets)] = Field(
+        default=None,
+        description="PNG frame image to overlay on the video. Transparent parts reveal the video. File must be in userdata/*",
+        json_schema_extra={"list_api": "/api/admin/enumerate/userfiles"},
+    )
+    repeat_count: int = Field(
+        default=1,
+        ge=1,
+        le=10,
+        description="How many times to loop/repeat the recorded clip in the final video. e.g. 3 = 3× countdown duration.",
+    )
+    boomerang: bool = Field(
+        default=False,
+        description="Create boomerang effect: video plays forward then in reverse.",
+    )
+    boomerang_speed: float = Field(
+        default=1.0,
+        ge=0.5,
+        le=2,
+        description="Speed multiplier for the boomerang. 1 = normal, 2 = double speed.",
     )
 
 
@@ -328,6 +391,12 @@ class MulticameraConfigurationSet(BaseConfigurationSet[MulticameraJobControl, Mu
     """Configure stages how to process images after capture."""
 
     model_config = ConfigDict(title="Postprocess multicamera captures")
+
+
+class LiveModeConfigurationSet(BaseConfigurationSet[LiveModeJobControl, LiveModeProcessing]):
+    """Configure live mode video: recording starts at countdown, frame overlay applied."""
+
+    model_config = ConfigDict(title="Live mode video")
 
 
 class GroupActions(BaseModel):
@@ -502,3 +571,27 @@ class GroupActions(BaseModel):
         ],
         description="Capture wigglegrams from a multicamera backend.",
     )
+
+    livemode: list[LiveModeConfigurationSet] = Field(
+        default=[
+            LiveModeConfigurationSet(
+                jobcontrol=LiveModeJobControl(
+                    countdown_capture=3.0,
+                    post_capture_duration=3.0,
+                ),
+                processing=LiveModeProcessing(
+                    video_framerate=25,
+                    img_frame_enable=False,
+                    img_frame_file=None,
+                    boomerang=False,
+                ),
+                trigger=Trigger(
+                    ui_trigger=UiTrigger(title="Live Video", icon="videocam"),
+                    gpio_trigger=GpioTrigger(pin="26"),
+                    keyboard_trigger=KeyboardTrigger(keycode="l"),
+                ),
+            ),
+        ],
+        description="Live mode: video recording starts at countdown, frame overlay can be applied to result.",
+    )
+

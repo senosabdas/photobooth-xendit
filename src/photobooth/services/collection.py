@@ -19,7 +19,9 @@ from ..database.database import engine
 from ..database.models import Cacheditem, DimensionTypes, Mediaitem
 from ..database.schemas import MediaitemPublic
 from ..plugins import pm as pluggy_pm
-from ..utils.media_resizer import resize
+from ..utils.media_resizer import extract_video_frame, resize
+
+_VIDEO_SUFFIXES = {".mp4", ".webm"}
 from ..utils.metrics_timer import MetricsTimer
 from .base import BaseService
 from .sse import sse_service
@@ -163,24 +165,27 @@ class Cache:
 
                 else:
                     id = uuid4()
+                    filepath_in = item.processed if processed else item.unprocessed
+                    is_video = filepath_in.suffix.lower() in _VIDEO_SUFFIXES
+                    out_suffix = ".jpg" if is_video else filepath_in.suffix
+
                     cacheditem_new = Cacheditem(
                         id=id,
                         mediaitem_id=item.id,
                         dimension=dimension,
                         processed=processed,
-                        filepath=Path(CACHE_PATH, id.hex).with_suffix(item.unprocessed.suffix),
+                        filepath=Path(CACHE_PATH, id.hex).with_suffix(out_suffix),
                     )
 
                     with MetricsTimer(f"generate resized '{dimension.value}' for {cacheditem_new.filepath}"):
-                        resize(
-                            filepath_in=item.processed if processed else item.unprocessed,
-                            filepath_out=cacheditem_new.filepath,
-                            scaled_min_length=dimension_pixel,
-                        )
+                        if is_video:
+                            extract_video_frame(filepath_in, cacheditem_new.filepath, dimension_pixel)
+                        else:
+                            resize(filepath_in=filepath_in, filepath_out=cacheditem_new.filepath, scaled_min_length=dimension_pixel)
 
                     session.add(cacheditem_new)
                     session.commit()
-                    session.refresh(cacheditem_new)  # refresh so consuming function can access the attributes in cacheditem_new without session
+                    session.refresh(cacheditem_new)
 
                     return cacheditem_new
 
@@ -289,6 +294,12 @@ class MediacollectionService(BaseService):
         # and insert in client db collection so gallery is up to date.
         if item.show_in_gallery:
             sse_service.dispatch_event(SseEventDbInsert(mediaitem=MediaitemPublic.model_validate(item)))
+
+        # kick off R2 upload asynchronously if enabled
+        if appconfig.r2.enabled:
+            from ..container import container
+            if container.r2_upload_service.is_running():
+                container.r2_upload_service.enqueue_upload(item.id)
 
         return item.id
 

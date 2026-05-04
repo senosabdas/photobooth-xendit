@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galeri Foto</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+    }
+
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.15;
+      pointer-events: none;
+    }
+    body::before { width: 500px; height: 500px; background: #7c3aed; top: -150px; left: -150px; }
+    body::after  { width: 400px; height: 400px; background: #2563eb; bottom: -100px; right: -100px; }
+
+    /* ── Header ── */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(13,13,26,0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: rgba(255,255,255,0.6);
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.13); color: #fff; }
+
+    .header-title {
+      flex: 1;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .header-count {
+      font-size: 12px;
+      color: rgba(255,255,255,0.4);
+      font-weight: 400;
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      padding: 14px 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .filter-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover { background: rgba(255,255,255,0.11); color: #fff; }
+    .filter-btn.active {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .sort-select {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.6);
+      cursor: pointer;
+      outline: none;
+    }
+    .sort-select option { background: #1a1030; }
+
+    /* ── Grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      padding: 20px;
+    }
+
+    .card {
+      position: relative;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .card:hover { transform: translateY(-3px); border-color: rgba(124,58,237,0.45); }
+
+    .card-thumb {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block;
+      background: rgba(255,255,255,0.03);
+    }
+    .card-thumb.loading { filter: blur(4px) brightness(0.5); }
+
+    .card-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(6px);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.8);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .card-badge.image   { background: rgba(124,58,237,0.75); }
+    .card-badge.collage { background: rgba(37,99,235,0.75); }
+    .card-badge.animation { background: rgba(16,185,129,0.75); }
+    .card-badge.video   { background: rgba(245,158,11,0.75); }
+
+    .card-play-icon {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .card-play-icon::after {
+      content: '';
+      width: 44px;
+      height: 44px;
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(4px);
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.7);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E");
+      background-size: 22px 22px;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-color: rgba(0,0,0,0.55);
+    }
+
+    .card-share-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(6px);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 11px;
+      title: "Consent: share";
+    }
+
+    .card-info {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-date {
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+    }
+    .card-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .card-action-btn {
+      background: rgba(255,255,255,0.07);
+      border: none;
+      border-radius: 7px;
+      width: 28px;
+      height: 28px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .card-action-btn:hover { background: rgba(255,255,255,0.16); }
+
+    /* ── Empty / Loading state ── */
+    .state-msg {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 60px 20px;
+      color: rgba(255,255,255,0.25);
+    }
+    .state-msg .icon { font-size: 48px; margin-bottom: 12px; }
+    .state-msg .label { font-size: 15px; font-weight: 600; }
+    .state-msg .sub { font-size: 13px; margin-top: 6px; }
+
+    /* ── Load more ── */
+    .load-more-wrap {
+      text-align: center;
+      padding: 20px;
+    }
+    .btn-load-more {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 11px 28px;
+      font-size: 14px;
+      color: rgba(255,255,255,0.6);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-load-more:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .btn-load-more:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── Lightbox ── */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(0,0,0,0.92);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .lightbox.active { display: flex; }
+
+    .lb-inner {
+      position: relative;
+      max-width: 900px;
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: 90vh;
+    }
+
+    .lb-header {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      flex-shrink: 0;
+    }
+    .lb-title { font-size: 14px; font-weight: 700; }
+    .lb-close {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      border-radius: 8px;
+      width: 32px; height: 32px;
+      font-size: 16px;
+      color: #fff;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lb-close:hover { background: rgba(255,255,255,0.2); }
+
+    .lb-media {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #000;
+      min-height: 200px;
+    }
+    .lb-media img, .lb-media video {
+      max-width: 100%;
+      max-height: 65vh;
+      object-fit: contain;
+    }
+
+    .lb-footer {
+      padding: 14px 16px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .lb-btn {
+      flex: 1;
+      min-width: 100px;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .lb-btn:hover { opacity: 0.85; }
+    .lb-btn.primary {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+    }
+    .lb-btn.secondary {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.75);
+    }
+    .lb-btn.danger {
+      background: rgba(239,68,68,0.15);
+      border: 1px solid rgba(239,68,68,0.3);
+      color: #f87171;
+    }
+
+    /* ── QR Payment Modal ── */
+    .pay-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 600;
+      background: rgba(0,0,0,0.8);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .pay-overlay.active { display: flex; }
+
+    .pay-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 32px 28px;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+    }
+    .pay-icon { font-size: 40px; margin-bottom: 12px; }
+    .pay-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .pay-sub { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 20px; }
+
+    .pay-qr-wrap {
+      display: none;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .pay-qr-wrap.show { display: flex; }
+    .pay-qr-wrap img { width: 200px; height: 200px; border-radius: 12px; background: #fff; padding: 6px; }
+
+    .pay-status {
+      font-size: 13px;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 16px;
+      min-height: 20px;
+    }
+    .pay-status.paid { color: #34d399; font-weight: 700; }
+    .pay-status.error { color: #f87171; }
+
+    .pay-qty-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .qty-btn {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      width: 38px; height: 38px;
+      font-size: 18px;
+      color: #fff;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .qty-btn:hover { background: rgba(255,255,255,0.16); }
+    .qty-val { font-size: 20px; font-weight: 800; min-width: 32px; text-align: center; }
+    .qty-label { font-size: 12px; color: rgba(255,255,255,0.4); }
+
+    .pay-price-big {
+      font-size: 28px;
+      font-weight: 900;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .pay-actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn-pay {
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      transition: opacity 0.15s;
+    }
+    .btn-pay:hover { opacity: 0.9; }
+    .btn-pay:disabled { opacity: 0.5; cursor: default; }
+    .btn-pay-cancel {
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.5);
+      transition: background 0.15s;
+    }
+    .btn-pay-cancel:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); }
+
+    /* ── Confirm delete ── */
+    .confirm-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 700;
+      background: rgba(0,0,0,0.8);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .confirm-overlay.active { display: flex; }
+    .confirm-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 320px;
+      width: 100%;
+      text-align: center;
+    }
+    .confirm-box h3 { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
+    .confirm-box p { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 22px; }
+    .confirm-actions { display: flex; gap: 10px; }
+    .btn-del-yes {
+      flex: 1; padding: 12px; border: none; border-radius: 10px;
+      background: #ef4444; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn-del-no {
+      flex: 1; padding: 12px; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+      background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.6); font-size: 14px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <a class="back-btn" href="/">&#8592; Kembali</a>
+    <div class="header-title">
+      📷 Galeri
+      <span class="header-count" id="totalCount"></span>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="filter-group">
+      <button class="filter-btn active" data-type="all" onclick="setFilter('all',this)">Semua</button>
+      <button class="filter-btn" data-type="image" onclick="setFilter('image',this)">📷 Foto</button>
+      <button class="filter-btn" data-type="collage" onclick="setFilter('collage',this)">🗃️ Kolase</button>
+      <button class="filter-btn" data-type="animation" onclick="setFilter('animation',this)">🎞️ Animasi</button>
+      <button class="filter-btn" data-type="video" onclick="setFilter('video',this)">🎬 Video</button>
+    </div>
+    <select class="sort-select" id="sortSel" onchange="setSort(this.value)">
+      <option value="desc">⬇ Terbaru</option>
+      <option value="asc">⬆ Terlama</option>
+    </select>
+  </div>
+
+  <!-- Grid -->
+  <div class="grid" id="grid">
+    <div class="state-msg">
+      <div class="icon">⏳</div>
+      <div class="label">Memuat galeri…</div>
+    </div>
+  </div>
+
+  <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
+    <button class="btn-load-more" id="loadMoreBtn" onclick="loadMore()">Muat lebih banyak</button>
+  </div>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="onLbBg(event)">
+    <div class="lb-inner" id="lbInner">
+      <div class="lb-header">
+        <div class="lb-title" id="lbTitle">—</div>
+        <button class="lb-close" onclick="closeLightbox()">✕</button>
+      </div>
+      <div class="lb-media" id="lbMedia"></div>
+      <div class="lb-footer" id="lbFooter"></div>
+    </div>
+  </div>
+
+  <!-- QR Payment Modal -->
+  <div class="pay-overlay" id="payOverlay">
+    <div class="pay-box">
+      <div class="pay-icon">🖨️</div>
+      <div class="pay-title" id="payTitle">Bayar untuk Mencetak</div>
+      <div class="pay-sub" id="paySub">Scan QRIS untuk melanjutkan</div>
+
+      <div class="pay-qty-row" id="payQtyRow" style="display:none">
+        <button class="qty-btn" onclick="changeQty(-1)">−</button>
+        <div>
+          <div class="qty-val" id="qtyVal">1</div>
+          <div class="qty-label">lembar</div>
+        </div>
+        <button class="qty-btn" onclick="changeQty(1)">+</button>
+      </div>
+
+      <div class="pay-price-big" id="payPriceBig"></div>
+      <div class="pay-qr-wrap" id="payQrWrap"><img id="payQrImg" src="" alt="QR"></div>
+      <div class="pay-status" id="payStatus"></div>
+      <div class="pay-actions">
+        <button class="btn-pay" id="btnPay" onclick="startPrintPayment()">💳 Bayar Sekarang</button>
+        <button class="btn-pay-cancel" id="btnPayCancel" onclick="closePayModal()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete -->
+  <div class="confirm-overlay" id="confirmOverlay">
+    <div class="confirm-box">
+      <h3>Hapus foto?</h3>
+      <p>Foto akan dihapus permanen dan tidak bisa dikembalikan.</p>
+      <div class="confirm-actions">
+        <button class="btn-del-yes" onclick="confirmDelete()">Hapus</button>
+        <button class="btn-del-no" onclick="document.getElementById('confirmOverlay').classList.remove('active')">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var PAGE_SIZE = 24;
+    var _offset = 0;
+    var _filter = 'all';
+    var _sort = 'desc';
+    var _allItems = [];
+    var _hasMore = false;
+
+    var _lbItem = null;
+    var _printItem = null;
+    var _deleteItem = null;
+    var _printQty = 1;
+    var _printPollTimer = null;
+    var _printPaymentId = null;
+
+    var _cfg = { print_payment_enabled: false, print_price_per_copy: 5000 };
+
+    async function init() {
+      try {
+        var r = await fetch('/api/config');
+        if (r.ok) {
+          var cfg = await r.json();
+          if (cfg.xendit) {
+            _cfg.print_payment_enabled = cfg.xendit.print_payment_enabled || false;
+            _cfg.print_price_per_copy = cfg.xendit.print_price_per_copy || 5000;
+          }
+        }
+      } catch(e) {}
+      await loadItems(true);
+    }
+
+    async function loadItems(reset) {
+      if (reset) {
+        _offset = 0;
+        _allItems = [];
+        document.getElementById('grid').innerHTML =
+          '<div class="state-msg"><div class="icon">⏳</div><div class="label">Memuat…</div></div>';
+        document.getElementById('loadMoreWrap').style.display = 'none';
+      }
+
+      try {
+        var url = '/api/mediacollection/?offset=' + _offset + '&limit=' + PAGE_SIZE;
+        var r = await fetch(url);
+        if (!r.ok) throw new Error(r.statusText);
+        var data = await r.json();
+
+        var items = data.items || data || [];
+        if (!Array.isArray(items)) items = [];
+        _hasMore = items.length === PAGE_SIZE;
+        _offset += items.length;
+
+        // sort client-side
+        items.sort(function(a, b) {
+          var da = new Date(a.created_at || 0).getTime();
+          var db = new Date(b.created_at || 0).getTime();
+          return _sort === 'asc' ? da - db : db - da;
+        });
+
+        _allItems = reset ? items : _allItems.concat(items);
+        renderGrid();
+      } catch(e) {
+        document.getElementById('grid').innerHTML =
+          '<div class="state-msg"><div class="icon">⚠️</div><div class="label">Gagal memuat galeri</div><div class="sub">' + e.message + '</div></div>';
+      }
+    }
+
+    function renderGrid() {
+      var filtered = _filter === 'all' ? _allItems : _allItems.filter(function(it) {
+        return (it.media_type || it.type || '').toLowerCase() === _filter;
+      });
+
+      document.getElementById('totalCount').textContent = filtered.length ? '(' + filtered.length + ')' : '';
+
+      if (!filtered.length) {
+        document.getElementById('grid').innerHTML =
+          '<div class="state-msg"><div class="icon">🖼️</div><div class="label">Tidak ada foto</div><div class="sub">Belum ada foto di galeri ini</div></div>';
+        document.getElementById('loadMoreWrap').style.display = 'none';
+        return;
+      }
+
+      var html = filtered.map(function(item) {
+        var type = (item.media_type || item.type || 'image').toLowerCase();
+        var id = item.id;
+        var thumbUrl = '/media/thumbnail/' + id;
+        var dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString('id-ID', {day:'2-digit',month:'short',year:'numeric'}) : '';
+        var fname = (item.unprocessed || item.processed || '').toString().replace(/\\/g, '/').split('/').pop();
+        var isShare = fname.startsWith('share_');
+        var shareBadge = isShare ? '<div class="card-share-badge" title="Setuju dibagikan">📢</div>' : '';
+
+        var playIcon = (type === 'animation' || type === 'video') ? '<div class="card-play-icon"></div>' : '';
+        return '<div class="card" onclick="openLightbox(\'' + id + '\')">'
+          + '<img class="card-thumb" src="' + thumbUrl + '" alt="" loading="lazy" onerror="this.style.opacity=0.2">'
+          + playIcon
+          + '<div class="card-badge ' + type + '">' + typeName(type) + '</div>'
+          + shareBadge
+          + '<div class="card-info">'
+          +   '<div class="card-date">' + dateStr + '</div>'
+          +   '<div class="card-actions">'
+          +     '<button class="card-action-btn" title="Unduh" onclick="event.stopPropagation();downloadItem(\'' + id + '\')" >⬇</button>'
+          +     '<button class="card-action-btn" title="Cetak" onclick="event.stopPropagation();openPrint(\'' + id + '\')">🖨</button>'
+          +   '</div>'
+          + '</div>'
+          + '</div>';
+      }).join('');
+
+      document.getElementById('grid').innerHTML = html;
+      document.getElementById('loadMoreWrap').style.display = _hasMore ? 'block' : 'none';
+    }
+
+    function typeName(t) {
+      return {image:'Foto', collage:'Kolase', animation:'Animasi', video:'Video'}[t] || t;
+    }
+
+    function setFilter(type, btn) {
+      _filter = type;
+      document.querySelectorAll('.filter-btn').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderGrid();
+    }
+
+    function setSort(val) {
+      _sort = val;
+      renderGrid();
+    }
+
+    async function loadMore() {
+      document.getElementById('loadMoreBtn').disabled = true;
+      await loadItems(false);
+      document.getElementById('loadMoreBtn').disabled = false;
+    }
+
+    // ── Lightbox ──
+    async function openLightbox(id) {
+      var item = _allItems.find(function(it){ return it.id === id; });
+      if (!item) return;
+      _lbItem = item;
+
+      var type = (item.media_type || item.type || 'image').toLowerCase();
+      var mediaUrl = '/media/full/' + id;
+      var mediaEl;
+      if (type === 'video' || type === 'animation') {
+        mediaEl = '<video src="' + mediaUrl + '" controls autoplay loop style="max-width:100%;max-height:65vh"></video>';
+      } else {
+        mediaEl = '<img src="' + mediaUrl + '" alt="" style="max-width:100%;max-height:65vh;object-fit:contain">';
+      }
+
+      document.getElementById('lbMedia').innerHTML = mediaEl;
+      var lbFname = (item.unprocessed || item.processed || '').toString().replace(/\\/g, '/').split('/').pop().replace(/^share_/, '') || id;
+      document.getElementById('lbTitle').textContent = typeName(type) + ' — ' + lbFname;
+
+      // Footer buttons
+      var footer = document.getElementById('lbFooter');
+      footer.innerHTML =
+        '<button class="lb-btn secondary" onclick="downloadItem(\'' + id + '\')">⬇ Unduh</button>'
+        + '<button class="lb-btn primary" onclick="openPrint(\'' + id + '\')">🖨 Cetak</button>'
+        + '<button class="lb-btn secondary" onclick="shareItem(\'' + id + '\')">📤 Bagikan</button>'
+        + '<button class="lb-btn danger" onclick="askDelete(\'' + id + '\')">🗑 Hapus</button>';
+
+      document.getElementById('lightbox').classList.add('active');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('active');
+      document.getElementById('lbMedia').innerHTML = '';
+      _lbItem = null;
+    }
+
+    function onLbBg(e) {
+      if (e.target === document.getElementById('lightbox')) closeLightbox();
+    }
+
+    function downloadItem(id) {
+      var a = document.createElement('a');
+      a.href = '/media/full/' + id;
+      a.download = id + '.jpg';
+      a.click();
+    }
+
+    async function shareItem(id) {
+      try {
+        await fetch('/api/share/actions/' + id + '/0', { method: 'POST' });
+      } catch(e) {}
+    }
+
+    // ── Print / Payment ──
+    function openPrint(id) {
+      var item = _allItems.find(function(it){ return it.id === id; });
+      if (!item) return;
+      _printItem = item;
+      _printQty = 1;
+      _printPaymentId = null;
+      stopPrintPoll();
+
+      document.getElementById('payQrWrap').classList.remove('show');
+      document.getElementById('payStatus').textContent = '';
+      document.getElementById('payStatus').className = 'pay-status';
+      document.getElementById('btnPay').disabled = false;
+      document.getElementById('btnPay').style.display = '';
+      document.getElementById('btnPayCancel').textContent = 'Batal';
+
+      var showQty = _cfg.print_payment_enabled;
+      document.getElementById('payQtyRow').style.display = showQty ? 'flex' : 'none';
+      updatePrintQtyDisplay();
+
+      if (!_cfg.print_payment_enabled) {
+        document.getElementById('payTitle').textContent = 'Cetak Foto';
+        document.getElementById('paySub').textContent = 'Tekan tombol di bawah untuk mencetak.';
+        document.getElementById('payPriceBig').textContent = '';
+        document.getElementById('btnPay').textContent = '🖨 Cetak Sekarang';
+      } else {
+        document.getElementById('payTitle').textContent = 'Bayar untuk Mencetak';
+        document.getElementById('paySub').textContent = 'Scan QRIS untuk melanjutkan pencetakan.';
+        document.getElementById('btnPay').textContent = '💳 Tampilkan QR';
+      }
+
+      document.getElementById('payOverlay').classList.add('active');
+    }
+
+    function updatePrintQtyDisplay() {
+      document.getElementById('qtyVal').textContent = _printQty;
+      if (_cfg.print_payment_enabled) {
+        var total = _cfg.print_price_per_copy * _printQty;
+        document.getElementById('payPriceBig').textContent = 'Rp ' + total.toLocaleString('id-ID');
+      } else {
+        document.getElementById('payPriceBig').textContent = _printQty + ' lembar';
+      }
+    }
+
+    function changeQty(delta) {
+      _printQty = Math.max(1, Math.min(20, _printQty + delta));
+      updatePrintQtyDisplay();
+    }
+
+    async function startPrintPayment() {
+      if (!_printItem) return;
+      var id = _printItem.id;
+
+      if (!_cfg.print_payment_enabled) {
+        // direct print via share action index 0
+        document.getElementById('btnPay').disabled = true;
+        document.getElementById('payStatus').textContent = 'Memulai cetak…';
+        try {
+          var pr = await fetch('/api/share/actions/' + id + '/0', { method: 'POST' });
+          if (!pr.ok && pr.status !== 200) throw new Error('HTTP ' + pr.status);
+          document.getElementById('payStatus').textContent = '✅ Berhasil dikirim ke printer!';
+          document.getElementById('payStatus').className = 'pay-status paid';
+          document.getElementById('btnPay').style.display = 'none';
+          document.getElementById('btnPayCancel').textContent = 'Tutup';
+        } catch(e) {
+          document.getElementById('payStatus').textContent = '⚠️ Gagal: ' + e.message;
+          document.getElementById('payStatus').className = 'pay-status error';
+          document.getElementById('btnPay').disabled = false;
+        }
+        return;
+      }
+
+      // QRIS payment
+      document.getElementById('btnPay').disabled = true;
+      document.getElementById('payStatus').textContent = 'Membuat QR pembayaran…';
+      try {
+        var r = await fetch('/payment/print/create?mediaitem_id=' + id + '&quantity=' + _printQty, { method: 'POST' });
+        if (!r.ok) throw new Error(await r.text());
+        var data = await r.json();
+        document.getElementById('payQrImg').src = data.qr_image;
+        document.getElementById('payQrWrap').classList.add('show');
+        document.getElementById('btnPay').style.display = 'none';
+        document.getElementById('btnPayCancel').textContent = 'Tutup';
+        _printPaymentId = data.payment_id;
+        document.getElementById('payStatus').textContent = 'Menunggu pembayaran…';
+        _printPollTimer = setInterval(pollPrintStatus, 2500);
+      } catch(e) {
+        document.getElementById('payStatus').textContent = '⚠️ ' + e.message;
+        document.getElementById('payStatus').className = 'pay-status error';
+        document.getElementById('btnPay').disabled = false;
+      }
+    }
+
+    async function pollPrintStatus() {
+      if (!_printPaymentId) return;
+      try {
+        var r = await fetch('/payment/print/status/' + _printPaymentId);
+        if (!r.ok) return;
+        var data = await r.json();
+        if (data.status === 'paid') {
+          stopPrintPoll();
+          document.getElementById('payStatus').textContent = '✅ Pembayaran diterima! Mencetak…';
+          document.getElementById('payStatus').className = 'pay-status paid';
+          // Trigger print via share action (index 0 = print)
+          try {
+            await fetch('/api/share/actions/' + data.mediaitem_id + '/0', { method: 'POST' });
+          } catch(e) {}
+          setTimeout(closePayModal, 2500);
+        }
+      } catch(e) {}
+    }
+
+    function stopPrintPoll() {
+      if (_printPollTimer) { clearInterval(_printPollTimer); _printPollTimer = null; }
+    }
+
+    function closePayModal() {
+      stopPrintPoll();
+      document.getElementById('payOverlay').classList.remove('active');
+      _printItem = null;
+      _printPaymentId = null;
+    }
+
+    // ── Delete ──
+    function askDelete(id) {
+      _deleteItem = id;
+      document.getElementById('confirmOverlay').classList.add('active');
+    }
+
+    async function confirmDelete() {
+      document.getElementById('confirmOverlay').classList.remove('active');
+      if (!_deleteItem) return;
+      try {
+        await fetch('/api/mediacollection/' + _deleteItem, { method: 'DELETE' });
+        _allItems = _allItems.filter(function(it){ return it.id !== _deleteItem; });
+        renderGrid();
+        closeLightbox();
+      } catch(e) {}
+      _deleteItem = null;
+    }
+
+    // ── Keyboard shortcuts ──
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        closePayModal();
+        document.getElementById('confirmOverlay').classList.remove('active');
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

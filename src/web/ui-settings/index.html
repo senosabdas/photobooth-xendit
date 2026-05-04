@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI Settings – Visual Preview</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0a0a14;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      height: 54px;
+      background: #0d0d1a;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 14px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-back {
+      display: flex; align-items: center; gap: 6px;
+      color: rgba(255,255,255,0.45); font-size: 13px; text-decoration: none;
+      padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: all 0.15s;
+    }
+    .topbar-back:hover { color: #fff; border-color: rgba(255,255,255,0.25); }
+    .topbar-title { font-size: 15px; font-weight: 700; flex: 1; color: rgba(255,255,255,0.9); }
+    .topbar-status { font-size: 12px; color: rgba(255,255,255,0.35); }
+    .btn-save {
+      padding: 8px 22px; background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border: none; border-radius: 10px; color: #fff;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-save:hover { opacity: 0.9; }
+    .btn-save:active { transform: scale(0.97); }
+    .btn-save:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── MAIN LAYOUT ── */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      height: calc(100vh - 54px);
+    }
+
+    /* ── LEFT PANEL: settings ── */
+    .panel-left {
+      width: 320px;
+      flex-shrink: 0;
+      background: #0d0d1a;
+      border-right: 1px solid rgba(255,255,255,0.07);
+      overflow-y: auto;
+      padding: 20px 16px 40px;
+    }
+
+    .section-head {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: rgba(255,255,255,0.3);
+      margin: 20px 0 10px; padding-left: 4px;
+    }
+    .section-head:first-child { margin-top: 0; }
+
+    /* Toggle row */
+    .toggle-row {
+      display: flex; align-items: center;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      gap: 12px;
+    }
+    .toggle-row:hover { border-color: rgba(124,58,237,0.35); background: rgba(124,58,237,0.05); }
+    .toggle-icon { font-size: 20px; flex-shrink: 0; width: 28px; text-align: center; }
+    .toggle-info { flex: 1; }
+    .toggle-label { font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.88); }
+    .toggle-desc { font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 1px; }
+    /* pill toggle */
+    .pill {
+      width: 40px; height: 22px; border-radius: 11px;
+      background: rgba(255,255,255,0.12);
+      position: relative; flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .pill::after {
+      content: ''; position: absolute;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; top: 3px; left: 3px;
+      transition: transform 0.2s, background 0.2s;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .toggle-row.on .pill { background: #7c3aed; }
+    .toggle-row.on .pill::after { transform: translateX(18px); }
+    .toggle-row.off .pill { background: rgba(255,255,255,0.12); }
+
+    /* Color swatch row */
+    .color-row {
+      display: flex; align-items: center;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px; padding: 10px 14px;
+      margin-bottom: 6px; gap: 12px;
+    }
+    .color-info { flex: 1; }
+    .color-label { font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.88); }
+    .color-val { font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 1px; font-family: monospace; }
+    .color-swatch {
+      width: 36px; height: 36px; border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.15);
+      cursor: pointer; flex-shrink: 0;
+      transition: transform 0.1s;
+    }
+    .color-swatch:hover { transform: scale(1.08); }
+    input[type=color] { opacity: 0; width: 0; height: 0; position: absolute; }
+
+    /* ── CENTER PANEL: preview ── */
+    .panel-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      background: #0a0a14;
+      overflow-y: auto;
+      gap: 16px;
+    }
+
+    .preview-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: rgba(255,255,255,0.25);
+      margin-bottom: 4px;
+    }
+
+    /* Screen frame */
+    .screen-frame {
+      width: 100%;
+      max-width: 680px;
+      background: linear-gradient(135deg,#0d0d1a 0%,#1a1030 50%,#0d1a2e 100%);
+      border-radius: 24px;
+      border: 1.5px solid rgba(255,255,255,0.12);
+      box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(124,58,237,0.1);
+      overflow: hidden;
+      position: relative;
+    }
+    .screen-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .screen-logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .screen-icons { display: flex; gap: 10px; }
+    .screen-icon-btn {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: rgba(255,255,255,0.07);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .screen-icon-btn.hidden-preview { opacity: 0.15; }
+
+    .screen-body { padding: 16px; }
+
+    /* Livestream placeholder */
+    .screen-stream {
+      width: 100%; aspect-ratio: 16/9;
+      border-radius: 16px;
+      background: #111;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .screen-stream-label {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      font-size: 10px; color: rgba(255,255,255,0.3); letter-spacing: 0.5px;
+    }
+
+    /* Action buttons grid */
+    .screen-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+      gap: 8px;
+    }
+    .screen-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 14px; padding: 10px 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .screen-btn:hover { border-color: rgba(124,58,237,0.5); background: rgba(124,58,237,0.08); }
+    .screen-btn.hidden-btn {
+      opacity: 0.18;
+      filter: grayscale(1);
+    }
+    .screen-btn.hidden-btn::after {
+      content: '✕';
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; color: rgba(255,80,80,0.7);
+      background: rgba(0,0,0,0.45);
+    }
+    .screen-btn-icon { font-size: 22px; }
+    .screen-btn-label { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.7); text-align: center; }
+
+    /* Gallery / admin buttons at bottom */
+    .screen-footer {
+      display: flex; gap: 8px; margin-top: 12px; justify-content: center;
+    }
+    .screen-footer-btn {
+      padding: 6px 16px; border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05);
+      font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.5);
+      transition: all 0.15s; cursor: pointer;
+    }
+    .screen-footer-btn.hidden-btn { opacity: 0.15; filter: grayscale(1); }
+    .screen-footer-btn:hover:not(.hidden-btn) { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); }
+
+    /* ── LOGIN OVERLAY ── */
+    .login-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 999;
+      background: rgba(0,0,0,0.85);
+      align-items: center; justify-content: center;
+    }
+    .login-overlay.show { display: flex; }
+    .login-box {
+      background: #16162a; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px; padding: 36px 32px;
+      width: 320px; text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+    }
+    .login-box h2 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+    .login-box p { font-size: 13px; color: rgba(255,255,255,0.45); margin-bottom: 24px; }
+    .login-input {
+      width: 100%; padding: 12px 14px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; color: #fff; font-size: 14px; margin-bottom: 12px;
+      outline: none; transition: border-color 0.15s;
+    }
+    .login-input:focus { border-color: #7c3aed; }
+    .btn-login {
+      width: 100%; padding: 13px; background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border: none; border-radius: 12px; color: #fff;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .login-err { color: #f87171; font-size: 12px; margin-top: 8px; display: none; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #1a1a2e; border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 12px 22px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      z-index: 9999; pointer-events: none;
+      opacity: 0; transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+    .toast.success { color: #4ade80; border-color: rgba(74,222,128,0.3); }
+    .toast.error   { color: #f87171; border-color: rgba(248,113,113,0.3); }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(124,58,237,0.3); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a class="topbar-back" href="/admin#/admin">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    Admin
+  </a>
+  <div class="topbar-title">🎨 Visual UI Settings</div>
+  <span class="topbar-status" id="statusText">Loading...</span>
+  <button class="btn-save" id="btnSave" disabled onclick="saveConfig()">Save Changes</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT: controls -->
+  <div class="panel-left">
+
+    <div class="section-head">Feature Buttons</div>
+
+    <div class="toggle-row" id="tr-image" onclick="toggleFeature('show_action_image','tr-image','grp-image')">
+      <div class="toggle-icon">📷</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Image</div>
+        <div class="toggle-desc">Single photo capture</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-collage" onclick="toggleFeature('show_action_collage','tr-collage','grp-collage')">
+      <div class="toggle-icon">🗂️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Collage</div>
+        <div class="toggle-desc">Multi-photo layout</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-animation" onclick="toggleFeature('show_action_animation','tr-animation','grp-animation')">
+      <div class="toggle-icon">🎞️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Animation / GIF</div>
+        <div class="toggle-desc">Animated image sequence</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-video" onclick="toggleFeature('show_action_video','tr-video','grp-video')">
+      <div class="toggle-icon">🎬</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Video</div>
+        <div class="toggle-desc">Boomerang, Flipbook, etc.</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-multicamera" onclick="toggleFeature('show_action_multicamera','tr-multicamera','grp-multicamera')">
+      <div class="toggle-icon">👁️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Wigglegram</div>
+        <div class="toggle-desc">Multi-camera 3D effect</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-livemode" onclick="toggleFeature('show_action_livemode','tr-livemode','grp-livemode')">
+      <div class="toggle-icon">📹</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Live Video</div>
+        <div class="toggle-desc">Live recording mode</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="section-head">Interface</div>
+
+    <div class="toggle-row" id="tr-gallery" onclick="toggleFeature('show_gallery_on_frontpage','tr-gallery','screen-gallery-btn')">
+      <div class="toggle-icon">🖼️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Gallery Button</div>
+        <div class="toggle-desc">Show on front page</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-admin" onclick="toggleFeature('show_admin_on_frontpage','tr-admin','screen-admin-btn')">
+      <div class="toggle-icon">⚙️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Admin Button</div>
+        <div class="toggle-desc">Show on front page</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-livestream-idle" onclick="toggleFeature('enable_livestream_when_idle','tr-livestream-idle','screen-stream')">
+      <div class="toggle-icon">📡</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Livestream (Idle)</div>
+        <div class="toggle-desc">Show camera feed when idle</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-gallery-filter" onclick="toggleFeature('gallery_show_filter','tr-gallery-filter',null)">
+      <div class="toggle-icon">✨</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Gallery Filters</div>
+        <div class="toggle-desc">Photo filter options</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-gallery-download" onclick="toggleFeature('gallery_show_download','tr-gallery-download',null)">
+      <div class="toggle-icon">⬇️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Gallery Download</div>
+        <div class="toggle-desc">Download button</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-gallery-delete" onclick="toggleFeature('gallery_show_delete','tr-gallery-delete',null)">
+      <div class="toggle-icon">🗑️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Gallery Delete</div>
+        <div class="toggle-desc">Delete button</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-gallery-shareprint" onclick="toggleFeature('gallery_show_shareprint','tr-gallery-shareprint',null)">
+      <div class="toggle-icon">🖨️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Gallery Share/Print</div>
+        <div class="toggle-desc">Share and print buttons</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="section-head">Colors</div>
+
+    <div class="color-row">
+      <div class="color-info">
+        <div class="color-label">Primary Color</div>
+        <div class="color-val" id="primaryVal">#196cb0</div>
+      </div>
+      <div class="color-swatch" id="primarySwatch" onclick="document.getElementById('primaryPicker').click()"></div>
+      <input type="color" id="primaryPicker" onchange="onColorChange('PRIMARY_COLOR','primaryPicker','primarySwatch','primaryVal')">
+    </div>
+
+    <div class="color-row">
+      <div class="color-info">
+        <div class="color-label">Secondary Color</div>
+        <div class="color-val" id="secondaryVal">#4283b8</div>
+      </div>
+      <div class="color-swatch" id="secondarySwatch" onclick="document.getElementById('secondaryPicker').click()"></div>
+      <input type="color" id="secondaryPicker" onchange="onColorChange('SECONDARY_COLOR','secondaryPicker','secondarySwatch','secondaryVal')">
+    </div>
+
+  </div><!-- /panel-left -->
+
+  <!-- CENTER: preview -->
+  <div class="panel-center">
+    <div class="preview-label">Live Preview · Click buttons to toggle</div>
+
+    <div class="screen-frame">
+      <!-- Header -->
+      <div class="screen-topbar">
+        <div class="screen-logo">📷 Photobooth</div>
+        <div class="screen-icons">
+          <div class="screen-icon-btn" id="screen-gallery-btn" title="Gallery">🖼️</div>
+          <div class="screen-icon-btn" id="screen-admin-btn" title="Admin">⚙️</div>
+        </div>
+      </div>
+
+      <div class="screen-body">
+        <!-- Livestream -->
+        <div class="screen-stream" id="screen-stream">
+          🎥
+          <div class="screen-stream-label">LIVE CAMERA FEED</div>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="screen-actions" id="screenActions">
+          <!-- populated by JS -->
+        </div>
+
+        <!-- Footer buttons -->
+        <div class="screen-footer" id="screenFooter">
+          <!-- populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:11px;color:rgba(255,255,255,0.2);text-align:center;margin-top:4px;">
+      Greyed-out buttons are hidden in the live app
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div style="font-size:36px;margin-bottom:12px;">🔐</div>
+    <h2>Admin Login</h2>
+    <p>Enter your admin password to edit UI settings</p>
+    <input class="login-input" type="password" id="loginPassword" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn-login" onclick="doLogin()">Login</button>
+    <div class="login-err" id="loginErr">Incorrect password</div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ── STATE ── */
+  var cfg = {};            // uisettings section (live, mutated on toggle)
+  var dirty = false;
+  var authToken = null;
+
+  /* ── FEATURE BUTTON DEFINITIONS ── */
+  var featureButtons = [
+    { key: 'image',       group: 'grp-image',       icon: '📷', label: 'Image',      flag: 'show_action_image' },
+    { key: 'collage',     group: 'grp-collage',      icon: '🗂️', label: 'Collage',    flag: 'show_action_collage' },
+    { key: 'animation',   group: 'grp-animation',    icon: '🎞️', label: 'Animation',  flag: 'show_action_animation' },
+    { key: 'video',       group: 'grp-video',        icon: '🎬', label: 'Video',      flag: 'show_action_video' },
+    { key: 'multicamera', group: 'grp-multicamera',  icon: '👁️', label: 'Wigglegram', flag: 'show_action_multicamera' },
+    { key: 'livemode',    group: 'grp-livemode',     icon: '📹', label: 'Live Video', flag: 'show_action_livemode' },
+  ];
+
+  /* ── BOOT ── */
+  window.addEventListener('DOMContentLoaded', function() {
+    buildPreviewButtons();
+    loadConfig();
+  });
+
+  function buildPreviewButtons() {
+    var grid = document.getElementById('screenActions');
+    featureButtons.forEach(function(f) {
+      var btn = document.createElement('div');
+      btn.className = 'screen-btn';
+      btn.id = f.group;
+      btn.title = 'Click to toggle ' + f.label;
+      btn.innerHTML = '<div class="screen-btn-icon">' + f.icon + '</div>'
+        + '<div class="screen-btn-label">' + f.label + '</div>';
+      btn.onclick = function() { toggleFeature(f.flag, 'tr-' + f.key, f.group); };
+      grid.appendChild(btn);
+    });
+  }
+
+  /* ── LOAD CONFIG ── */
+  async function loadConfig() {
+    try {
+      var res = await fetch('/api/config');
+      var data = await res.json();
+      cfg = Object.assign({}, data.uisettings || {});
+
+      // Colors
+      setColor('PRIMARY_COLOR', cfg.PRIMARY_COLOR || '#196cb0');
+      setColor('SECONDARY_COLOR', cfg.SECONDARY_COLOR || '#4283b8');
+
+      // Toggles
+      applyAll();
+
+      document.getElementById('statusText').textContent = 'Ready';
+      document.getElementById('btnSave').disabled = false;
+
+      // Try to get auth token from sessionStorage (set by Quasar admin login)
+      tryGetToken();
+
+    } catch(e) {
+      document.getElementById('statusText').textContent = 'Failed to load';
+    }
+  }
+
+  function tryGetToken() {
+    try {
+      var creds = sessionStorage.getItem('credentials');
+      if (creds) {
+        var parsed = JSON.parse(creds);
+        if (parsed && parsed.access_token) { authToken = parsed.access_token; return; }
+      }
+    } catch(e) {}
+    // No token from sessionStorage — will prompt on save
+  }
+
+  /* ── APPLY ALL SETTINGS TO PREVIEW ── */
+  function applyAll() {
+    // Feature buttons
+    featureButtons.forEach(function(f) {
+      applyToggle(f.flag, 'tr-' + f.key, f.group);
+    });
+    // Interface toggles
+    applyToggle('show_gallery_on_frontpage',    'tr-gallery',          'screen-gallery-btn');
+    applyToggle('show_admin_on_frontpage',      'tr-admin',            'screen-admin-btn');
+    applyToggle('enable_livestream_when_idle',  'tr-livestream-idle',  'screen-stream');
+    applyToggle('gallery_show_filter',          'tr-gallery-filter',   null);
+    applyToggle('gallery_show_download',        'tr-gallery-download', null);
+    applyToggle('gallery_show_delete',          'tr-gallery-delete',   null);
+    applyToggle('gallery_show_shareprint',      'tr-gallery-shareprint', null);
+  }
+
+  function applyToggle(flagKey, rowId, previewId) {
+    var val = cfg[flagKey] !== false;  // default true if missing
+    var row = document.getElementById(rowId);
+    if (row) {
+      row.classList.toggle('on',  val);
+      row.classList.toggle('off', !val);
+    }
+    if (previewId) {
+      var el = document.getElementById(previewId);
+      if (el) el.classList.toggle('hidden-btn', !val);
+    }
+  }
+
+  /* ── TOGGLE ── */
+  function toggleFeature(flagKey, rowId, previewId) {
+    cfg[flagKey] = cfg[flagKey] === false ? true : false;
+    applyToggle(flagKey, rowId, previewId);
+    markDirty();
+  }
+
+  function markDirty() {
+    dirty = true;
+    document.getElementById('btnSave').style.boxShadow = '0 0 0 3px rgba(124,58,237,0.35)';
+    document.getElementById('statusText').textContent = 'Unsaved changes';
+  }
+
+  /* ── COLORS ── */
+  function setColor(key, hex) {
+    var clean = hex.startsWith('#') ? hex : '#' + hex;
+    if (key === 'PRIMARY_COLOR') {
+      document.getElementById('primarySwatch').style.background = clean;
+      document.getElementById('primaryVal').textContent = clean;
+      document.getElementById('primaryPicker').value = clean;
+    } else {
+      document.getElementById('secondarySwatch').style.background = clean;
+      document.getElementById('secondaryVal').textContent = clean;
+      document.getElementById('secondaryPicker').value = clean;
+    }
+  }
+
+  function onColorChange(key, pickerId, swatchId, valId) {
+    var val = document.getElementById(pickerId).value;
+    document.getElementById(swatchId).style.background = val;
+    document.getElementById(valId).textContent = val;
+    cfg[key] = val;
+    markDirty();
+  }
+
+  /* ── SAVE ── */
+  async function saveConfig() {
+    if (!authToken) {
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      return;
+    }
+    await doSave();
+  }
+
+  async function doSave() {
+    var btn = document.getElementById('btnSave');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      var payload = { uisettings: cfg };
+      var res = await fetch('/api/admin/config/app', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + authToken,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) {
+        authToken = null;
+        document.getElementById('loginOverlay').classList.add('show');
+        document.getElementById('loginPassword').focus();
+        btn.disabled = false;
+        btn.textContent = 'Save Changes';
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      dirty = false;
+      btn.style.boxShadow = '';
+      document.getElementById('statusText').textContent = 'Saved ✓';
+      showToast('Settings saved successfully', 'success');
+      setTimeout(function(){ document.getElementById('statusText').textContent = 'Ready'; }, 3000);
+    } catch(e) {
+      showToast('Save failed: ' + e.message, 'error');
+    }
+    btn.disabled = false;
+    btn.textContent = 'Save Changes';
+  }
+
+  /* ── LOGIN ── */
+  async function doLogin() {
+    var pass = document.getElementById('loginPassword').value;
+    var err  = document.getElementById('loginErr');
+    err.style.display = 'none';
+    try {
+      var fd = new FormData();
+      fd.append('username', 'admin');
+      fd.append('password', pass);
+      var res = await fetch('/api/admin/auth/token', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error('bad');
+      var data = await res.json();
+      authToken = data.access_token;
+      document.getElementById('loginOverlay').classList.remove('show');
+      document.getElementById('loginPassword').value = '';
+      await doSave();
+    } catch(e) {
+      err.style.display = 'block';
+    }
+  }
+
+  /* ── TOAST ── */
+  var _toastTimer = null;
+  function showToast(msg, type) {
+    var t = document.getElementById('toast');
+    t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+    t.className = 'toast show ' + (type || '');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3000);
+  }
+</script>
+</body>
+</html>

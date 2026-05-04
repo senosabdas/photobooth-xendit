@@ -1,10 +1,12 @@
 import logging
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from ...container import container
 from ...database.models import DimensionTypes
@@ -66,3 +68,27 @@ def api_cmd_abort_get():
         # other errors
         logger.critical(exc)
         raise HTTPException(status_code=500, detail=f"something went wrong, Exception: {exc}") from exc
+
+
+class RetakeSlotRequest(BaseModel):
+    action_index: int
+    slot_index: int
+    kept_item_ids: list[Optional[UUID]]
+
+
+@router.post("/retake-slot")
+def api_retake_slot(req: RetakeSlotRequest):
+    try:
+        # Abort current job (which is paused at 'present') and wait for it to clear
+        container.processing_service.abort_process()
+        container.processing_service.wait_until_job_finished()
+        # Start new partial-retake job
+        container.processing_service.trigger_collage_partial_retake(
+            req.action_index,
+            req.slot_index,
+            req.kept_item_ids,
+        )
+        return "OK"
+    except Exception as exc:
+        logger.critical(exc)
+        raise HTTPException(status_code=500, detail=f"retake-slot failed: {exc}") from exc

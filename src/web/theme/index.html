@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photobooth – Pilih Layout</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      padding: 24px 16px;
+      overflow-x: hidden;
+    }
+
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.22;
+      pointer-events: none;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    body::before { width:500px;height:500px;background:#7c3aed;top:-150px;left:-150px; }
+    body::after  { width:400px;height:400px;background:#2563eb;bottom:-100px;right:-100px;animation-delay:-6s; }
+    @keyframes drift { from{transform:translate(0,0) scale(1)} to{transform:translate(40px,30px) scale(1.1)} }
+
+    .card {
+      position: relative;
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 28px;
+      padding: 44px 40px 40px;
+      max-width: 780px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    }
+
+    .logo { font-size: 46px; margin-bottom: 12px; display: block; }
+    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .subtitle { color: rgba(255,255,255,0.5); font-size: 14px; margin-bottom: 32px; }
+
+    /* Layout grid */
+    .layouts {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .layout-btn {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 18px 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s, box-shadow 0.15s;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+    }
+    .layout-btn:hover {
+      border-color: rgba(124,58,237,0.6);
+      background: rgba(124,58,237,0.1);
+      box-shadow: 0 4px 24px rgba(124,58,237,0.2);
+    }
+    .layout-btn.selected {
+      border-color: #7c3aed;
+      background: rgba(124,58,237,0.18);
+      box-shadow: 0 4px 32px rgba(124,58,237,0.35);
+    }
+    .layout-btn:active { transform: scale(0.97); }
+
+    .layout-preview {
+      width: 100%;
+      aspect-ratio: 1;
+      max-width: 110px;
+    }
+
+    .layout-name {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .layout-count {
+      font-size: 11px;
+      color: rgba(255,255,255,0.45);
+    }
+
+    .selected-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 20px;
+      height: 20px;
+      background: #7c3aed;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+    .layout-btn.selected .selected-badge { display: flex; }
+
+    /* Skeleton loading */
+    .skeleton {
+      background: rgba(255,255,255,0.07);
+      border: 2px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      height: 180px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+    /* CTA */
+    .btn-cta {
+      width: 100%;
+      padding: 17px;
+      border: none;
+      border-radius: 14px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 6px 32px rgba(124,58,237,0.35);
+    }
+    .btn-cta:hover:not(:disabled) { opacity: 0.92; box-shadow: 0 8px 40px rgba(124,58,237,0.5); }
+    .btn-cta:active:not(:disabled) { transform: scale(0.98); }
+    .btn-cta:disabled { opacity: 0.35; cursor: default; }
+
+    .back-link {
+      display: inline-block;
+      margin-top: 16px;
+      color: rgba(255,255,255,0.35);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .back-link:hover { color: rgba(255,255,255,0.6); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="logo">🎨</span>
+    <h1>Pilih Layout Foto</h1>
+    <p class="subtitle">Pilih susunan foto yang Anda inginkan</p>
+
+    <div class="layouts" id="layoutsGrid">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+
+    <button class="btn-cta" id="btnStart" disabled onclick="startSession()">
+      Mulai Foto &rarr;
+    </button>
+
+    <br>
+    <a class="back-link" onclick="history.back()">&larr; Kembali</a>
+  </div>
+
+  <script>
+    var selectedIndex = null;
+
+    // SVG layout previews based on merge_definition slots
+    function makePreviewSvg(slots, canvasW, canvasH) {
+      var vw = 100, vh = 100;
+      var scale = Math.min(vw / canvasW, vh / canvasH);
+      var rects = slots.map(function(s) {
+        var x = (s.pos_x * scale).toFixed(1);
+        var y = (s.pos_y * scale).toFixed(1);
+        var w = (s.width * scale).toFixed(1);
+        var h = (s.height * scale).toFixed(1);
+        var isPredefined = !!s.predefined_image;
+        var fill = isPredefined ? 'rgba(255,255,255,0.08)' : 'rgba(124,58,237,0.35)';
+        var stroke = isPredefined ? 'rgba(255,255,255,0.15)' : 'rgba(167,139,250,0.8)';
+        return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/>';
+      }).join('');
+
+      return '<svg viewBox="0 0 ' + (canvasW*scale).toFixed(1) + ' ' + (canvasH*scale).toFixed(1) + '" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;border-radius:8px;background:rgba(0,0,0,0.3)">' + rects + '</svg>';
+    }
+
+    function countCaptures(mergeDefinition) {
+      return mergeDefinition.filter(function(s) { return !s.predefined_image; }).length;
+    }
+
+    async function loadLayouts() {
+      try {
+        var res = await fetch('/api/config');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var cfg = await res.json();
+
+        var collageActions = (cfg.actions && cfg.actions.collage) ? cfg.actions.collage : [];
+        var grid = document.getElementById('layoutsGrid');
+        grid.innerHTML = '';
+
+        if (collageActions.length === 0) {
+          // No collage actions defined, go straight to photobooth
+          startWithIndex(null);
+          return;
+        }
+
+        collageActions.forEach(function(action, idx) {
+          var proc = action.processing || {};
+          var merge = proc.merge_definition || [];
+          var cw = proc.canvas_width || 1920;
+          var ch = proc.canvas_height || 1080;
+          var captureCount = countCaptures(merge);
+
+          var frameUrl = '';
+          if (proc.canvas_img_front_file) {
+            frameUrl = '/userdata/' + proc.canvas_img_front_file.replace(/^userdata[/\\\\]/, '').replace(/\\/g, '/');
+          }
+          var frameOverlay = frameUrl
+            ? '<img src="' + escHtml(frameUrl) + '" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;border-radius:8px;pointer-events:none" />'
+            : '';
+
+          var btn = document.createElement('div');
+          btn.className = 'layout-btn';
+          btn.innerHTML =
+            '<div class="selected-badge">✓</div>' +
+            '<div class="layout-preview" style="position:relative">' + makePreviewSvg(merge, cw, ch) + frameOverlay + '</div>' +
+            '<div class="layout-name">' + escHtml(action.name || ('Layout ' + (idx+1))) + '</div>' +
+            '<div class="layout-count">' + captureCount + ' foto</div>';
+
+          btn.addEventListener('click', function() { selectLayout(idx, btn); });
+          grid.appendChild(btn);
+        });
+
+        // Auto-select first
+        var firstBtn = grid.querySelector('.layout-btn');
+        if (firstBtn) selectLayout(0, firstBtn);
+
+      } catch(e) {
+        // Fallback: skip to photobooth
+        startWithIndex(null);
+      }
+    }
+
+    function selectLayout(idx, el) {
+      selectedIndex = idx;
+      document.querySelectorAll('.layout-btn').forEach(function(b) { b.classList.remove('selected'); });
+      el.classList.add('selected');
+      document.getElementById('btnStart').disabled = false;
+    }
+
+    function startSession() {
+      startWithIndex(selectedIndex);
+    }
+
+    function startWithIndex(idx) {
+      // Store selected collage index in cookie for SPA auto-trigger
+      if (idx !== null && idx !== undefined) {
+        document.cookie = 'pb_layout=collage:' + idx + '; path=/; SameSite=Lax';
+      } else {
+        document.cookie = 'pb_layout=; path=/; max-age=0';
+      }
+      window.location.replace('/');
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    loadLayouts();
+  </script>
+</body>
+</html>

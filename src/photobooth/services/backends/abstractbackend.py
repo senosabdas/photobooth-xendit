@@ -346,10 +346,11 @@ class AbstractBackend(ResilientService, ABC):
         self._video_worker_capture_started.clear()
 
         if self._video_worker_thread:
-            logger.debug("stop recording")
+            _t_stop = time.time()
+            logger.info(f"recorder: stop_recording called at t={_t_stop:.2f}")
             self._video_worker_thread.stop()
             self._video_worker_thread.join()
-            logger.info("_video_worker_thread stopped and joined")
+            logger.info(f"recorder: thread stopped and joined ({(time.time() - _t_stop):.2f}s)")
 
     def _videoworker_fun(self, mp4_output_filepath: Path):
         logger.info("_videoworker_fun start")
@@ -421,15 +422,26 @@ class AbstractBackend(ResilientService, ABC):
         logger.info("writing to ffmpeg stdin")
         tms = time.time()
 
-        # inform calling function, that ffmpeg received first image now
-        self._video_worker_capture_started.set()
-
         assert self._video_worker_thread
+        _first_frame_written = False
+        _first_frame_t = None
+        _frame_count = 0
         while not self._video_worker_thread.stopped():
             try:
                 # retry with a low number because video would be messed anyways if needs to retry
                 ffmpeg_subprocess.stdin.write(self.wait_for_lores_image(retries=4))
                 ffmpeg_subprocess.stdin.flush()  # forces every frame to get timestamped individually
+                _frame_count += 1
+                # Signal caller only AFTER the first frame is actually written to ffmpeg.
+                # With -use_wallclock_as_timestamps the video duration measures from the
+                # first frame's arrival, so the caller (which then starts a countdown
+                # timer) must not begin until frames are genuinely flowing — otherwise
+                # the saved clip ends up shorter than the countdown.
+                if not _first_frame_written:
+                    _first_frame_written = True
+                    _first_frame_t = time.time()
+                    self._video_worker_capture_started.set()
+                    logger.info(f"recorder: first frame written after {_first_frame_t - tms:.2f}s; signaling caller")
             except Exception as exc:  # presumably a BrokenPipeError? should we check explicitly?
                 ffmpeg_subprocess = None
                 logger.exception(exc)
@@ -439,7 +451,12 @@ class AbstractBackend(ResilientService, ABC):
                 break
 
         if ffmpeg_subprocess is not None:
-            logger.info("writing to ffmpeg stdin finished")
+            _last_frame_t = time.time()
+            _record_window = (_last_frame_t - _first_frame_t) if _first_frame_t else 0.0
+            logger.info(
+                f"recorder: write loop ended — frames={_frame_count} "
+                f"window={_record_window:.2f}s avg_fps={_frame_count / _record_window if _record_window > 0 else 0:.1f}"
+            )
             logger.debug(f"-- process time: {round((time.time() - tms), 2)}s ")
 
             # release final video processing

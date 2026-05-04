@@ -16,6 +16,7 @@ from ...utils.media_resizer import resize
 from ..acquisition import AcquisitionService
 from ..config.groups.actions import (
     BaseConfigurationSet,
+    LiveModeJobControl,
     MulticameraJobControl,
     MultiImageJobControl,
     SingleImageJobControl,
@@ -58,10 +59,16 @@ class JobModelBase(ABC, Generic[T]):
 
         # intermediate-data to reuse in different states
         self._capture_sets: list[CaptureSet] = list()
+        self._slot_item_ids: list[str | None] = []  # set for retake: per-slot kept UUID or None
 
         self._result_mediaitems: list[Mediaitem] | None = None
         self._present_mediaitem_id: UUID | None = None
         self._approval_id: UUID | None = None
+
+        # Optional live-photo recorder — ProcessingService attaches one when livemode_auto_enabled.
+        # start_countdown() pre-warms it so recording is live before the timer ticks.
+        # Typed loosely (Any) to avoid a circular import with services.processing.
+        self._live_recorder: "object | None" = None
 
         # job model timer
         self._countdown_timer: CountdownTimer = CountdownTimer()
@@ -97,6 +104,14 @@ class JobModelBase(ABC, Generic[T]):
             present_mediaitem_id=str(self._present_mediaitem_id) if self._present_mediaitem_id else None,
             approval_id=str(self._approval_id) if self._approval_id else None,
             configuration_set=self._configuration_set.model_dump(mode="json"),
+            result_items=[
+                {"id": str(m.id), "type": m.media_type.value, "ext": m.processed.suffix.lstrip(".")}
+                for m in (self._result_mediaitems or [])
+            ],
+            capture_uuids=[
+                str(cs.captures[0].uuid) for cs in self._capture_sets if cs.captures
+            ],
+            slot_item_ids=self._slot_item_ids if self._slot_item_ids else [],
         )
 
         return out
@@ -179,19 +194,31 @@ class JobModelBase(ABC, Generic[T]):
             return False
 
     def start_countdown(self, offset: float = 0.0):
-        if isinstance(self._configuration_set.jobcontrol, SingleImageJobControl | VideoJobControl | MulticameraJobControl):
+        if isinstance(self._configuration_set.jobcontrol, SingleImageJobControl | VideoJobControl | MulticameraJobControl | LiveModeJobControl):
             duration_user = self._configuration_set.jobcontrol.countdown_capture
         elif isinstance(self._configuration_set.jobcontrol, MultiImageJobControl):
-            if self.captures_taken == 0:
-                duration_user = self._configuration_set.jobcontrol.countdown_capture
-            else:  # countdown_capture_second_following is for multiimagejobs to shorten 2nd+ shoot
-                duration_user = self._configuration_set.jobcontrol.countdown_capture_second_following
+            # Use the longer of the two configured countdowns for every capture so
+            # every slot (including retake) gets the same countdown and live-photo
+            # recordings end up the same length. countdown_capture_second_following
+            # is kept in the schema for backwards compatibility but no longer
+            # produces a different timing.
+            duration_user = max(
+                self._configuration_set.jobcontrol.countdown_capture,
+                self._configuration_set.jobcontrol.countdown_capture_second_following,
+            )
         else:
             raise AssertionError("jobcontrol is neither SingleImageJobControl nor MultiImageJobControl!")
 
         # if offset is less than duration, take it, else use duration for offset which results actually in 0
         # countdown because delay of camera is longer than desired countdown
         _offset = offset if (offset <= duration_user) else duration_user
+
+        # Kick off live-photo recording (if attached) BEFORE the timer starts ticking.
+        # ffmpeg warm-up (and, on some backends, the HQ-preview mode switch that
+        # precedes this call) can eat a full second or more; if we started the timer
+        # first, the captured clip would be noticeably shorter than duration_user.
+        if self._live_recorder is not None:
+            self._live_recorder.ensure_recording_started()  # type: ignore[attr-defined]
 
         self._countdown_timer.start(duration=(duration_user - _offset))
 

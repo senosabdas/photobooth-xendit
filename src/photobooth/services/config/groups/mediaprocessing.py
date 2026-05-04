@@ -54,9 +54,14 @@ class GroupMediaprocessing(BaseModel):
         description="Select from predefined models. Modnet and u2netp are packaged with the app, other models will be downloaded on demand and cached, so on first use of other models, the app needs internet access. u2netp is a reduced model that is fastest, modnet usually only slightly slower but provides good results.",
     )
 
-    fileformat_animations: Literal["webp", "avif", "gif"] = Field(
-        default="webp",
-        description="Format in which animations are stored. WebP is recommended nowadays. AVIF is a newer format, encodes fast, produces smallest files but is not yet broadly compatible. GIF is lower quality (max 256 colors), more compute intensive to encode but offers best compatibility. GIF is deprecated here.",
+    fileformat_animations: Literal["mp4", "webp", "avif", "gif"] = Field(
+        default="mp4",
+        description="Format in which animations are stored. MP4 is recommended for broad compatibility (WhatsApp, social media). WebP is a good alternative. AVIF produces smallest files but has limited compatibility. GIF is lower quality and deprecated.",
+    )
+
+    also_export_animation_as_mp4: bool = Field(
+        default=False,
+        description="In addition to the primary animation format (webp/gif/avif), also export an MP4 video version of every animation. Useful for sharing via WhatsApp or social media. Each animation will produce two media items.",
     )
 
     fileformat_multicamera: Literal["mp4", "webp", "avif", "gif"] = Field(

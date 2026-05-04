@@ -11,15 +11,15 @@ from ...appconfig import appconfig
 from ...database.models import Mediaitem
 from ...utils.media_encode import encode
 from ...utils.metrics_timer import MetricsTimer
-from ..config.groups.actions import AnimationProcessing, CollageProcessing, MulticameraProcessing, SingleImageProcessing, VideoProcessing
+from ..config.groups.actions import AnimationProcessing, CollageProcessing, LiveModeProcessing, MulticameraProcessing, SingleImageProcessing, VideoProcessing
 from .context import AnimationContext, CollageContext, ImageContext, MulticameraContext, VideoContext
 from .pipeline import NextStep, Pipeline, PipelineStep
 from .steps.animation import AlignSizesStep
-from .steps.animation_collage_shared import AddPredefinedImagesStep, PostPredefinedImagesStep
+from .steps.animation_collage_shared import AddPredefinedImagesStep, PasteQrSlotsStep, PostPredefinedImagesStep
 from .steps.collage import MergeCollageStep
 from .steps.image import FillBackgroundStep, ImageFrameStep, ImageMountStep, PluginFilterStep, RemovebgStep, TextStep
 from .steps.multicamera import AlignAsPerCalibrationStep
-from .steps.video import BoomerangStep
+from .steps.video import BoomerangStep, LiveModeLayoutInfo, VideoFrameOverlayStep, VideoRepeatStep, VideoSlotLayoutStep, composite_slot_videos
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +117,34 @@ def process_video(video_in: Path, mediaitem: Mediaitem):
     shutil.copy2(mediaitem.unprocessed, mediaitem.processed)
 
 
+def process_livemode_video(video_in: Path, mediaitem: Mediaitem, layout_info: LiveModeLayoutInfo | None = None):
+    """Process live mode video: composite into action layout (if provided) or apply own frame, then save as MP4."""
+    config = LiveModeProcessing(**mediaitem.pipeline_config)
+
+    context = VideoContext(video_in)
+    steps = []
+
+    if config.boomerang:
+        steps.append(BoomerangStep(config.boomerang_speed))
+
+    if config.repeat_count > 1:
+        steps.append(VideoRepeatStep(config.repeat_count))
+
+    if layout_info is not None:
+        steps.append(VideoSlotLayoutStep(layout_info))
+    elif config.img_frame_enable and config.img_frame_file:
+        steps.append(VideoFrameOverlayStep(config.img_frame_file))
+
+    pipeline = Pipeline[VideoContext](*steps)
+    with MetricsTimer(process_livemode_video.__name__):
+        pipeline(context)
+
+    video_processed = context.video_processed if context.video_processed else context.video_in
+
+    shutil.move(video_processed, mediaitem.unprocessed)
+    shutil.copy2(mediaitem.unprocessed, mediaitem.processed)
+
+
 def process_and_generate_collage(files_in: list[Path], mediaitem: Mediaitem):
     # get config from mediaitem, that is passed as json dict (model_dump) along with it
     config = CollageProcessing(**mediaitem.pipeline_config)
@@ -149,10 +177,25 @@ def process_and_generate_collage(files_in: list[Path], mediaitem: Mediaitem):
     if config.canvas_fill_background_enable:
         steps_phase2.append(FillBackgroundStep(config.canvas_fill_background_color))
 
+    # Determine frame vs QR render order based on canvas_img_front_z vs QR slot pos_z.
+    # QR slots with pos_z > canvas_img_front_z render AFTER frame (on top).
+    # QR slots with pos_z <= canvas_img_front_z render BEFORE frame (below frame).
+    qr_slots = [s for s in config.merge_definition if getattr(s, "slot_type", "") == "qr"]
+    frame_z = config.canvas_img_front_z  # default -1 → all QR (pos_z ≥ 0) are on top
+
+    qr_below_frame = [s for s in qr_slots if s.pos_z <= frame_z]
+    qr_above_frame = [s for s in qr_slots if s.pos_z > frame_z]
+
+    if qr_below_frame:
+        steps_phase2.append(PasteQrSlotsStep(qr_below_frame))
+
     if config.canvas_img_front_enable:
         if not config.canvas_img_front_file:
             raise ValueError("image frame enabled, but no file given")
         steps_phase2.append(ImageMountStep(config.canvas_img_front_file, reverse=True))
+
+    if qr_above_frame:
+        steps_phase2.append(PasteQrSlotsStep(qr_above_frame))
 
     if config.canvas_texts_enable:
         steps_phase2.append(TextStep(config.canvas_texts))
@@ -193,6 +236,30 @@ def process_and_generate_animation(files_in: list[Path], mediaitem: Mediaitem):
     ## create mediaitem
     encode(context.images, mediaitem.unprocessed, durations=[definition.duration for definition in config.merge_definition])
     # complete processed version (unprocessed and processed are same here for this one)
+    shutil.copy2(mediaitem.unprocessed, mediaitem.processed)
+
+
+def process_and_generate_animation_as_mp4(files_in: list[Path], mediaitem: Mediaitem):
+    """Encode the same animation frames as MP4 (H.264) with constant frame rate.
+    Uses average frame duration from merge_definition as the fixed per-frame duration."""
+    config = AnimationProcessing(**mediaitem.pipeline_config)
+    canvas_size = (config.canvas_width, config.canvas_height)
+
+    animation_images: list[Image.Image] = [Image.open(image_in) for image_in in files_in]
+    context = AnimationContext(animation_images)
+    steps = [
+        AddPredefinedImagesStep(config.merge_definition),
+        PostPredefinedImagesStep(config.merge_definition),
+        AlignSizesStep(canvas_size),
+    ]
+    pipeline = Pipeline[AnimationContext](*steps)
+    with MetricsTimer(process_and_generate_animation_as_mp4.__name__):
+        pipeline(context)
+
+    durations = [d.duration for d in config.merge_definition]
+    avg_duration_ms = sum(durations) // max(len(durations), 1)
+
+    encode(context.images, mediaitem.unprocessed, durations=avg_duration_ms)
     shutil.copy2(mediaitem.unprocessed, mediaitem.processed)
 
 

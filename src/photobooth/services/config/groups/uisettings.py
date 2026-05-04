@@ -146,3 +146,29 @@ class GroupUiSettings(BaseModel):
         default=True,
         description="Show the share/print buttons in gallery.",
     )
+
+    # ── Feature visibility ──────────────────────────────────────────────────
+    show_action_image: bool = Field(
+        default=True,
+        description="Show Image capture button(s) in the photobooth UI.",
+    )
+    show_action_collage: bool = Field(
+        default=True,
+        description="Show Collage capture button(s) in the photobooth UI.",
+    )
+    show_action_animation: bool = Field(
+        default=True,
+        description="Show Animation / GIF capture button(s) in the photobooth UI.",
+    )
+    show_action_video: bool = Field(
+        default=True,
+        description="Show Video capture button(s) in the photobooth UI (Boomerang, Flipbook, etc.).",
+    )
+    show_action_multicamera: bool = Field(
+        default=True,
+        description="Show Wigglegram (multi-camera) capture button(s) in the photobooth UI.",
+    )
+    show_action_livemode: bool = Field(
+        default=True,
+        description="Show Live Video capture button(s) in the photobooth UI.",
+    )

@@ -168,6 +168,21 @@ def resize_mp4(filepath_in: Path, filepath_out: Path, scaled_min_length: int):
     output_container.close()
 
 
+def extract_video_frame(filepath_in: Path, filepath_out: Path, scaled_min_length: int) -> None:
+    """Extract the first decodable frame from a video and save as JPEG thumbnail."""
+    container = av.open(str(filepath_in))
+    try:
+        frame = next(container.decode(video=0))
+    except StopIteration as exc:
+        raise RuntimeError(f"No frames found in video: {filepath_in}") from exc
+    finally:
+        container.close()
+
+    img = frame.to_image()  # PIL Image, RGB
+    img.thumbnail((scaled_min_length, scaled_min_length), Image.Resampling.LANCZOS)
+    img.save(str(filepath_out), format="JPEG", quality=85)
+
+
 def resize(filepath_in: Path, filepath_out: Path, scaled_min_length: int) -> None:
     assert isinstance(filepath_in, Path)
     assert isinstance(filepath_out, Path)

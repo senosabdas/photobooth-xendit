@@ -3,6 +3,30 @@
 from pydantic import BaseModel, Field
 
 
+class PaymentFeature(BaseModel):
+    """A selectable duration/package on the duration selection page."""
+
+    id: str = Field(default="")
+    name: str = Field(default="")
+    price: int = Field(default=10000, description="Price in IDR.")
+    icon: str = Field(default="⏱️")
+    description: str = Field(default="")
+    duration_minutes: int = Field(
+        default=0,
+        ge=0,
+        description="Session duration in minutes for this package. 0 = use global session_duration_minutes setting.",
+    )
+    learn_page: str = Field(
+        default="",
+        description="If set, clicking this feature opens a dedicated learn/preview page before payment. Values: 'flipbook', 'hologram'. Empty = show QR inline on select page.",
+    )
+    duration_unit_minutes: int = Field(
+        default=0,
+        ge=0,
+        description="If > 0, enables per-unit pricing. Users select how many units to buy. Price = price × quantity. Duration = duration_unit_minutes × quantity. E.g. set to 2 for per-2-minute pricing.",
+    )
+
+
 class GroupXendit(BaseModel):
     """Xendit paywall configuration."""
 
@@ -41,4 +65,34 @@ class GroupXendit(BaseModel):
     qris_webhook_url: str = Field(
         default="",
         description="Public URL for Xendit QRIS webhook callbacks (e.g. https://yourdomain.com/payment/webhook). Required for QRIS session payment.",
+    )
+    dev_bypass_payment: bool = Field(
+        default=False,
+        description="Enable dev bypass — skip QRIS payment and grant a session instantly. Only for development/testing.",
+    )
+    print_payment_enabled: bool = Field(
+        default=False,
+        description="Require QRIS payment before printing. If enabled, Print Copies button will show price and QRIS QR before the print job runs.",
+    )
+    print_price_per_copy: int = Field(
+        default=5000,
+        description="Price per print copy in IDR (e.g. 5000 = Rp 5.000).",
+    )
+    payment_unit_minutes: int = Field(
+        default=0,
+        ge=0,
+        description="Enable per-time-unit pricing on the select page. If > 0, a +/− duration picker is shown. E.g. 5 = Rp X per 5 minutes. 0 = use fixed invoice_amount instead.",
+    )
+    payment_unit_price: int = Field(
+        default=0,
+        ge=0,
+        description="Price per time unit in IDR. Used together with payment_unit_minutes. E.g. 500 = Rp 500 per unit.",
+    )
+    features: list[PaymentFeature] = Field(
+        default=[
+            PaymentFeature(id="30min", name="30 Menit", price=30000, icon="⏱️", description="Akses photobooth 30 menit", duration_minutes=30),
+            PaymentFeature(id="60min", name="60 Menit", price=50000, icon="🕐", description="Akses photobooth 1 jam", duration_minutes=60),
+            PaymentFeature(id="90min", name="90 Menit", price=70000, icon="🕑", description="Akses photobooth 1,5 jam", duration_minutes=90),
+        ],
+        description="Daftar pilihan mode yang ditampilkan di halaman pilihan (strip, 4r, dll). Hanya untuk tutorial/preview — pembayaran dikontrol oleh payment_unit_price/payment_unit_minutes atau invoice_amount.",
     )

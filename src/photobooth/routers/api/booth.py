@@ -1,0 +1,170 @@
+"""Booth status API — public endpoint to check if booth is busy."""
+
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+
+from ...services.session_service import session_service
+
+booth_router = APIRouter(prefix="/api/booth", tags=["booth"])
+
+
+@booth_router.get("/status")
+def get_booth_status():
+    """Public endpoint: returns whether booth is currently busy (active session exists)."""
+    return JSONResponse(
+        content={
+            "busy": session_service.is_busy(),
+            "active_sessions": session_service.active_session_count(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+        headers={"Access-Control-Allow-Origin": "*"},
+    )
+
+
+@booth_router.get("/capture-options/{action_type}")
+def get_capture_options(action_type: str):
+    """Public endpoint: returns configured action options (index, name, frame_url, num_captures)
+    for a given action type ('image' or 'collage'). Used by the frame selector modal."""
+    from ...appconfig import appconfig
+
+    if action_type not in ("image", "collage"):
+        return JSONResponse(content=[], status_code=200)
+
+    configs = getattr(appconfig.actions, action_type, [])
+    result = []
+    for i, cfg in enumerate(configs):
+        frame_url = None
+        num_captures = 1
+        slots = []
+        canvas_width = 0
+        canvas_height = 0
+
+        if action_type == "image":
+            if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
+                rel = str(cfg.processing.img_frame_file).replace("\\", "/")
+                if rel.startswith("userdata/"):
+                    rel = rel[len("userdata/"):]
+                frame_url = f"/userdata/{rel}"
+
+        elif action_type == "collage":
+            if cfg.processing.canvas_img_front_enable and cfg.processing.canvas_img_front_file:
+                rel = str(cfg.processing.canvas_img_front_file).replace("\\", "/")
+                if rel.startswith("userdata/"):
+                    rel = rel[len("userdata/"):]
+                frame_url = f"/userdata/{rel}"
+            num_captures = sum(1 for m in cfg.processing.merge_definition if not m.predefined_image)
+            slots = [
+                {
+                    "pos_x": m.pos_x,
+                    "pos_y": m.pos_y,
+                    "width": m.width,
+                    "height": m.height,
+                    "predefined_image": bool(m.predefined_image),
+                }
+                for m in cfg.processing.merge_definition
+            ]
+            canvas_width = cfg.processing.canvas_width
+            canvas_height = cfg.processing.canvas_height
+
+        result.append({
+            "index": i,
+            "name": cfg.trigger.ui_trigger.title or cfg.name or f"Option {i + 1}",
+            "group": cfg.trigger.ui_trigger.group or "",
+            "frame_url": frame_url,
+            "num_captures": num_captures,
+            "slots": slots,
+            "canvas_width": canvas_width,
+            "canvas_height": canvas_height,
+        })
+
+    return JSONResponse(content=result)
+
+
+def _capture_options_with_frames(action_type: str) -> list[dict]:
+    """Shared helper: return options with name, group, frame_url, canvas dims, and slots."""
+    from ...appconfig import appconfig
+
+    configs = getattr(appconfig.actions, action_type, [])
+    items = []
+    for i, cfg in enumerate(configs):
+        frame_url = None
+        canvas_width = 0
+        canvas_height = 0
+        slots = []
+
+        if action_type == "image":
+            if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
+                rel = str(cfg.processing.img_frame_file).replace("\\", "/")
+                if rel.startswith("userdata/"):
+                    rel = rel[len("userdata/"):]
+                frame_url = f"/userdata/{rel}"
+            # single image: portrait 3:4, one full-canvas photo slot
+            slots = [{"pos_x": 0, "pos_y": 0, "width": 3, "height": 4, "predefined_image": False}]
+            canvas_width = 3
+            canvas_height = 4
+
+        elif action_type == "collage":
+            if cfg.processing.canvas_img_front_enable and cfg.processing.canvas_img_front_file:
+                rel = str(cfg.processing.canvas_img_front_file).replace("\\", "/")
+                if rel.startswith("userdata/"):
+                    rel = rel[len("userdata/"):]
+                frame_url = f"/userdata/{rel}"
+            canvas_width = cfg.processing.canvas_width or 1920
+            canvas_height = cfg.processing.canvas_height or 1080
+            slots = [
+                {
+                    "pos_x": m.pos_x,
+                    "pos_y": m.pos_y,
+                    "width": m.width,
+                    "height": m.height,
+                    "predefined_image": bool(m.predefined_image),
+                }
+                for m in cfg.processing.merge_definition
+            ]
+
+        items.append({
+            "index": i,
+            "name": cfg.trigger.ui_trigger.title or cfg.name or f"Option {i + 1}",
+            "group": cfg.trigger.ui_trigger.group or "",
+            "frame_url": frame_url,
+            "canvas_width": canvas_width,
+            "canvas_height": canvas_height,
+            "slots": slots,
+        })
+    return items
+
+
+@booth_router.get("/group-assignments")
+def get_group_assignments():
+    """Returns current group assignments for all image and collage actions."""
+    return JSONResponse(content={
+        "image": _capture_options_with_frames("image"),
+        "collage": _capture_options_with_frames("collage"),
+    })
+
+
+@booth_router.patch("/group-assignments")
+async def save_group_assignments(body: dict[str, Any]):
+    """Updates only the group field for image/collage actions and persists config."""
+    from ...appconfig import appconfig
+    from ...container import container
+
+    current: dict = appconfig.get_current(secrets_is_allowed=True)
+
+    for action_type in ("image", "collage"):
+        for item in body.get(action_type, []):
+            idx = item.get("index")
+            group = str(item.get("group", "")).strip()
+            action_list = current.get("actions", {}).get(action_type, [])
+            if isinstance(idx, int) and 0 <= idx < len(action_list):
+                action_list[idx]["trigger"]["ui_trigger"]["group"] = group
+
+    try:
+        container.config_service.validate_and_set_current_and_persist("app", current)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return JSONResponse(content={"ok": True})

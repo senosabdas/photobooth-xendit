@@ -89,3 +89,35 @@ class Payment(Base):
 
     def __repr__(self) -> str:
         return f"<Payment> id: {self.id}, mediaitem_id: {self.mediaitem_id}, status: {self.status}"
+
+
+class Voucher(Base):
+    __tablename__ = "vouchers"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), default=uuid.uuid4, primary_key=True)
+    code: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
+    discount_value: Mapped[int] = mapped_column(Integer, nullable=False)  # IDR fixed amount
+    max_uses: Mapped[int] = mapped_column(Integer, default=1)  # 0 = unlimited
+    used_count: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<Voucher> code: {self.code}, discount: {self.discount_value}, used: {self.used_count}/{self.max_uses}"
+
+
+class CloudUpload(Base):
+    __tablename__ = "cloud_uploads"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), default=uuid.uuid4, primary_key=True)
+    mediaitem_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("mediaitems.id"), index=True, unique=True)
+    status: Mapped[str] = mapped_column(String, default="pending")  # pending, uploading, done, failed
+    public_url: Mapped[str | None] = mapped_column(String, default=None, nullable=True)
+    r2_key: Mapped[str | None] = mapped_column(String, default=None, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String, default=None, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    def __repr__(self) -> str:
+        return f"<CloudUpload> id: {self.id}, mediaitem_id: {self.mediaitem_id}, status: {self.status}"

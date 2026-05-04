@@ -58,6 +58,10 @@ class CollageMergeDefinition(BaseModel):
     image_filter: PluginFilters = Field(
         default=PluginFilters("original"),
     )
+    slot_type: str = Field(
+        default="",
+        description="Slot type. 'qr' = QR code slot, drawn above the frame overlay.",
+    )
 
 
 class AnimationMergeDefinition(BaseModel):

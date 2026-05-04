@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photobooth – Selamat Datang</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      overflow-x: hidden;
+      padding: 24px 16px;
+    }
+
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.25;
+      pointer-events: none;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: #7c3aed;
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: #2563eb;
+      bottom: -100px; right: -100px;
+      animation-delay: -6s;
+    }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(40px, 30px) scale(1.1); }
+    }
+
+    .card {
+      position: relative;
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 28px;
+      padding: 48px 44px 44px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    }
+
+    .logo {
+      font-size: 56px;
+      line-height: 1;
+      margin-bottom: 18px;
+      display: block;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+
+    .tagline {
+      color: rgba(255,255,255,0.5);
+      font-size: 15px;
+      margin-bottom: 36px;
+    }
+
+    /* Steps */
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 36px;
+      text-align: left;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+
+    .step-body {}
+
+    .step-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .step-desc {
+      font-size: 13px;
+      color: rgba(255,255,255,0.5);
+      line-height: 1.5;
+    }
+
+    /* Info chips */
+    .chips {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+
+    .chip {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 100px;
+      padding: 7px 16px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.65);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chip span { color: #a78bfa; font-weight: 700; }
+
+    /* CTA Button */
+    .btn-cta {
+      width: 100%;
+      padding: 18px;
+      border: none;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      letter-spacing: 0.2px;
+      transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 6px 32px rgba(124, 58, 237, 0.35);
+    }
+    .btn-cta:hover { opacity: 0.92; box-shadow: 0 8px 40px rgba(124, 58, 237, 0.5); }
+    .btn-cta:active { transform: scale(0.98); }
+
+    .footer-note {
+      margin-top: 18px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.3);
+    }
+
+    .admin-btn {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.35);
+      cursor: pointer;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .admin-btn:hover {
+      background: rgba(255,255,255,0.13);
+      color: rgba(255,255,255,0.7);
+    }
+
+    /* Consent overlay */
+    .consent-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(0,0,0,0.75);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .consent-overlay.active { display: flex; }
+
+    .consent-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 36px 32px 28px;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      text-align: center;
+    }
+
+    .consent-icon { font-size: 44px; margin-bottom: 14px; display: block; }
+
+    .consent-title {
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .consent-body {
+      font-size: 14px;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.7;
+      margin-bottom: 28px;
+      text-align: left;
+    }
+
+    .consent-body strong { color: rgba(255,255,255,0.9); }
+
+    .consent-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-consent-agree {
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      transition: opacity 0.15s;
+    }
+    .btn-consent-agree:hover { opacity: 0.9; }
+
+    .btn-consent-decline {
+      padding: 13px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.5);
+      transition: background 0.15s;
+    }
+    .btn-consent-decline:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); }
+  </style>
+</head>
+<body>
+  <div style="position:fixed;top:16px;right:16px;display:flex;gap:8px;z-index:10;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 32px);">
+    <a class="admin-btn" href="/layout-editor">🎨 Layout</a>
+    <a class="admin-btn" href="/group-manager">🗂️ Grup</a>
+    <a class="admin-btn" href="/voucher-admin">🎟️ Voucher</a>
+    <a class="admin-btn" href="/ui-settings">🖥️ UI</a>
+    <a class="admin-btn" href="/share-settings">📧 Share</a>
+    <a class="admin-btn" href="/admin#/admin">⚙️ Admin</a>
+  </div>
+
+  <div class="card">
+
+    <span class="logo">📷</span>
+    <h1>Selamat Datang!</h1>
+    <p class="tagline">Abadikan momen indah Anda bersama kami</p>
+
+    <div class="chips">
+      <div class="chip" id="durationChip">⏱ Sesi <span id="durationVal">30</span> menit</div>
+      <div class="chip" id="priceChip">💳 Hanya <span id="priceVal">Rp 10.000</span></div>
+      <div class="chip">✅ Bayar sekali, foto sepuasnya</div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Lakukan Pembayaran</div>
+          <div class="step-desc">Scan QR Code QRIS menggunakan GoPay, OVO, DANA, BCA Mobile, atau aplikasi bank lainnya.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Mulai Sesi Foto</div>
+          <div class="step-desc">Setelah pembayaran dikonfirmasi, Anda langsung masuk ke halaman photobooth dan sesi dimulai.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Ambil Foto &amp; Unduh</div>
+          <div class="step-desc">Foto, lihat hasilnya di galeri, lalu unduh atau cetak kenangan Anda.</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-cta" onclick="showConsentModal()">
+      Mulai Sekarang &rarr;
+    </button>
+
+    <p class="footer-note">Dengan melanjutkan, Anda menyetujui syarat penggunaan layanan ini.</p>
+
+  </div>
+
+  <!-- Consent Modal -->
+  <div class="consent-overlay" id="consentOverlay">
+    <div class="consent-box">
+      <span class="consent-icon">📋</span>
+      <div class="consent-title">Izin Penggunaan Foto</div>
+      <div class="consent-body">
+        Kami ingin menggunakan hasil foto Anda sebagai <strong>konten promosi</strong> di media sosial dan materi pemasaran kami.<br><br>
+        Dengan menyetujui, foto Anda mungkin diunggah dan dibagikan secara publik. <strong>Partisipasi sepenuhnya sukarela</strong> — menolak tidak mempengaruhi layanan foto Anda.
+      </div>
+      <div class="consent-actions">
+        <button class="btn-consent-agree" onclick="handleConsent(true)">
+          ✅ Setuju, foto boleh digunakan
+        </button>
+        <button class="btn-consent-decline" onclick="handleConsent(false)">
+          Tidak setuju, lanjut tanpa izin
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadConfig() {
+      try {
+        var res = await fetch('/api/config');
+        if (!res.ok) return;
+        var cfg = await res.json();
+        if (cfg.xendit) {
+          if (cfg.xendit.invoice_amount) {
+            document.getElementById('priceVal').textContent =
+              'Rp ' + cfg.xendit.invoice_amount.toLocaleString('id-ID');
+          }
+          if (cfg.xendit.session_duration_minutes) {
+            document.getElementById('durationVal').textContent =
+              cfg.xendit.session_duration_minutes;
+          }
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    function showConsentModal() {
+      document.getElementById('consentOverlay').classList.add('active');
+    }
+
+    function handleConsent(agreed) {
+      if (agreed) {
+        document.cookie = 'pb_consent=share; path=/; max-age=7200; SameSite=Lax';
+      } else {
+        // Clear any previous consent
+        document.cookie = 'pb_consent=; path=/; max-age=0; SameSite=Lax';
+      }
+      window.location.href = '/select';
+    }
+
+    loadConfig();
+  </script>
+</body>
+</html>

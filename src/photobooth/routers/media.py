@@ -11,6 +11,9 @@ logger = logging.getLogger(__name__)
 media_router = APIRouter(prefix="/media", tags=["media"])
 
 
+_VIDEO_SUFFIXES = {".mp4", ".webm"}
+
+
 def _serve_media_item(mediaitem_id: UUID, dimension: DimensionTypes):
     # get/head have same handler but for openapi generation, it needs one method per function call otherwise there are duplicates.
 
@@ -21,6 +24,16 @@ def _serve_media_item(mediaitem_id: UUID, dimension: DimensionTypes):
         headers = {"Cache-Control": "max-age=86400"}
 
         item = container.mediacollection_service.get_item(mediaitem_id)
+
+        # Full/preview-dimension video: serve actual MP4 so <video> can play it.
+        # The Vue item presenter renders <video src="/media/preview/{id}">, so preview must
+        # return the playable file rather than a JPEG frame. Thumbnail keeps the JPEG frame
+        # for gallery list views where <img> is used.
+        if item.processed.suffix.lower() in _VIDEO_SUFFIXES and dimension in (DimensionTypes.full, DimensionTypes.preview):
+            if not item.processed.is_file():
+                raise FileNotFoundError(f"processed video file missing: {item.processed}")
+            return FileResponse(str(item.processed), status_code=status.HTTP_200_OK, headers=headers, media_type="video/mp4")
+
         cacheditem = container.mediacollection_service.cache.get_cached_repr(item, dimension, processed=True)
 
         return FileResponse(cacheditem.filepath, status_code=status.HTTP_200_OK, headers=headers)

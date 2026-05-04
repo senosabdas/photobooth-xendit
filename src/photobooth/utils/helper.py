@@ -11,6 +11,16 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
+_consent_share: bool = False
+
+
+def set_filename_consent(value: bool) -> None:
+    """Set whether the next capture job has content-sharing consent.
+    Must be called before the processing thread starts. Reset to False after job ends."""
+    global _consent_share
+    _consent_share = value
+
+
 def filename_str_time() -> str:
     """whenever somewhere a filename needs to be generated, rely on this function. it gives "almost" unique filenames
     that reflect time history so later users can review captures easily and it's sorted by time.
@@ -18,7 +28,8 @@ def filename_str_time() -> str:
     Returns:
         str: _description_
     """
-    return datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
+    prefix = "share_" if _consent_share else ""
+    return prefix + datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
 
 
 def filenames_sanitize(path: Path | str, basepath: Path = Path.cwd()) -> Path:

@@ -1,4 +1,6 @@
-from PIL import Image
+from pathlib import Path
+
+from PIL import Image, ImageOps
 
 from ....utils.exceptions import PipelineError
 from ...config.models.models import AnimationMergeDefinition, CollageMergeDefinition
@@ -54,4 +56,29 @@ class PostPredefinedImagesStep(PipelineStep):
 
                 context.images[idx] = sub_context.image
 
+        next_step(context)
+
+
+class PasteQrSlotsStep(PipelineStep):
+    """Paste QR-type slots onto the canvas (called AFTER the frame step so QR sits above the frame)."""
+
+    def __init__(self, merge_definition: list[CollageMergeDefinition]) -> None:
+        self.merge_definition = merge_definition
+
+    def __call__(self, context: ImageContext, next_step: NextStep) -> None:
+        for slot in self.merge_definition:
+            if getattr(slot, "slot_type", "") != "qr":
+                continue
+            if not slot.predefined_image:
+                continue
+            try:
+                img = Image.open(slot.predefined_image).convert("RGBA")
+            except FileNotFoundError:
+                continue
+            img = ImageOps.fit(img, (slot.width, slot.height), method=Image.Resampling.LANCZOS)
+            if slot.rotate:
+                img = img.rotate(-slot.rotate, expand=True, resample=Image.Resampling.BICUBIC).convert("RGBA")
+            canvas = context.image.convert("RGBA")
+            canvas.paste(img, (slot.pos_x, slot.pos_y), img)
+            context.image = canvas
         next_step(context)

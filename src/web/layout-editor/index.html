@@ -1,0 +1,1862 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Layout Editor – Photobooth</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f1a;
+      --surface: #1a1a2e;
+      --surface2: #22223b;
+      --border: rgba(255,255,255,0.1);
+      --accent: #7c3aed;
+      --accent2: #2563eb;
+      --text: #e2e8f0;
+      --muted: rgba(255,255,255,0.45);
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; height: 100vh; overflow: hidden; }
+
+    /* ── Login ─────────────────────────────────────────── */
+    #loginScreen {
+      display: flex; align-items: center; justify-content: center; height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a, #1a1030, #0d1a2e);
+    }
+    .login-card {
+      background: rgba(255,255,255,0.06); backdrop-filter: blur(24px);
+      border: 1px solid var(--border); border-radius: 20px; padding: 40px 36px;
+      width: 360px; text-align: center;
+    }
+    .login-card h2 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+    .login-card p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+    .inp {
+      width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; margin-bottom: 12px;
+    }
+    .inp:focus { outline: none; border-color: var(--accent); }
+    .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+    .btn:hover { opacity: .85; }
+    .btn:disabled { opacity: .4; cursor: default; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; width: 100%; }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-ghost { background: rgba(255,255,255,0.07); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.12); }
+    .btn-danger { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+    .btn-danger:hover { background: rgba(239,68,68,0.25); }
+    .btn-success { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
+    .login-err { color: #fca5a5; font-size: 12px; margin-top: 8px; display: none; }
+
+    /* ── App shell ─────────────────────────────────────── */
+    #app { display: none; height: 100vh; flex-direction: column; }
+
+    /* Header */
+    .header {
+      height: 52px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 16px; gap: 12px; flex-shrink: 0;
+    }
+    .header-title { font-size: 15px; font-weight: 700; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+    .save-status { font-size: 12px; color: var(--muted); }
+    .save-status.saving { color: #fbbf24; }
+    .save-status.saved { color: var(--success); }
+    .save-status.error { color: #fca5a5; }
+
+    /* Main layout */
+    .workspace { display: flex; flex: 1; min-height: 0; }
+
+    /* Left sidebar – layout list */
+    .sidebar {
+      width: 220px; flex-shrink: 0; background: var(--surface);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sidebar-head {
+      padding: 12px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: .5px; display: flex; align-items: center;
+    }
+    .sidebar-head button { margin-left: auto; }
+    .layout-list { max-height: 160px; overflow-y: auto; padding: 6px; border-bottom: 1px solid var(--border); }
+    .layout-item {
+      padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex;
+      align-items: center; gap: 8px; transition: background .12s;
+    }
+    .layout-item:hover { background: rgba(255,255,255,0.06); }
+    .layout-item.active { background: rgba(124,58,237,0.2); color: #a78bfa; font-weight: 600; }
+    .layout-item-icon { font-size: 16px; flex-shrink: 0; }
+    .layout-item-info { flex: 1; min-width: 0; }
+    .layout-item-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layout-item-count { font-size: 11px; color: var(--muted); }
+
+    /* Layer panel */
+    .layer-list { flex: 1; overflow-y: auto; padding: 6px; }
+    .layer-item {
+      padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12px;
+      display: flex; align-items: center; gap: 5px;
+      border: 1px solid transparent; transition: background .1s; user-select: none;
+    }
+    .layer-item:hover { background: rgba(255,255,255,0.06); }
+    .layer-item.layer-active { background: rgba(124,58,237,0.2); border-color: rgba(124,58,237,0.4); color: #a78bfa; }
+    .layer-item.layer-frame-active { background: rgba(251,191,36,0.15); border-color: rgba(251,191,36,0.4); color: #fbbf24; }
+    .layer-item.layer-locked { opacity: 0.45; }
+    .layer-item.layer-drag-over { border-color: #7c3aed; background: rgba(124,58,237,0.12) !important; }
+    .layer-drag-handle { cursor: grab; color: var(--muted); font-size: 13px; flex-shrink: 0; line-height: 1; }
+    .layer-item.layer-locked .layer-drag-handle { cursor: default; }
+    .layer-icon-badge { flex-shrink: 0; font-size: 12px; }
+    .layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .layer-lock-btn {
+      background: none; border: none; cursor: pointer; font-size: 12px;
+      opacity: 0.4; padding: 1px 3px; flex-shrink: 0; line-height: 1;
+    }
+    .layer-lock-btn:hover { opacity: 1; }
+    .layer-item.layer-locked .layer-lock-btn { opacity: 1; }
+
+    /* Center – canvas editor */
+    .editor-area {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; background: var(--bg); overflow: hidden; position: relative; padding: 20px;
+    }
+    .canvas-label { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+
+    .canvas-container {
+      position: relative; background: #fff; box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+      cursor: crosshair; overflow: hidden; flex-shrink: 0;
+    }
+    .canvas-container.drag-mode { cursor: move; }
+
+    .slot {
+      position: absolute; border: 2px dashed rgba(124,58,237,0.7);
+      background: rgba(124,58,237,0.12); cursor: move; user-select: none;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: rgba(124,58,237,0.9);
+      transition: background .1s, border-color .1s;
+    }
+    .slot:hover { background: rgba(124,58,237,0.2); border-color: #7c3aed; }
+    .slot.selected { background: rgba(124,58,237,0.25); border-color: #7c3aed; border-style: solid; }
+    .slot.predefined { border-color: rgba(100,100,100,0.5); background: rgba(100,100,100,0.1); color: rgba(150,150,150,0.8); }
+    .slot.predefined.selected { border-color: #666; }
+    .slot.slot-qr { border-color: rgba(34,197,94,0.7); background: rgba(34,197,94,0.1); color: rgba(34,197,94,0.9); z-index: 6; }
+    .slot.slot-qr.selected { border-color: #22c55e; z-index: 7; }
+
+    /* Resize handles */
+    .rh {
+      position: absolute; width: 10px; height: 10px; background: #7c3aed;
+      border: 2px solid #fff; border-radius: 2px; z-index: 10;
+    }
+    .rh.tl { top:-5px; left:-5px; cursor: nw-resize; }
+    .rh.tr { top:-5px; right:-5px; cursor: ne-resize; }
+    .rh.bl { bottom:-5px; left:-5px; cursor: sw-resize; }
+    .rh.br { bottom:-5px; right:-5px; cursor: se-resize; }
+    .rh.tm { top:-5px; left:50%;transform:translateX(-50%); cursor: n-resize; }
+    .rh.bm { bottom:-5px; left:50%;transform:translateX(-50%); cursor: s-resize; }
+    .rh.ml { left:-5px; top:50%;transform:translateY(-50%); cursor: w-resize; }
+    .rh.mr { right:-5px; top:50%;transform:translateY(-50%); cursor: e-resize; }
+
+    .frame-wrapper {
+      position: absolute; z-index: 5; box-sizing: border-box;
+      cursor: move; user-select: none;
+      outline: 2px dashed rgba(251,191,36,0.0);
+      transition: outline-color .15s;
+      pointer-events: none;
+    }
+    .frame-wrapper.frame-selected { pointer-events: auto; }
+    .frame-wrapper.frame-hoverable:hover { outline: 2px dashed rgba(251,191,36,0.7); }
+    .frame-wrapper.frame-selected { outline: 2px solid #fbbf24 !important; }
+    .frame-overlay {
+      width: 100%; height: 100%; object-fit: fill;
+      pointer-events: none; display: block;
+    }
+    .frh {
+      position: absolute; width: 12px; height: 12px;
+      background: #fbbf24; border: 2px solid #fff; border-radius: 2px;
+      z-index: 15; display: none;
+    }
+    .frame-selected .frh { display: block; }
+    .frh.tl { top:-6px; left:-6px; cursor: nw-resize; }
+    .frh.tr { top:-6px; right:-6px; cursor: ne-resize; }
+    .frh.bl { bottom:-6px; left:-6px; cursor: sw-resize; }
+    .frh.br { bottom:-6px; right:-6px; cursor: se-resize; }
+    .frh.tm { top:-6px; left:50%; transform:translateX(-50%); cursor: n-resize; }
+    .frh.bm { bottom:-6px; left:50%; transform:translateX(-50%); cursor: s-resize; }
+    .frh.ml { left:-6px; top:50%; transform:translateY(-50%); cursor: w-resize; }
+    .frh.mr { right:-6px; top:50%; transform:translateY(-50%); cursor: e-resize; }
+
+    .canvas-hint {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.6); color: rgba(255,255,255,0.6); font-size: 11px;
+      padding: 4px 10px; border-radius: 20px; pointer-events: none; white-space: nowrap;
+    }
+
+    /* Right panel */
+    .panel {
+      width: 260px; flex-shrink: 0; background: var(--surface);
+      border-left: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column;
+    }
+    .panel-section { border-bottom: 1px solid var(--border); padding: 14px; }
+    .panel-section-title {
+      font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+      letter-spacing: .5px; margin-bottom: 10px;
+    }
+    .form-row { margin-bottom: 10px; }
+    .form-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: block; }
+    .form-inp {
+      width: 100%; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05); color: var(--text); font-size: 13px;
+    }
+    .form-inp:focus { outline: none; border-color: var(--accent); }
+    select.form-inp option { background: var(--surface2); }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .form-row-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+
+    .slot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .no-selection { color: var(--muted); font-size: 12px; text-align: center; padding: 12px 0; }
+
+    .frame-preview {
+      width: 100%; aspect-ratio: 16/9; background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border); border-radius: 8px; object-fit: contain;
+      margin-bottom: 8px; display: none;
+    }
+    .frame-preview.show { display: block; }
+
+    .file-list { max-height: 120px; overflow-y: auto; }
+    .file-item {
+      padding: 5px 8px; border-radius: 6px; font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; gap: 6px; transition: background .1s;
+    }
+    .file-item:hover { background: rgba(255,255,255,0.07); }
+    .file-item.selected-file { background: rgba(124,58,237,0.2); color: #a78bfa; }
+    .file-item-name { flex:1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .color-inp { width: 36px; height: 28px; border: none; border-radius: 6px; cursor: pointer; padding: 0; }
+    .row-inline { display: flex; align-items: center; gap: 8px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 20px; font-size: 13px; z-index: 9999; pointer-events: none;
+      opacity: 0; transition: opacity .2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div style="font-size:40px;margin-bottom:12px">🎨</div>
+    <h2>Layout Editor</h2>
+    <p>Masukkan password admin untuk melanjutkan</p>
+    <input class="inp" type="text" id="loginUser" placeholder="Username" value="admin" />
+    <input class="inp" type="password" id="loginPass" placeholder="Password" />
+    <button class="btn btn-primary" onclick="doLogin()">Masuk</button>
+    <div class="login-err" id="loginErr">Username atau password salah.</div>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app">
+  <div class="header">
+    <div class="header-title">🎨 Layout Editor</div>
+    <span class="save-status" id="saveStatus"></span>
+    <button class="btn btn-sm btn-ghost" onclick="undo()" title="Ctrl+Z" id="btnUndo">↩ Undo</button>
+    <button class="btn btn-sm btn-ghost" onclick="redo()" title="Ctrl+Y" id="btnRedo">↪ Redo</button>
+    <button class="btn btn-sm btn-ghost" onclick="window.location='/'">← Kembali</button>
+    <button class="btn btn-sm btn-primary" onclick="saveConfig()" id="btnSave">Simpan</button>
+  </div>
+
+  <div class="workspace">
+
+    <!-- Sidebar: layout list + layer panel -->
+    <div class="sidebar">
+      <div class="sidebar-head">
+        Layout
+        <button class="btn btn-sm btn-ghost" onclick="addLayout()" title="Tambah layout baru">+</button>
+      </div>
+      <div class="layout-list" id="layoutList"></div>
+      <div class="sidebar-head" style="border-top:1px solid var(--border)">
+        Layers
+      </div>
+      <div class="layer-list" id="layerList"></div>
+    </div>
+
+    <!-- Canvas editor -->
+    <div class="editor-area">
+      <div class="canvas-label" id="canvasLabel">Klik area kosong untuk tambah slot foto</div>
+      <div class="canvas-container" id="canvasContainer"
+           onmousedown="onCanvasMouseDown(event)"
+           onmousemove="onMouseMove(event)"
+           onmouseup="onMouseUp(event)"
+           onmouseleave="onMouseUp(event)">
+        <div class="frame-wrapper" id="frameWrapper" style="display:none">
+          <img class="frame-overlay" id="frameOverlay" src="" />
+          <div class="frh tl" data-fh="tl"></div><div class="frh tr" data-fh="tr"></div>
+          <div class="frh bl" data-fh="bl"></div><div class="frh br" data-fh="br"></div>
+          <div class="frh tm" data-fh="tm"></div><div class="frh bm" data-fh="bm"></div>
+          <div class="frh ml" data-fh="ml"></div><div class="frh mr" data-fh="mr"></div>
+        </div>
+        <div class="canvas-hint" id="canvasHint">Klik slot untuk pilih · Drag untuk pindah · Pojok/tepi untuk resize</div>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="panel">
+
+      <!-- Paper & Print settings -->
+      <div class="panel-section">
+        <div class="panel-section-title">Kertas &amp; Print</div>
+        <div class="form-row">
+          <label class="form-label">Ukuran Kertas</label>
+          <select class="form-inp" id="paperSize" onchange="onPaperSizeChange()">
+            <option value="">— Custom —</option>
+            <optgroup label="Foto">
+              <option value="3R_P">3R  (89×127mm) – Portrait</option>
+              <option value="3R_L">3R  (89×127mm) – Landscape</option>
+              <option value="4R_P">4R  (102×152mm) – Portrait</option>
+              <option value="4R_L">4R  (102×152mm) – Landscape</option>
+              <option value="5R_P">5R  (127×178mm) – Portrait</option>
+              <option value="5R_L">5R  (127×178mm) – Landscape</option>
+              <option value="6R_P">6R  (152×203mm) – Portrait</option>
+              <option value="6R_L">6R  (152×203mm) – Landscape</option>
+              <option value="STRIP_P">Strip 2×6" – Portrait</option>
+              <option value="STRIP_L">Strip 2×6" – Landscape</option>
+            </optgroup>
+            <optgroup label="Standar">
+              <option value="A5_P">A5 (148×210mm) – Portrait</option>
+              <option value="A5_L">A5 (148×210mm) – Landscape</option>
+              <option value="A4_P">A4 (210×297mm) – Portrait</option>
+              <option value="A4_L">A4 (210×297mm) – Landscape</option>
+              <option value="A3_P">A3 (297×420mm) – Portrait</option>
+              <option value="A3_L">A3 (297×420mm) – Landscape</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label class="form-label">DPI Print</label>
+            <select class="form-inp" id="printDpi" onchange="onDpiChange()">
+              <option value="150">150 dpi</option>
+              <option value="200">200 dpi</option>
+              <option value="300" selected>300 dpi</option>
+              <option value="600">600 dpi</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Orientasi</label>
+            <select class="form-inp" id="printOrientation" onchange="onOrientationChange()">
+              <option value="P">Portrait</option>
+              <option value="L">Landscape</option>
+            </select>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5" id="printSizeInfo">
+          Pilih ukuran kertas untuk set canvas otomatis.
+        </div>
+      </div>
+
+      <!-- Canvas settings -->
+      <div class="panel-section">
+        <div class="panel-section-title">Canvas</div>
+        <div class="form-row">
+          <label class="form-label">Nama Layout</label>
+          <input class="form-inp" id="layoutName" type="text" oninput="onLayoutNameChange()" placeholder="e.g. 3 Foto Strip" />
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label class="form-label">Lebar (px)</label>
+            <input class="form-inp" id="canvasW" type="number" min="100" max="9000" oninput="onCanvasSizeChange()" />
+          </div>
+          <div>
+            <label class="form-label">Tinggi (px)</label>
+            <input class="form-inp" id="canvasH" type="number" min="100" max="9000" oninput="onCanvasSizeChange()" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Warna background</label>
+          <div class="row-inline">
+            <input class="color-inp" id="bgColor" type="color" value="#ffffff" oninput="onBgColorChange()" />
+            <span id="bgColorHex" style="font-size:12px;color:var(--muted)">#ffffff</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Frame overlay -->
+      <div class="panel-section">
+        <div class="panel-section-title">Frame Overlay</div>
+        <img class="frame-preview" id="framePrev" />
+        <div class="form-row">
+          <label class="form-label">Upload PNG baru</label>
+          <input type="file" id="frameUploadInput" accept=".png,.jpg,.webp" style="display:none" onchange="uploadFrame()" />
+          <button class="btn btn-sm btn-ghost" style="width:100%;margin-bottom:8px" onclick="document.getElementById('frameUploadInput').click()">📁 Pilih File</button>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Pilih frame tersimpan</label>
+          <div class="file-list" id="frameFileList">
+            <div style="font-size:12px;color:var(--muted);padding:4px 0">Memuat...</div>
+          </div>
+        </div>
+        <div class="form-row" id="frameSizeControls" style="display:none">
+          <label class="form-label">Posisi &amp; Ukuran</label>
+          <label style="display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:12px;cursor:pointer">
+            <input type="checkbox" id="frameKeepAR" checked /> Keep aspect ratio
+          </label>
+          <div class="form-row-2" style="margin-bottom:6px">
+            <div><label class="form-label">X (px)</label><input class="form-inp" id="frameX" type="number" value="0" oninput="onFramePosChange()" /></div>
+            <div><label class="form-label">Y (px)</label><input class="form-inp" id="frameY" type="number" value="0" oninput="onFramePosChange()" /></div>
+          </div>
+          <div class="form-row-2" style="margin-bottom:6px">
+            <div><label class="form-label">Lebar</label><input class="form-inp" id="frameW" type="number" oninput="onFrameWChange()" /></div>
+            <div><label class="form-label">Tinggi</label><input class="form-inp" id="frameH" type="number" oninput="onFrameHChange()" /></div>
+          </div>
+          <button class="btn btn-sm btn-ghost" style="width:100%;margin-bottom:4px" onclick="resetFrameSize()">↺ Reset ke Full Canvas</button>
+        </div>
+        <button class="btn btn-sm btn-danger" style="width:100%;margin-top:6px" onclick="removeFrame()">✕ Hapus Frame</button>
+      </div>
+
+      <!-- Slot properties -->
+      <div class="panel-section" id="slotPanel">
+        <div class="panel-section-title">Slot Terpilih</div>
+        <div id="slotNoSel" class="no-selection">Pilih slot untuk edit properti.<br>Klik canvas untuk tambah slot baru.</div>
+        <div id="slotProps" style="display:none">
+          <div class="form-row-2">
+            <div><label class="form-label">X (px)</label><input class="form-inp" id="sX" type="number" oninput="onSlotPropChange()" /></div>
+            <div><label class="form-label">Y (px)</label><input class="form-inp" id="sY" type="number" oninput="onSlotPropChange()" /></div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="form-label">Lebar</label><input class="form-inp" id="sW" type="number" oninput="onSlotPropChange()" /></div>
+            <div><label class="form-label">Tinggi</label><input class="form-inp" id="sH" type="number" oninput="onSlotPropChange()" /></div>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Rotasi (°) <span style="font-size:10px;color:var(--muted)">+ = CCW</span></label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input class="form-inp" id="sRotate" type="number" min="-360" max="360" value="0" oninput="onSlotPropChange()" style="flex:1" />
+              <button class="btn btn-sm btn-ghost" onclick="rotateSlotBy(-90)" title="-90°">↻</button>
+              <button class="btn btn-sm btn-ghost" onclick="rotateSlotBy(90)"  title="+90°">↺</button>
+              <button class="btn btn-sm btn-ghost" onclick="rotateSlotBy(-parseInt(document.getElementById('sRotate').value)||0)" title="Reset">⊘</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Alignment ke Canvas</label>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px">
+              <button class="btn btn-sm btn-ghost" onclick="alignSlot('left')"   title="Align Left">⬛⬜⬜</button>
+              <button class="btn btn-sm btn-ghost" onclick="alignSlot('hcenter')"title="Center H">⬜⬛⬜</button>
+              <button class="btn btn-sm btn-ghost" onclick="alignSlot('right')"  title="Align Right">⬜⬜⬛</button>
+              <button class="btn btn-sm btn-ghost" onclick="alignSlot('top')"    title="Align Top">⬆</button>
+              <button class="btn btn-sm btn-ghost" onclick="alignSlot('vcenter')"title="Center V">↕</button>
+              <button class="btn btn-sm btn-ghost" onclick="alignSlot('bottom')" title="Align Bottom">⬇</button>
+            </div>
+            <button class="btn btn-sm btn-ghost" style="width:100%" onclick="alignSlot('center')">⊕ Tengah Canvas</button>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Filter</label>
+            <select class="form-inp" id="sFilter" onchange="onSlotPropChange()">
+              <option value="original">original</option>
+              <option value="FilterPilgram2.earlybird">earlybird</option>
+              <option value="FilterPilgram2.reyes">reyes</option>
+              <option value="FilterPilgram2.crema">crema</option>
+              <option value="FilterPilgram2.inkwell">inkwell</option>
+              <option value="FilterPilgram2.moon">moon</option>
+              <option value="FilterPilgram2.clarendon">clarendon</option>
+              <option value="FilterPilgram2.gingham">gingham</option>
+              <option value="FilterPilgram2.lark">lark</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Predefined image (opsional)</label>
+            <input class="form-inp" id="sPredefined" type="text" placeholder="kosong = kamera" oninput="onSlotPropChange()" />
+            <div style="font-size:11px;color:var(--muted);margin-top:3px">Isi path jika ini gambar statis, bukan foto</div>
+          </div>
+          <div class="slot-actions" style="margin-top:4px">
+            <button class="btn btn-sm btn-danger" onclick="deleteSelectedSlot()">🗑 Hapus</button>
+            <button class="btn btn-sm btn-ghost" onclick="duplicateSelectedSlot()">⧉ Duplikat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add slot button -->
+      <div class="panel-section">
+        <div class="panel-section-title">Tambah Slot</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button class="btn btn-sm btn-ghost" onclick="addSlot(false)">📷 Foto</button>
+          <button class="btn btn-sm btn-ghost" onclick="addSlot(true)">🖼 Statis</button>
+          <button class="btn btn-sm btn-ghost" style="grid-column:span 2" onclick="addQrSlot()">▣ QR Code</button>
+        </div>
+      </div>
+
+      <!-- Delete layout -->
+      <div class="panel-section">
+        <button class="btn btn-sm btn-danger" style="width:100%" onclick="deleteLayout()">🗑 Hapus Layout Ini</button>
+      </div>
+
+    </div><!-- /panel -->
+  </div><!-- /workspace -->
+</div><!-- /app -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────
+var token = sessionStorage.getItem('pb_admin_token') || '';
+var allLayouts = [];     // array of collage action objects (deep clone of config)
+var activeIdx = 0;       // current layout index
+var selectedSlot = null; // index of selected slot div
+var scale = 1;           // canvas display scale
+var canvasW = 1920, canvasH = 1080; // current layout canvas size
+
+// Drag/resize state
+var drag = null; // {type:'move'|'resize', slotIdx, handle, startX, startY, origRect}
+
+// Frame natural size for aspect ratio
+var frameNatW = 1, frameNatH = 1;
+
+// Layer drag state
+var layerDragIdx = null;
+var layerDragIsFrame = false;
+
+// ── Undo / Redo ────────────────────────────────────────────────────
+var _history = [];
+var _historyIdx = -1;
+var _MAX_HISTORY = 60;
+var _historyDebounce = null;
+
+function pushHistory() {
+  if (_historyDebounce) { clearTimeout(_historyDebounce); _historyDebounce = null; }
+  // Drop any redo states ahead of cursor
+  _history = _history.slice(0, _historyIdx + 1);
+  _history.push(JSON.stringify(allLayouts));
+  if (_history.length > _MAX_HISTORY) _history.shift();
+  else _historyIdx++;
+}
+
+function pushHistoryDebounced() {
+  if (_historyDebounce) clearTimeout(_historyDebounce);
+  _historyDebounce = setTimeout(pushHistory, 400);
+}
+
+function undo() {
+  if (_historyIdx <= 0) return;
+  _historyIdx--;
+  _restoreHistory();
+}
+
+function redo() {
+  if (_historyIdx >= _history.length - 1) return;
+  _historyIdx++;
+  _restoreHistory();
+}
+
+function _restoreHistory() {
+  allLayouts = JSON.parse(_history[_historyIdx]);
+  if (activeIdx >= allLayouts.length) activeIdx = allLayouts.length - 1;
+  var proc = allLayouts[activeIdx].processing;
+  canvasW = proc.canvas_width  || 1920;
+  canvasH = proc.canvas_height || 1080;
+  selectedSlot = null;
+  document.getElementById('frameWrapper').classList.remove('frame-selected');
+  // Sync canvas inputs
+  document.getElementById('canvasW').value = canvasW;
+  document.getElementById('canvasH').value = canvasH;
+  var bgColor = proc.canvas_fill_background_color || '#ffffff';
+  document.getElementById('canvasContainer').style.backgroundColor = bgColor;
+  var hexColor = rgbToHex(bgColor) || bgColor;
+  document.getElementById('bgColor').value = hexColor;
+  document.getElementById('bgColorHex').textContent = hexColor;
+  // Restore frame
+  updateFrameOverlay(proc.canvas_img_front_file || '');
+  applyFrameLockStyle();
+  restorePrintControls(proc);
+  renderLayoutList();
+  fitCanvas();
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+  setSaveStatus('saving', '↩ Undo');
+  setTimeout(function(){ setSaveStatus('',''); }, 1200);
+}
+
+// ── Login ──────────────────────────────────────────────────────────
+document.getElementById('loginPass').addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); });
+
+// ── Global keyboard shortcuts ──────────────────────────────────────
+document.addEventListener('keydown', function(e) {
+  // Skip if user is typing in an input/select/textarea
+  var tag = document.activeElement ? document.activeElement.tagName : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  // Skip if login screen is visible
+  if (document.getElementById('loginScreen').style.display !== 'none') return;
+
+  var ctrl = e.ctrlKey || e.metaKey;
+
+  if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault(); undo(); return;
+  }
+  if (ctrl && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+    e.preventDefault(); redo(); return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    var frameWrapper = document.getElementById('frameWrapper');
+    if (selectedSlot !== null) {
+      pushHistory();
+      deleteSelectedSlot();
+    } else if (frameWrapper.classList.contains('frame-selected')) {
+      pushHistory();
+      removeFrame();
+    }
+  }
+  if (ctrl && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    if (selectedSlot !== null) { pushHistory(); duplicateSelectedSlot(); }
+  }
+});
+
+async function doLogin() {
+  var user = document.getElementById('loginUser').value;
+  var pass = document.getElementById('loginPass').value;
+  var err  = document.getElementById('loginErr');
+  err.style.display = 'none';
+
+  var form = new URLSearchParams();
+  form.append('username', user);
+  form.append('password', pass);
+
+  try {
+    var res = await fetch('/api/admin/auth/token', { method:'POST', body: form });
+    if (!res.ok) throw new Error('auth failed');
+    var data = await res.json();
+    token = data.access_token;
+    sessionStorage.setItem('pb_admin_token', token);
+    showApp();
+  } catch(e) {
+    err.style.display = 'block';
+  }
+}
+
+async function checkAuth() {
+  if (!token) return false;
+  try {
+    var res = await fetch('/api/admin/auth/me', { headers: {'Authorization': 'Bearer ' + token} });
+    return res.ok;
+  } catch(e) { return false; }
+}
+
+// ── Init ───────────────────────────────────────────────────────────
+window.addEventListener('load', async function() {
+  var authed = await checkAuth();
+  if (authed) showApp();
+  // else login screen stays visible
+});
+
+async function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  await loadConfig();
+  loadFrameList();
+  window.addEventListener('resize', fitCanvas);
+}
+
+// ── Config ─────────────────────────────────────────────────────────
+async function loadConfig() {
+  var res = await fetch('/api/config');
+  var cfg = await res.json();
+  allLayouts = JSON.parse(JSON.stringify((cfg.actions && cfg.actions.collage) ? cfg.actions.collage : []));
+  if (allLayouts.length === 0) addLayout(true);
+  renderLayoutList();
+  selectLayout(0);
+  // Seed history with initial loaded state
+  _history = [JSON.stringify(allLayouts)];
+  _historyIdx = 0;
+}
+
+async function saveConfig() {
+  setSaveStatus('saving', 'Menyimpan...');
+  document.getElementById('btnSave').disabled = true;
+
+  // Ensure selected slot props are flushed
+  flushSlotProps();
+
+  var payload = { actions: { collage: allLayouts } };
+  try {
+    var res = await fetch('/api/admin/config/app', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setSaveStatus('saved', '✓ Tersimpan');
+    showToast('Config berhasil disimpan!');
+    setTimeout(() => setSaveStatus('',''), 3000);
+  } catch(e) {
+    setSaveStatus('error', '✕ Gagal simpan: ' + e.message);
+  }
+  document.getElementById('btnSave').disabled = false;
+}
+
+function setSaveStatus(cls, msg) {
+  var el = document.getElementById('saveStatus');
+  el.className = 'save-status' + (cls ? ' ' + cls : '');
+  el.textContent = msg;
+}
+
+// ── Layout list ────────────────────────────────────────────────────
+function renderLayoutList() {
+  var list = document.getElementById('layoutList');
+  list.innerHTML = '';
+  allLayouts.forEach(function(l, i) {
+    var captures = (l.processing.merge_definition || []).filter(function(s){ return !s.predefined_image; }).length;
+    var div = document.createElement('div');
+    div.className = 'layout-item' + (i === activeIdx ? ' active' : '');
+    div.innerHTML =
+      '<span class="layout-item-icon">📐</span>' +
+      '<div class="layout-item-info">' +
+        '<div class="layout-item-name">' + esc(l.name || 'Layout '+(i+1)) + '</div>' +
+        '<div class="layout-item-count">' + captures + ' foto</div>' +
+      '</div>';
+    div.addEventListener('click', function(){ selectLayout(i); });
+    list.appendChild(div);
+  });
+}
+
+function selectLayout(i) {
+  activeIdx = i;
+  var layout = allLayouts[i];
+  canvasW = layout.processing.canvas_width || 1920;
+  canvasH = layout.processing.canvas_height || 1080;
+
+  document.getElementById('layoutName').value = layout.name || '';
+  document.getElementById('canvasW').value = canvasW;
+  document.getElementById('canvasH').value = canvasH;
+
+  var bgColor = layout.processing.canvas_fill_background_color || '#ffffff';
+  // Normalize named colors
+  var tmpDiv = document.createElement('div');
+  tmpDiv.style.color = bgColor;
+  document.body.appendChild(tmpDiv);
+  var computed = window.getComputedStyle(tmpDiv).color;
+  document.body.removeChild(tmpDiv);
+  var hexColor = rgbToHex(computed) || '#ffffff';
+  document.getElementById('bgColor').value = hexColor;
+  document.getElementById('bgColorHex').textContent = hexColor;
+
+  var framePath = layout.processing.canvas_img_front_file || '';
+  updateFrameOverlay(framePath);
+  applyFrameLockStyle();
+
+  restorePrintControls(layout.processing);
+
+  renderLayoutList();
+  selectedSlot = null;
+  fitCanvas();
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+  loadFrameList(); // re-highlight active frame in file list
+}
+
+function addLayout(silent) {
+  var newName = 'Layout ' + (allLayouts.length + 1);
+  allLayouts.push({
+    name: newName,
+    jobcontrol: {
+      countdown_capture: 2.0,
+      countdown_capture_second_following: 1.0,
+      ask_approval_each_capture: false,
+      approve_autoconfirm_timeout: 15.0,
+      show_individual_captures_in_gallery: false
+    },
+    processing: {
+      capture_remove_background: false,
+      capture_fill_background_enable: false,
+      capture_img_background_enable: false,
+      capture_img_background_file: null,
+      canvas_width: 1920, canvas_height: 1080,
+      merge_definition: [],
+      canvas_fill_background_enable: true,
+      canvas_fill_background_color: 'white',
+      canvas_img_background_enable: false,
+      canvas_img_background_file: null,
+      canvas_img_front_enable: false,
+      canvas_img_front_file: null,
+      canvas_texts_enable: false,
+      canvas_texts: []
+    },
+    trigger: {
+      ui_trigger: { show_button: false, title: newName, icon: 'photo_camera', use_custom_color: false, custom_color: '#196cb0' },
+      keyboard_trigger: { keycode: '' },
+      gpio_trigger: { pin: '', trigger_on: 'pressed' }
+    }
+  });
+  if (!silent) { selectLayout(allLayouts.length - 1); renderLayoutList(); }
+}
+
+function deleteLayout() {
+  if (allLayouts.length <= 1) { showToast('Minimal 1 layout harus ada.'); return; }
+  if (!confirm('Hapus layout "' + allLayouts[activeIdx].name + '"?')) return;
+  allLayouts.splice(activeIdx, 1);
+  selectLayout(Math.max(0, activeIdx - 1));
+  renderLayoutList();
+}
+
+// ── Canvas sizing ──────────────────────────────────────────────────
+function fitCanvas() {
+  var area = document.querySelector('.editor-area');
+  var maxW = area.clientWidth - 40;
+  var maxH = area.clientHeight - 60;
+  scale = Math.min(maxW / canvasW, maxH / canvasH, 1);
+
+  var cc = document.getElementById('canvasContainer');
+  cc.style.width  = Math.round(canvasW * scale) + 'px';
+  cc.style.height = Math.round(canvasH * scale) + 'px';
+
+  document.getElementById('canvasLabel').textContent =
+    canvasW + ' × ' + canvasH + ' px  (skala ' + Math.round(scale*100) + '%)';
+
+  // Re-apply frame overlay position with new scale
+  var proc = allLayouts[activeIdx] && allLayouts[activeIdx].processing;
+  if (proc && proc.canvas_img_front_enable) {
+    var fx = proc._frame_x !== undefined ? proc._frame_x : 0;
+    var fy = proc._frame_y !== undefined ? proc._frame_y : 0;
+    var fw = proc._frame_w !== undefined ? proc._frame_w : canvasW;
+    var fh = proc._frame_h !== undefined ? proc._frame_h : canvasH;
+    applyFrameOverlayStyle(fx, fy, fw, fh);
+  }
+
+  renderSlots();
+}
+
+// ── Slots ──────────────────────────────────────────────────────────
+function getSlots() {
+  return allLayouts[activeIdx].processing.merge_definition || [];
+}
+
+// Colors for photo slots — vivid, distinct
+var SLOT_COLORS = [
+  { bg: 'rgba(239,68,68,0.82)',   border: '#ef4444', text: '#fff' },  // red
+  { bg: 'rgba(234,179,8,0.82)',   border: '#eab308', text: '#1a1a00' },// yellow
+  { bg: 'rgba(34,197,94,0.82)',   border: '#22c55e', text: '#fff' },  // green
+  { bg: 'rgba(59,130,246,0.82)',  border: '#3b82f6', text: '#fff' },  // blue
+  { bg: 'rgba(168,85,247,0.82)',  border: '#a855f7', text: '#fff' },  // purple
+  { bg: 'rgba(249,115,22,0.82)',  border: '#f97316', text: '#fff' },  // orange
+  { bg: 'rgba(20,184,166,0.82)',  border: '#14b8a6', text: '#fff' },  // teal
+  { bg: 'rgba(236,72,153,0.82)',  border: '#ec4899', text: '#fff' },  // pink
+];
+
+function renderSlots() {
+  var cc = document.getElementById('canvasContainer');
+  cc.querySelectorAll('.slot').forEach(function(el){ el.remove(); });
+
+  var photoNum = 0; // counter for photo-only slots (not predefined/qr)
+
+  getSlots().forEach(function(s, i) {
+    var div = document.createElement('div');
+    var isQr      = s._slot_type === 'qr';
+    var isPhoto   = !isQr && !s.predefined_image;
+    var isStatic  = !isQr && !!s.predefined_image;
+
+    if (isPhoto) photoNum++;
+    var thisPhotoNum = isPhoto ? photoNum : null;
+
+    div.className = 'slot' +
+      (isQr ? ' slot-qr' : (isStatic ? ' predefined' : '')) +
+      (i === selectedSlot ? ' selected' : '');
+    div.dataset.slotIdx = i;
+
+    div.style.left   = Math.round(s.pos_x * scale) + 'px';
+    div.style.top    = Math.round(s.pos_y * scale) + 'px';
+    div.style.width  = Math.round(s.width * scale) + 'px';
+    div.style.height = Math.round(s.height * scale) + 'px';
+    div.style.overflow = 'hidden';
+
+    if (s.rotate) {
+      div.style.transform = 'rotate(' + (-s.rotate) + 'deg)';
+    }
+    if (s._locked) {
+      div.style.cursor = 'not-allowed';
+      div.style.opacity = '0.55';
+      div.style.borderStyle = 'dotted';
+    }
+
+    if (isPhoto) {
+      // Solid color fill + big number
+      var col = SLOT_COLORS[(thisPhotoNum - 1) % SLOT_COLORS.length];
+      div.style.background = col.bg;
+      div.style.borderColor = col.border;
+      div.style.borderStyle = s._locked ? 'dotted' : 'solid';
+      div.style.borderWidth = i === selectedSlot ? '2px' : '2px';
+
+      // Big centered number
+      var numEl = document.createElement('div');
+      var pxH   = Math.round(s.height * scale);
+      var fontSize = Math.max(12, Math.min(Math.round(pxH * 0.55), 120));
+      numEl.style.cssText =
+        'position:absolute;inset:0;display:flex;flex-direction:column;' +
+        'align-items:center;justify-content:center;pointer-events:none;';
+      numEl.innerHTML =
+        '<span style="font-size:' + fontSize + 'px;font-weight:900;line-height:1;' +
+          'color:' + col.text + ';text-shadow:0 2px 8px rgba(0,0,0,0.25)">' +
+          thisPhotoNum +
+        '</span>' +
+        '<span style="font-size:' + Math.max(9, Math.round(fontSize * 0.22)) + 'px;' +
+          'color:' + col.text + ';opacity:0.7;margin-top:2px;font-weight:600">' +
+          (s._locked ? '🔒 ' : '') + (s.description || ('Foto ' + thisPhotoNum)) +
+        '</span>';
+      div.appendChild(numEl);
+
+    } else if (isQr) {
+      // QR placeholder visual — full-size dummy QR image, no label
+      var qrImg = document.createElement('img');
+      qrImg.src = '/userdata/demoassets/qr_placeholder.png.png';
+      qrImg.style.cssText =
+        'position:absolute;inset:0;width:100%;height:100%;' +
+        'object-fit:contain;pointer-events:none;display:block;';
+      // Fallback to character if image can't load
+      qrImg.onerror = function() {
+        this.style.display = 'none';
+        var fb = document.createElement('div');
+        var fbSz = Math.max(10, Math.round(Math.min(s.width, s.height) * scale * 0.5));
+        fb.style.cssText =
+          'position:absolute;inset:0;display:flex;align-items:center;' +
+          'justify-content:center;font-size:' + fbSz + 'px;pointer-events:none;';
+        fb.textContent = '▣';
+        div.appendChild(fb);
+      };
+      div.appendChild(qrImg);
+
+    } else {
+      // Static predefined slot
+      var lockMark = s._locked ? ' 🔒' : '';
+      div.textContent = '🖼 ' + (s.description || 'static') + lockMark;
+    }
+
+    if (i === selectedSlot) {
+      ['tl','tr','bl','br','tm','bm','ml','mr'].forEach(function(h){
+        var rh = document.createElement('div');
+        rh.className = 'rh ' + h;
+        rh.dataset.handle = h;
+        div.appendChild(rh);
+      });
+    }
+
+    cc.appendChild(div);
+  });
+}
+
+// ── Mouse events ───────────────────────────────────────────────────
+function getFrameRect() {
+  var proc = allLayouts[activeIdx].processing;
+  return {
+    x: proc._frame_x !== undefined ? proc._frame_x : 0,
+    y: proc._frame_y !== undefined ? proc._frame_y : 0,
+    w: proc._frame_w !== undefined ? proc._frame_w : canvasW,
+    h: proc._frame_h !== undefined ? proc._frame_h : canvasH
+  };
+}
+
+function onCanvasMouseDown(e) {
+  var target = e.target;
+
+  var proc = allLayouts[activeIdx].processing;
+
+  // Clicked frame resize handle?
+  if (target.dataset.fh) {
+    if (proc._frame_locked) { e.preventDefault(); return; }
+    pushHistory();
+    var fr = getFrameRect();
+    drag = {
+      type: 'frame-resize', handle: target.dataset.fh,
+      startX: e.clientX, startY: e.clientY,
+      origRect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h }
+    };
+    e.preventDefault(); return;
+  }
+
+  // Clicked frame wrapper body (move)?
+  if (target.id === 'frameWrapper' || target.id === 'frameOverlay') {
+    if (proc._frame_locked) { e.preventDefault(); return; }
+    pushHistory();
+    var fr2 = getFrameRect();
+    drag = {
+      type: 'frame-move',
+      startX: e.clientX, startY: e.clientY,
+      origRect: { x: fr2.x, y: fr2.y, w: fr2.w, h: fr2.h }
+    };
+    document.getElementById('frameWrapper').classList.add('frame-selected');
+    renderLayers();
+    e.preventDefault(); return;
+  }
+
+  // Clicked slot resize handle?
+  if (target.classList.contains('rh')) {
+    var slotDiv = target.parentElement;
+    var idx = parseInt(slotDiv.dataset.slotIdx);
+    var s = getSlots()[idx];
+    if (s._locked) { e.preventDefault(); return; }
+    pushHistory();
+    drag = {
+      type: 'resize', slotIdx: idx, handle: target.dataset.handle,
+      startX: e.clientX, startY: e.clientY,
+      origRect: { x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }
+    };
+    e.preventDefault(); return;
+  }
+
+  // Clicked slot body?
+  if (target.classList.contains('slot')) {
+    var idx2 = parseInt(target.dataset.slotIdx);
+    var s2 = getSlots()[idx2];
+    if (s2._locked) { e.preventDefault(); return; }
+    pushHistory();
+    selectedSlot = idx2;
+    drag = {
+      type: 'move', slotIdx: idx2,
+      startX: e.clientX, startY: e.clientY,
+      origRect: { x: s2.pos_x, y: s2.pos_y, w: s2.width, h: s2.height }
+    };
+    document.getElementById('frameWrapper').classList.remove('frame-selected');
+    renderSlots();
+    updateSlotPanel();
+    renderLayers();
+    e.preventDefault(); return;
+  }
+
+  // Clicked empty canvas → deselect all
+  if (target.id === 'canvasContainer' || target.id === 'canvasHint') {
+    document.getElementById('frameWrapper').classList.remove('frame-selected');
+    if (selectedSlot !== null) {
+      selectedSlot = null;
+      renderSlots();
+      updateSlotPanel();
+    }
+  }
+}
+
+function onMouseMove(e) {
+  if (!drag) return;
+  var dx = Math.round((e.clientX - drag.startX) / scale);
+  var dy = Math.round((e.clientY - drag.startY) / scale);
+  var or = drag.origRect;
+
+  if (drag.type === 'frame-move') {
+    var nx = Math.max(0, or.x + dx);
+    var ny = Math.max(0, or.y + dy);
+    saveFrameProps(nx, ny, or.w, or.h);
+    document.getElementById('frameX').value = nx;
+    document.getElementById('frameY').value = ny;
+    e.preventDefault(); return;
+  }
+
+  if (drag.type === 'frame-resize') {
+    var h = drag.handle;
+    var fx = or.x, fy = or.y, fw = or.w, fh = or.h;
+    if (h.includes('r')) { fw = Math.max(20, or.w + dx); }
+    if (h.includes('l')) { fx = or.x + dx; fw = Math.max(20, or.w - dx); }
+    if (h.includes('b')) { fh = Math.max(20, or.h + dy); }
+    if (h.includes('t')) { fy = or.y + dy; fh = Math.max(20, or.h - dy); }
+
+    // Keep aspect ratio for corner handles if checkbox checked
+    var isCorner = h.length === 2;
+    if (isCorner && document.getElementById('frameKeepAR').checked && frameNatW > 0) {
+      // Use width as the dominant dimension
+      fh = Math.round(fw * frameNatH / frameNatW);
+    }
+
+    saveFrameProps(Math.max(0, fx), Math.max(0, fy), fw, fh);
+    document.getElementById('frameX').value = Math.max(0, fx);
+    document.getElementById('frameY').value = Math.max(0, fy);
+    document.getElementById('frameW').value = fw;
+    document.getElementById('frameH').value = fh;
+    e.preventDefault(); return;
+  }
+
+  var s  = getSlots()[drag.slotIdx];
+  if (drag.type === 'move') {
+    s.pos_x = Math.max(0, Math.min(or.x + dx, canvasW - s.width));
+    s.pos_y = Math.max(0, Math.min(or.y + dy, canvasH - s.height));
+  } else {
+    var rh = drag.handle;
+    var nx2 = or.x, ny2 = or.y, nw = or.w, nh = or.h;
+    if (rh.includes('r')) { nw = Math.max(20, or.w + dx); }
+    if (rh.includes('l')) { nx2 = or.x + dx; nw = Math.max(20, or.w - dx); }
+    if (rh.includes('b')) { nh = Math.max(20, or.h + dy); }
+    if (rh.includes('t')) { ny2 = or.y + dy; nh = Math.max(20, or.h - dy); }
+    s.pos_x = Math.max(0, nx2); s.pos_y = Math.max(0, ny2);
+    s.width = nw; s.height = nh;
+  }
+
+  renderSlots();
+  if (selectedSlot === drag.slotIdx) updateSlotInputsFromSlot(s);
+  e.preventDefault();
+}
+
+function onMouseUp(e) {
+  if (drag) { drag = null; }
+}
+
+// ── Slot CRUD ──────────────────────────────────────────────────────
+function addSlot(isPredefined) {
+  var defW = Math.round(canvasW * 0.25);
+  var defH = Math.round(canvasH * 0.3);
+  var cx = Math.round((canvasW - defW) / 2);
+  var cy = Math.round((canvasH - defH) / 2);
+  addSlotAt(cx, cy, defW, defH, isPredefined);
+}
+
+function addSlotAt(x, y, w, h, isPredefined) {
+  pushHistory();
+  var slots = getSlots();
+  slots.push({
+    description: isPredefined ? 'static' : 'foto ' + (slots.filter(function(s){ return !s.predefined_image; }).length + 1),
+    pos_x: x, pos_y: y, pos_z: 0,
+    width: w, height: h, rotate: 0,
+    predefined_image: isPredefined ? 'userdata/demoassets/predefined_images/photobooth-collage-predefined-image.png' : null,
+    image_filter: 'original'
+  });
+  selectedSlot = slots.length - 1;
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+}
+
+function deleteSelectedSlot() {
+  if (selectedSlot === null) return;
+  pushHistory();
+  getSlots().splice(selectedSlot, 1);
+  selectedSlot = null;
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+}
+
+function duplicateSelectedSlot() {
+  if (selectedSlot === null) return;
+  pushHistory();
+  var slots = getSlots();
+  var orig = slots[selectedSlot];
+  var copy = JSON.parse(JSON.stringify(orig));
+  copy.pos_x += 30; copy.pos_y += 30;
+  slots.splice(selectedSlot + 1, 0, copy);
+  selectedSlot = selectedSlot + 1;
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+}
+
+// ── Layer panel ─────────────────────────────────────────────────────
+function renderLayers() {
+  var list = document.getElementById('layerList');
+  list.innerHTML = '';
+  var proc = allLayouts[activeIdx].processing;
+  var slots = getSlots();
+  var frameWrapper = document.getElementById('frameWrapper');
+  var frameIsActive = frameWrapper.classList.contains('frame-selected');
+  var frameLocked = !!proc._frame_locked;
+
+  // Pre-count photo numbers (based on array order, not z-order)
+  var photoNums = [];
+  var pn = 0;
+  for (var j = 0; j < slots.length; j++) {
+    var sj = slots[j];
+    if (!sj._slot_type && !sj.predefined_image) { pn++; photoNums[j] = pn; }
+    else photoNums[j] = null;
+  }
+
+  // Build unified layer list: slots + frame (if enabled), sorted high-z first
+  // Frame uses canvas_img_front_z (default: just below the lowest-pos_z QR, or above all if no QR)
+  var frameZ = (proc.canvas_img_front_z !== undefined && proc.canvas_img_front_z !== null)
+    ? proc.canvas_img_front_z
+    : _defaultFrameZ(proc, slots);
+
+  var items = [];
+  for (var ii = 0; ii < slots.length; ii++) {
+    items.push({ type: 'slot', idx: ii, z: slots[ii].pos_z });
+  }
+  if (proc.canvas_img_front_enable) {
+    items.push({ type: 'frame', z: frameZ });
+  }
+  // Sort high-z first (top of list = highest z = renders on top)
+  items.sort(function(a, b) {
+    if (b.z !== a.z) return b.z - a.z;
+    // tie-break: frame loses to slots (renders below at equal z)
+    if (a.type === 'frame') return 1;
+    if (b.type === 'frame') return -1;
+    return 0;
+  });
+
+  if (items.length === 0) {
+    list.innerHTML = '<div style="font-size:11px;color:var(--muted);padding:10px;text-align:center">Belum ada layer.<br>Tambah slot di panel kanan.</div>';
+    return;
+  }
+
+  items.forEach(function(item, listPos) {
+    var el = document.createElement('div');
+
+    if (item.type === 'frame') {
+      el.className = 'layer-item' +
+        (frameIsActive ? ' layer-frame-active' : '') +
+        (frameLocked ? ' layer-locked' : '');
+      el.draggable = !frameLocked;
+      el.innerHTML =
+        '<span class="layer-drag-handle">' + (frameLocked ? '⠂' : '⠿') + '</span>' +
+        '<span class="layer-icon-badge">🎞</span>' +
+        '<span class="layer-name">Frame</span>' +
+        '<button class="layer-lock-btn" title="' + (frameLocked ? 'Unlock' : 'Lock') + '">' +
+          (frameLocked ? '🔒' : '🔓') +
+        '</button>';
+      el.querySelector('.layer-lock-btn').addEventListener('click', function(e) {
+        e.stopPropagation(); toggleFrameLock();
+      });
+      el.addEventListener('click', function(e) {
+        if (e.target.classList.contains('layer-lock-btn')) return;
+        if (proc._frame_locked) return;
+        selectedSlot = null;
+        frameWrapper.classList.add('frame-selected');
+        renderSlots(); updateSlotPanel(); renderLayers();
+      });
+      el.addEventListener('dragstart', function(e) {
+        layerDragIsFrame = true; layerDragIdx = null;
+        e.dataTransfer.effectAllowed = 'move';
+        el.style.opacity = '0.5';
+      });
+      el.addEventListener('dragend', function() {
+        el.style.opacity = '';
+        layerDragIsFrame = false; layerDragIdx = null;
+      });
+
+    } else {
+      var idx = item.idx;
+      var s = slots[idx];
+      var isActive = (idx === selectedSlot);
+      var isLocked = !!s._locked;
+      var isQrLayer = s._slot_type === 'qr';
+      var isPhotoLayer = !isQrLayer && !s.predefined_image;
+      var icon = isQrLayer ? '▣' : (s.predefined_image ? '🖼' : '📷');
+      var name = isQrLayer ? 'QR Code' : s.predefined_image ? ('Static ' + (idx+1)) : ('Foto ' + photoNums[idx]);
+      var colorDot = '';
+      if (isPhotoLayer && photoNums[idx] !== null) {
+        var col = SLOT_COLORS[(photoNums[idx] - 1) % SLOT_COLORS.length];
+        colorDot = '<span style="width:10px;height:10px;border-radius:50%;background:' + col.border + ';flex-shrink:0;display:inline-block"></span>';
+      }
+      el.className = 'layer-item' + (isActive ? ' layer-active' : '') + (isLocked ? ' layer-locked' : '');
+      el.draggable = !isLocked;
+      el.dataset.li = idx;
+      el.innerHTML =
+        '<span class="layer-drag-handle">' + (isLocked ? '⠂' : '⠿') + '</span>' +
+        colorDot +
+        '<span class="layer-icon-badge">' + (colorDot ? '' : icon) + '</span>' +
+        '<span class="layer-name">' + esc(name) + '</span>' +
+        '<button class="layer-lock-btn" title="' + (isLocked ? 'Unlock' : 'Lock') + '">' +
+          (isLocked ? '🔒' : '🔓') +
+        '</button>';
+
+      (function(sIdx, sEl) {
+        sEl.addEventListener('click', function(e) {
+          if (e.target.classList.contains('layer-lock-btn')) return;
+          if (getSlots()[sIdx]._locked) return;
+          selectedSlot = sIdx;
+          frameWrapper.classList.remove('frame-selected');
+          renderSlots(); updateSlotPanel(); renderLayers();
+        });
+        sEl.querySelector('.layer-lock-btn').addEventListener('click', function(e) {
+          e.stopPropagation(); toggleLayerLock(sIdx);
+        });
+        sEl.addEventListener('dragstart', function(e) {
+          layerDragIsFrame = false; layerDragIdx = sIdx;
+          e.dataTransfer.effectAllowed = 'move';
+          sEl.style.opacity = '0.5';
+        });
+        sEl.addEventListener('dragend', function() {
+          sEl.style.opacity = '';
+          layerDragIsFrame = false; layerDragIdx = null;
+        });
+      })(idx, el);
+    }
+
+    // Shared drag-over / drop for ALL items
+    (function(targetItem, targetEl) {
+      targetEl.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        var isMovingFrame = layerDragIsFrame;
+        var isMovingSameSlot = !isMovingFrame && layerDragIdx === targetItem.idx && targetItem.type === 'slot';
+        if (layerDragIdx === null && !isMovingFrame) return;
+        if (isMovingSameSlot) return;
+        if (isMovingFrame && targetItem.type === 'frame') return;
+        targetEl.classList.add('layer-drag-over');
+      });
+      targetEl.addEventListener('dragleave', function() {
+        targetEl.classList.remove('layer-drag-over');
+      });
+      targetEl.addEventListener('drop', function(e) {
+        e.preventDefault();
+        targetEl.classList.remove('layer-drag-over');
+        if (!layerDragIsFrame && layerDragIdx === null) return;
+
+        pushHistory();
+        // Capture slot object reference BEFORE any reordering (array is mutated in place)
+        var movedSlotRef = (!layerDragIsFrame && layerDragIdx !== null) ? getSlots()[layerDragIdx] : null;
+        // Rebuild items list with the dragged item inserted at targetItem's list position
+        var currentItems = items.slice(); // snapshot of current sorted order
+        var srcListPos = -1;
+        for (var k = 0; k < currentItems.length; k++) {
+          if (layerDragIsFrame && currentItems[k].type === 'frame') { srcListPos = k; break; }
+          if (!layerDragIsFrame && currentItems[k].type === 'slot' && currentItems[k].idx === layerDragIdx) { srcListPos = k; break; }
+        }
+        var dstListPos = -1;
+        for (var k = 0; k < currentItems.length; k++) {
+          if (targetItem.type === 'frame' && currentItems[k].type === 'frame') { dstListPos = k; break; }
+          if (targetItem.type === 'slot' && currentItems[k].type === 'slot' && currentItems[k].idx === targetItem.idx) { dstListPos = k; break; }
+        }
+        if (srcListPos === -1 || dstListPos === -1 || srcListPos === dstListPos) return;
+
+        // Reorder
+        var moved = currentItems.splice(srcListPos, 1)[0];
+        currentItems.splice(dstListPos, 0, moved);
+
+        // Reassign z-values: list is high-z-first, so top item = N-1, bottom = 0
+        var N = currentItems.length;
+        currentItems.forEach(function(it, pos) {
+          var newZ = N - 1 - pos; // top item = N-1, bottom = 0
+          if (it.type === 'frame') {
+            allLayouts[activeIdx].processing.canvas_img_front_z = newZ;
+          } else {
+            getSlots()[it.idx].pos_z = newZ;
+          }
+        });
+        // Rebuild merge_definition array order to match new pos_z (so captures stay aligned)
+        // Sort merge_definition by pos_z ascending so array index = pos_z
+        var arr = getSlots();
+        arr.sort(function(a, b) { return a.pos_z - b.pos_z; });
+        allLayouts[activeIdx].processing.merge_definition = arr;
+
+        if (movedSlotRef) selectedSlot = getSlots().indexOf(movedSlotRef);
+        layerDragIsFrame = false; layerDragIdx = null;
+        renderSlots(); updateSlotPanel(); renderLayers();
+      });
+    })(item, el);
+
+    list.appendChild(el);
+  });
+}
+
+function _defaultFrameZ(proc, slots) {
+  // If no QR slots: place frame above all other slots
+  // If QR exists: place frame just below QR (QR on top by default)
+  var minQrZ = Infinity;
+  var maxOtherZ = -1;
+  slots.forEach(function(s) {
+    if (s._slot_type === 'qr') { if (s.pos_z < minQrZ) minQrZ = s.pos_z; }
+    else { if (s.pos_z > maxOtherZ) maxOtherZ = s.pos_z; }
+  });
+  if (isFinite(minQrZ) && minQrZ > 0) return minQrZ - 1; // just below lowest QR
+  if (isFinite(minQrZ)) return -1; // QR is at 0, frame goes below
+  return maxOtherZ + 1; // no QR: frame on top
+}
+
+function toggleLayerLock(idx) {
+  var s = getSlots()[idx];
+  s._locked = !s._locked;
+  if (s._locked && selectedSlot === idx) {
+    selectedSlot = null;
+    updateSlotPanel();
+  }
+  renderSlots();
+  renderLayers();
+}
+
+function toggleFrameLock() {
+  var proc = allLayouts[activeIdx].processing;
+  proc._frame_locked = !proc._frame_locked;
+  if (proc._frame_locked) {
+    document.getElementById('frameWrapper').classList.remove('frame-selected');
+    updateSlotPanel();
+  }
+  applyFrameLockStyle();
+  renderLayers();
+}
+
+function applyFrameLockStyle() {
+  var proc = allLayouts[activeIdx].processing;
+  var wrapper = document.getElementById('frameWrapper');
+  // Locked → always none. Unlocked → CSS handles it (none by default, auto when frame-selected)
+  if (proc._frame_locked) {
+    wrapper.style.pointerEvents = 'none';
+    wrapper.classList.remove('frame-hoverable');
+  } else {
+    wrapper.style.pointerEvents = '';  // let CSS rule take over
+    wrapper.classList.add('frame-hoverable');
+  }
+}
+
+// ── Slot panel ─────────────────────────────────────────────────────
+function updateSlotPanel() {
+  var noSel = document.getElementById('slotNoSel');
+  var props = document.getElementById('slotProps');
+  if (selectedSlot === null || selectedSlot >= getSlots().length) {
+    noSel.style.display = 'block'; props.style.display = 'none'; return;
+  }
+  noSel.style.display = 'none'; props.style.display = 'block';
+  updateSlotInputsFromSlot(getSlots()[selectedSlot]);
+}
+
+function updateSlotInputsFromSlot(s) {
+  document.getElementById('sX').value = s.pos_x;
+  document.getElementById('sY').value = s.pos_y;
+  document.getElementById('sW').value = s.width;
+  document.getElementById('sH').value = s.height;
+  document.getElementById('sRotate').value = s.rotate || 0;
+  document.getElementById('sFilter').value = s.image_filter || 'original';
+  document.getElementById('sPredefined').value = s.predefined_image || '';
+}
+
+function onSlotPropChange() {
+  if (selectedSlot === null) return;
+  pushHistoryDebounced();
+  flushSlotProps();
+  renderSlots();
+}
+
+function flushSlotProps() {
+  if (selectedSlot === null) return;
+  var s = getSlots()[selectedSlot];
+  if (!s) return;
+  s.pos_x   = parseInt(document.getElementById('sX').value) || 0;
+  s.pos_y   = parseInt(document.getElementById('sY').value) || 0;
+  s.width   = parseInt(document.getElementById('sW').value) || 100;
+  s.height  = parseInt(document.getElementById('sH').value) || 100;
+  s.rotate  = parseInt(document.getElementById('sRotate').value) || 0;
+  s.image_filter = document.getElementById('sFilter').value;
+  var pre = document.getElementById('sPredefined').value.trim();
+  s.predefined_image = pre || null;
+}
+
+// ── Rotate helpers ─────────────────────────────────────────────────
+function rotateSlotBy(deg) {
+  if (selectedSlot === null) return;
+  pushHistory();
+  var s = getSlots()[selectedSlot];
+  s.rotate = ((s.rotate || 0) + deg + 360) % 360;
+  document.getElementById('sRotate').value = s.rotate;
+  renderSlots();
+}
+
+// ── Alignment helpers ───────────────────────────────────────────────
+function alignSlot(dir) {
+  if (selectedSlot === null) return;
+  pushHistory();
+  var s = getSlots()[selectedSlot];
+  switch (dir) {
+    case 'left':    s.pos_x = 0; break;
+    case 'right':   s.pos_x = Math.max(0, canvasW - s.width); break;
+    case 'hcenter': s.pos_x = Math.round((canvasW - s.width) / 2); break;
+    case 'top':     s.pos_y = 0; break;
+    case 'bottom':  s.pos_y = Math.max(0, canvasH - s.height); break;
+    case 'vcenter': s.pos_y = Math.round((canvasH - s.height) / 2); break;
+    case 'center':
+      s.pos_x = Math.round((canvasW - s.width) / 2);
+      s.pos_y = Math.round((canvasH - s.height) / 2);
+      break;
+  }
+  updateSlotInputsFromSlot(s);
+  renderSlots();
+}
+
+// ── QR Code slot ────────────────────────────────────────────────────
+function addQrSlot() {
+  var defW = Math.round(canvasW * 0.12);
+  var defH = defW;
+  var cx   = Math.round(canvasW  - defW - Math.round(canvasW * 0.03));
+  var cy   = Math.round(canvasH - defH - Math.round(canvasH * 0.03));
+  pushHistory();
+  var slots = getSlots();
+  slots.push({
+    description: 'QR Code',
+    pos_x: cx, pos_y: cy, pos_z: slots.length,
+    width: defW, height: defH, rotate: 0,
+    predefined_image: 'userdata/demoassets/qr_placeholder.png',
+    image_filter: 'original',
+    slot_type: 'qr',
+    _slot_type: 'qr'
+  });
+  selectedSlot = slots.length - 1;
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+}
+
+// ── Canvas prop changes ────────────────────────────────────────────
+function onLayoutNameChange() {
+  var v = document.getElementById('layoutName').value;
+  allLayouts[activeIdx].name = v;
+  // Keep ui_trigger.title in sync — group-manager and other UIs prefer title for display.
+  var trig = allLayouts[activeIdx].trigger = allLayouts[activeIdx].trigger || {};
+  trig.ui_trigger = trig.ui_trigger || {};
+  trig.ui_trigger.title = v;
+  renderLayoutList();
+}
+
+function onCanvasSizeChange() {
+  var w = parseInt(document.getElementById('canvasW').value);
+  var h = parseInt(document.getElementById('canvasH').value);
+  if (!w || !h || w < 100 || h < 100) return;
+  canvasW = w; canvasH = h;
+  allLayouts[activeIdx].processing.canvas_width = w;
+  allLayouts[activeIdx].processing.canvas_height = h;
+  fitCanvas();
+}
+
+function onBgColorChange() {
+  var c = document.getElementById('bgColor').value;
+  document.getElementById('bgColorHex').textContent = c;
+  allLayouts[activeIdx].processing.canvas_fill_background_color = c;
+  allLayouts[activeIdx].processing.canvas_fill_background_enable = true;
+  document.getElementById('canvasContainer').style.backgroundColor = c;
+}
+
+// ── Paper & Print ──────────────────────────────────────────────────
+var PAPER_SIZES = {
+  // [width_mm, height_mm]
+  '3R':   [89,   127],
+  '4R':   [102,  152],
+  '5R':   [127,  178],
+  '6R':   [152,  203],
+  'STRIP':[51,   152],  // 2×6 inch
+  'A5':   [148,  210],
+  'A4':   [210,  297],
+  'A3':   [297,  420],
+};
+
+function mmToPx(mm, dpi) { return Math.round(mm / 25.4 * dpi); }
+
+function getPaperKey(val) {
+  // val like "4R_P" or "A4_L"
+  if (!val) return null;
+  var parts = val.split('_');
+  return { key: parts.slice(0,-1).join('_'), orient: parts[parts.length-1] };
+}
+
+function applyPaperToCanvas(paperVal, dpi) {
+  var parsed = getPaperKey(paperVal);
+  if (!parsed) return;
+  var size = PAPER_SIZES[parsed.key];
+  if (!size) return;
+
+  var wMm = size[0], hMm = size[1];
+  if (parsed.orient === 'L') { wMm = size[1]; hMm = size[0]; }
+
+  var w = mmToPx(wMm, dpi);
+  var h = mmToPx(hMm, dpi);
+
+  document.getElementById('canvasW').value = w;
+  document.getElementById('canvasH').value = h;
+  canvasW = w; canvasH = h;
+  allLayouts[activeIdx].processing.canvas_width = w;
+  allLayouts[activeIdx].processing.canvas_height = h;
+
+  // Save print meta
+  var proc = allLayouts[activeIdx].processing;
+  proc._print_paper = paperVal;
+  proc._print_dpi   = dpi;
+
+  // Auto-reset frame to full canvas if frame was previously full canvas (or no frame size saved)
+  var wrapper = document.getElementById('frameWrapper');
+  if (wrapper.style.display !== 'none') {
+    var prevW = proc._frame_w, prevH = proc._frame_h;
+    var wasFullCanvas = !prevW || !prevH ||
+      (prevW === allLayouts[activeIdx].processing.canvas_width &&
+       prevH === allLayouts[activeIdx].processing.canvas_height);
+    // always snap frame to new full canvas when paper size changes
+    document.getElementById('frameX').value = 0;
+    document.getElementById('frameY').value = 0;
+    document.getElementById('frameW').value = w;
+    document.getElementById('frameH').value = h;
+    saveFrameProps(0, 0, w, h);
+  }
+
+  updatePrintInfo(wMm, hMm, w, h, dpi);
+  fitCanvas();
+}
+
+function updatePrintInfo(wMm, hMm, wPx, hPx, dpi) {
+  document.getElementById('printSizeInfo').textContent =
+    wMm + ' × ' + hMm + ' mm  →  ' + wPx + ' × ' + hPx + ' px  @' + dpi + ' dpi';
+}
+
+function onPaperSizeChange() {
+  var paperVal = document.getElementById('paperSize').value;
+  var dpi = parseInt(document.getElementById('printDpi').value) || 300;
+  if (!paperVal) {
+    document.getElementById('printSizeInfo').textContent = 'Ukuran canvas diatur manual.';
+    return;
+  }
+  // Sync orientation dropdown
+  var orient = paperVal.split('_').pop();
+  document.getElementById('printOrientation').value = orient;
+  applyPaperToCanvas(paperVal, dpi);
+}
+
+function onDpiChange() {
+  var paperVal = document.getElementById('paperSize').value;
+  if (!paperVal) return;
+  var dpi = parseInt(document.getElementById('printDpi').value) || 300;
+  applyPaperToCanvas(paperVal, dpi);
+}
+
+function onOrientationChange() {
+  var paperVal = document.getElementById('paperSize').value;
+  if (!paperVal) return;
+  // Swap orientation suffix
+  var parsed = getPaperKey(paperVal);
+  var newOrient = document.getElementById('printOrientation').value;
+  var newVal = parsed.key + '_' + newOrient;
+  document.getElementById('paperSize').value = newVal;
+  var dpi = parseInt(document.getElementById('printDpi').value) || 300;
+  applyPaperToCanvas(newVal, dpi);
+}
+
+function restorePrintControls(proc) {
+  var paperVal = proc._print_paper || '';
+  var dpi      = proc._print_dpi   || 300;
+  document.getElementById('paperSize').value = paperVal;
+  document.getElementById('printDpi').value  = dpi;
+  if (paperVal) {
+    var orient = paperVal.split('_').pop();
+    document.getElementById('printOrientation').value = orient;
+    var parsed = getPaperKey(paperVal);
+    var size   = PAPER_SIZES[parsed.key];
+    if (size) {
+      var wMm = parsed.orient === 'L' ? size[1] : size[0];
+      var hMm = parsed.orient === 'L' ? size[0] : size[1];
+      updatePrintInfo(wMm, hMm,
+        mmToPx(wMm, dpi), mmToPx(hMm, dpi), dpi);
+      return;
+    }
+  }
+  document.getElementById('printSizeInfo').textContent = 'Ukuran canvas diatur manual.';
+}
+
+// ── Frame overlay ──────────────────────────────────────────────────
+function updateFrameOverlay(path) {
+  var proc = allLayouts[activeIdx].processing;
+  var overlay = document.getElementById('frameOverlay');
+  var prev    = document.getElementById('framePrev');
+  var sizeControls = document.getElementById('frameSizeControls');
+
+  if (path) {
+    var url = '/userdata/' + path.replace(/^userdata[/\\]/, '').replace(/\\/g, '/');
+    overlay.src = url;
+    prev.src = url; prev.classList.add('show');
+    proc.canvas_img_front_enable = true;
+    proc.canvas_img_front_file   = path;
+    sizeControls.style.display = 'block';
+
+    // Load natural dimensions for aspect ratio, then init controls
+    var img = new Image();
+    function _showFrame() {
+      document.getElementById('frameWrapper').style.display = 'block';
+      applyFrameLockStyle();
+      var fx = proc._frame_x !== undefined ? proc._frame_x : 0;
+      var fy = proc._frame_y !== undefined ? proc._frame_y : 0;
+      var fw = proc._frame_w !== undefined ? proc._frame_w : canvasW;
+      var fh = proc._frame_h !== undefined ? proc._frame_h : canvasH;
+      document.getElementById('frameX').value = fx;
+      document.getElementById('frameY').value = fy;
+      document.getElementById('frameW').value = fw;
+      document.getElementById('frameH').value = fh;
+      applyFrameOverlayStyle(fx, fy, fw, fh);
+      renderLayers();
+    }
+    img.onload = function() {
+      frameNatW = img.naturalWidth  || canvasW;
+      frameNatH = img.naturalHeight || canvasH;
+      _showFrame();
+    };
+    img.onerror = function() {
+      // Show frame even if image fails (broken src) so user can see it in layers
+      frameNatW = canvasW; frameNatH = canvasH;
+      _showFrame();
+    };
+    img.src = url;
+  } else {
+    overlay.src = '';
+    document.getElementById('frameWrapper').style.display = 'none';
+    document.getElementById('frameWrapper').classList.remove('frame-selected');
+    prev.classList.remove('show');
+    proc.canvas_img_front_enable = false;
+    proc.canvas_img_front_file   = null;
+    sizeControls.style.display = 'none';
+  }
+}
+
+function applyFrameOverlayStyle(x, y, w, h) {
+  var wrapper = document.getElementById('frameWrapper');
+  wrapper.style.left   = Math.round(x * scale) + 'px';
+  wrapper.style.top    = Math.round(y * scale) + 'px';
+  wrapper.style.width  = Math.round(w * scale) + 'px';
+  wrapper.style.height = Math.round(h * scale) + 'px';
+}
+
+function saveFrameProps(x, y, w, h) {
+  var proc = allLayouts[activeIdx].processing;
+  proc._frame_x = x; proc._frame_y = y;
+  proc._frame_w = w; proc._frame_h = h;
+  applyFrameOverlayStyle(x, y, w, h);
+}
+
+function onFramePosChange() {
+  var x = parseInt(document.getElementById('frameX').value) || 0;
+  var y = parseInt(document.getElementById('frameY').value) || 0;
+  var w = parseInt(document.getElementById('frameW').value) || canvasW;
+  var h = parseInt(document.getElementById('frameH').value) || canvasH;
+  saveFrameProps(x, y, w, h);
+}
+
+function onFrameWChange() {
+  var w = parseInt(document.getElementById('frameW').value) || canvasW;
+  var h = parseInt(document.getElementById('frameH').value) || canvasH;
+  if (document.getElementById('frameKeepAR').checked && frameNatW > 0) {
+    h = Math.round(w * frameNatH / frameNatW);
+    document.getElementById('frameH').value = h;
+  }
+  var x = parseInt(document.getElementById('frameX').value) || 0;
+  var y = parseInt(document.getElementById('frameY').value) || 0;
+  saveFrameProps(x, y, w, h);
+}
+
+function onFrameHChange() {
+  var w = parseInt(document.getElementById('frameW').value) || canvasW;
+  var h = parseInt(document.getElementById('frameH').value) || canvasH;
+  if (document.getElementById('frameKeepAR').checked && frameNatH > 0) {
+    w = Math.round(h * frameNatW / frameNatH);
+    document.getElementById('frameW').value = w;
+  }
+  var x = parseInt(document.getElementById('frameX').value) || 0;
+  var y = parseInt(document.getElementById('frameY').value) || 0;
+  saveFrameProps(x, y, w, h);
+}
+
+function resetFrameSize() {
+  document.getElementById('frameX').value = 0;
+  document.getElementById('frameY').value = 0;
+  document.getElementById('frameW').value = canvasW;
+  document.getElementById('frameH').value = canvasH;
+  saveFrameProps(0, 0, canvasW, canvasH);
+}
+
+function removeFrame() {
+  pushHistory();
+  updateFrameOverlay('');
+  document.querySelectorAll('.file-item').forEach(function(el){ el.classList.remove('selected-file'); });
+}
+
+async function loadFrameList() {
+  var listEl = document.getElementById('frameFileList');
+  try {
+    var dirs = ['userdata/demoassets/frames', 'userdata'];
+    var files = [];
+    for (var d of dirs) {
+      try {
+        var res = await fetch('/api/admin/files/list/' + d, { headers: {'Authorization': 'Bearer ' + token} });
+        if (!res.ok) continue;
+        var items = await res.json();
+        items.filter(function(f){ return !f.is_dir && /\.(png|jpg|webp)$/i.test(f.name); }).forEach(function(f){
+          files.push({ name: f.name, path: f.filepath.replace(/\\/g,'/').replace(/^.*?userdata/, 'userdata') });
+        });
+      } catch(e) {}
+    }
+    listEl.innerHTML = '';
+    if (files.length === 0) {
+      listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:4px 0">Belum ada file frame.</div>';
+      return;
+    }
+    var proc = allLayouts[activeIdx].processing;
+    var activePath = normPath(proc.canvas_img_front_file || '');
+
+    files.forEach(function(f) {
+      var div = document.createElement('div');
+      var isActive = activePath && normPath(f.path) === activePath;
+      div.className = 'file-item' + (isActive ? ' selected-file' : '');
+      div.innerHTML = '<span>🖼</span><span class="file-item-name">' + esc(f.name) + '</span>';
+      div.addEventListener('click', function() {
+        document.querySelectorAll('.file-item').forEach(function(el){ el.classList.remove('selected-file'); });
+        div.classList.add('selected-file');
+        pushHistory();
+        updateFrameOverlay(f.path);
+      });
+      listEl.appendChild(div);
+    });
+  } catch(e) {
+    listEl.innerHTML = '<div style="font-size:12px;color:#fca5a5">Gagal memuat daftar file.</div>';
+  }
+}
+
+async function uploadFrame() {
+  var input = document.getElementById('frameUploadInput');
+  if (!input.files.length) return;
+  var file = input.files[0];
+  var targetFolder = 'userdata/demoassets/frames';
+
+  try {
+    // Ensure the target directory exists (ignore 409 Conflict = already exists)
+    await fetch('/api/admin/files/folder/new', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(targetFolder)
+    });
+
+    var formData = new FormData();
+    formData.append('upload_target_folder', targetFolder);
+    formData.append('uploaded_files', file);
+
+    var res = await fetch('/api/admin/files/file/upload', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: formData
+    });
+    if (!res.ok) {
+      var errBody = await res.json().catch(function() { return {}; });
+      throw new Error(errBody.detail || 'HTTP ' + res.status);
+    }
+    showToast('Frame "' + file.name + '" berhasil diupload!');
+    await loadFrameList();
+    // Auto-select the uploaded frame
+    updateFrameOverlay(targetFolder + '/' + file.name);
+  } catch(e) {
+    showToast('Upload gagal: ' + e.message);
+  }
+  input.value = '';
+}
+
+// ── Utilities ──────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function normPath(p) { return (p || '').replace(/\\/g, '/').replace(/^userdata[/]/, ''); }
+
+function rgbToHex(rgb) {
+  var m = rgb.match(/\d+/g);
+  if (!m || m.length < 3) return null;
+  return '#' + [m[0],m[1],m[2]].map(function(v){ return ('0'+parseInt(v).toString(16)).slice(-2); }).join('');
+}
+
+function showToast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(function(){ el.classList.remove('show'); }, 2500);
+}
+
+// Apply initial bg color to canvas
+document.getElementById('bgColor').addEventListener('input', function() {
+  document.getElementById('canvasContainer').style.backgroundColor = this.value;
+});
+</script>
+</body>
+</html>

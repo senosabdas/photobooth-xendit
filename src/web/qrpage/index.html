@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Download Foto Kamu</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0d0d0d;
+    color: #fff;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 24px;
+    padding: 40px 32px;
+    width: 100%;
+    max-width: 400px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: fadeUp 0.4s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(20px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .title {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #fff;
+  }
+  .subtitle {
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 28px;
+  }
+
+  /* Loading state */
+  .spinner {
+    width: 60px; height: 60px;
+    border: 4px solid rgba(255,255,255,0.1);
+    border-top-color: #6c63ff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 20px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.9rem;
+    margin-top: 8px;
+  }
+
+  /* QR state */
+  .qr-wrapper {
+    background: #fff;
+    border-radius: 16px;
+    padding: 16px;
+    display: inline-block;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(108,99,255,0.3);
+  }
+  .qr-wrapper img {
+    display: block;
+    width: 220px;
+    height: 220px;
+    border-radius: 8px;
+  }
+
+  .scan-hint {
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.55);
+    margin-bottom: 20px;
+  }
+
+  .url-box {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.75rem;
+    color: rgba(255,255,255,0.7);
+    word-break: break-all;
+    margin-bottom: 20px;
+    cursor: pointer;
+    transition: background 0.2s;
+    user-select: all;
+  }
+  .url-box:hover { background: rgba(255,255,255,0.13); }
+
+  .copy-feedback {
+    font-size: 0.75rem;
+    color: #6ee7b7;
+    height: 18px;
+    margin-bottom: 8px;
+    transition: opacity 0.3s;
+  }
+
+  .btn-close {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #6c63ff, #a855f7);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-close:hover { opacity: 0.9; }
+  .btn-close:active { transform: scale(0.98); }
+
+  /* Error state */
+  .error-icon { font-size: 3rem; margin-bottom: 12px; }
+  .error-text { color: rgba(255,255,255,0.6); font-size: 0.9rem; }
+
+  /* Auto-close bar */
+  .autoclose-bar {
+    height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    margin-top: 16px;
+    overflow: hidden;
+  }
+  .autoclose-progress {
+    height: 100%;
+    background: linear-gradient(90deg, #6c63ff, #a855f7);
+    border-radius: 2px;
+    transition: width 1s linear;
+  }
+
+  #state-loading, #state-qr, #state-error { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="title">📸 Foto Kamu Siap!</div>
+  <div class="subtitle">Scan QR untuk download</div>
+
+  <!-- Loading -->
+  <div id="state-loading">
+    <div class="spinner"></div>
+    <div class="loading-text">Sedang menyiapkan link download...</div>
+  </div>
+
+  <!-- QR Ready -->
+  <div id="state-qr">
+    <div class="qr-wrapper">
+      <img id="qr-img" src="" alt="QR Code">
+    </div>
+    <div class="scan-hint">Scan dengan kamera HP kamu</div>
+    <div class="url-box" id="url-box" onclick="copyUrl()">—</div>
+    <div class="copy-feedback" id="copy-feedback"></div>
+    <button class="btn-close" onclick="closePage()">Tutup</button>
+    <div class="autoclose-bar">
+      <div class="autoclose-progress" id="autoclose-bar"></div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div id="state-error">
+    <div class="error-icon">⚠️</div>
+    <div class="error-text" id="error-text">Link tidak tersedia.</div>
+    <br>
+    <button class="btn-close" onclick="closePage()">Tutup</button>
+  </div>
+</div>
+
+<script>
+  const POLL_INTERVAL_MS = 1500;
+  const AUTO_CLOSE_SEC   = 60;
+
+  function show(id) {
+    ['state-loading','state-qr','state-error'].forEach(s => {
+      document.getElementById(s).style.display = s === id ? 'block' : 'none';
+    });
+  }
+
+  function getMediaitemId() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('id');
+  }
+
+  async function pollUpload(id) {
+    show('state-loading');
+
+    // First check if already done (auto-upload may have completed already)
+    try {
+      const check = await fetch(`/api/r2/${id}`);
+      if (check.ok) {
+        const d = await check.json();
+        if (d.status === 'done' && d.public_url) { showQr(id, d.public_url); return; }
+        if (d.status === 'failed') { showError('Upload gagal. Coba lagi nanti.'); return; }
+        // status = 'uploading' → fall through to polling below
+      } else if (check.status === 404) {
+        // No record yet — trigger upload now
+        const trig = await fetch(`/api/r2/${id}/upload`, { method: 'POST' });
+        if (trig.status === 503) {
+          showError('Fitur download link belum dikonfigurasi. Hubungi operator.');
+          return;
+        }
+        if (!trig.ok) {
+          showError('Gagal memulai upload. Coba lagi nanti.');
+          return;
+        }
+      }
+    } catch (e) { /* network hiccup */ }
+
+    // Poll until done
+    let attempts = 0;
+    const maxAttempts = 60; // 60 x 1.5s = 90 seconds max
+
+    while (attempts < maxAttempts) {
+      try {
+        const res = await fetch(`/api/r2/${id}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 'done' && data.public_url) {
+            showQr(id, data.public_url);
+            return;
+          } else if (data.status === 'failed') {
+            showError('Upload gagal. Coba lagi nanti.');
+            return;
+          }
+        }
+      } catch (e) { /* network hiccup, keep retrying */ }
+
+      await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+      attempts++;
+    }
+    showError('Timeout — link belum tersedia. Pastikan koneksi internet stabil.');
+  }
+
+  function showQr(id, url) {
+    document.getElementById('qr-img').src = `/api/r2/${id}/qr.png`;
+    document.getElementById('url-box').textContent = url;
+    show('state-qr');
+    startAutoClose();
+  }
+
+  function showError(msg) {
+    document.getElementById('error-text').textContent = msg;
+    show('state-error');
+  }
+
+  function copyUrl() {
+    const url = document.getElementById('url-box').textContent;
+    navigator.clipboard.writeText(url).then(() => {
+      const fb = document.getElementById('copy-feedback');
+      fb.textContent = '✓ URL disalin!';
+      setTimeout(() => fb.textContent = '', 2000);
+    });
+  }
+
+  function closePage() {
+    // If inside an iframe overlay, tell parent to close it
+    if (window.parent !== window) {
+      window.parent.postMessage('pb-qr-close', '*');
+    } else {
+      window.close();
+      setTimeout(() => window.history.back(), 200);
+    }
+  }
+
+  let autoCloseTimer = null;
+  function startAutoClose() {
+    let remaining = AUTO_CLOSE_SEC;
+    const bar = document.getElementById('autoclose-bar');
+    bar.style.width = '100%';
+
+    autoCloseTimer = setInterval(() => {
+      remaining--;
+      bar.style.width = (remaining / AUTO_CLOSE_SEC * 100) + '%';
+      if (remaining <= 0) {
+        clearInterval(autoCloseTimer);
+        closePage();
+      }
+    }, 1000);
+  }
+
+  // Init
+  const id = getMediaitemId();
+  if (!id) {
+    showError('ID foto tidak ditemukan di URL.');
+  } else {
+    pollUpload(id);
+  }
+</script>
+</body>
+</html>

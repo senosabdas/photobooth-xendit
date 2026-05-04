@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kelola Grup Frame</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0d0d1a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    header {
+      background: #111126;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 0 1.5rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header a {
+      color: rgba(255,255,255,0.4);
+      text-decoration: none;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: color .15s;
+    }
+    header a:hover { color: #fff; }
+    header a svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+    header .sep { color: rgba(255,255,255,0.2); font-size: 16px; }
+    header h1 { font-size: 15px; font-weight: 700; flex: 1; }
+
+    #btnSave {
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 22px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      opacity: 0.35;
+      pointer-events: none;
+      transition: opacity .15s, transform .1s;
+    }
+    #btnSave.dirty { opacity: 1; pointer-events: auto; }
+    #btnSave.dirty:hover { opacity: 0.88; }
+    #btnSave.dirty:active { transform: scale(.97); }
+
+    /* ── Groups bar ──────────────────────────────── */
+    #groupsBar {
+      background: #111126;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding: 14px 1.5rem 12px;
+      flex-shrink: 0;
+    }
+    .bar-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: rgba(255,255,255,0.28);
+      margin-bottom: 10px;
+    }
+    #groupChips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Filter chips */
+    .g-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 14px;
+      border-radius: 100px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.55);
+      transition: all .15s;
+      user-select: none;
+    }
+    .g-chip:hover { border-color: rgba(124,58,237,0.45); color: #fff; }
+    .g-chip.active {
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+    .g-chip-del, .g-chip-rename {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      font-size: 10px;
+      line-height: 1;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .g-chip:hover .g-chip-del,
+    .g-chip:hover .g-chip-rename { opacity: 1; }
+    .g-chip-del:hover   { background: rgba(220,38,38,0.55) !important; }
+    .g-chip-rename:hover { background: rgba(124,58,237,0.55) !important; }
+
+    /* Inline rename form */
+    .rename-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rename-input {
+      background: rgba(255,255,255,0.07);
+      border: 1.5px solid #7c3aed;
+      border-radius: 100px;
+      color: #fff;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      width: 150px;
+      outline: none;
+    }
+    .rename-input::placeholder { color: rgba(255,255,255,0.3); }
+    .rename-done {
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border: none;
+      border-radius: 100px;
+      color: #fff;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .rename-done:hover { opacity: 0.85; }
+    .rename-cancel {
+      background: transparent;
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 100px;
+      color: rgba(255,255,255,0.4);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .rename-cancel:hover { border-color: rgba(255,255,255,0.3); color: #fff; }
+
+    /* Add-group row */
+    #addGroupWrap { display: inline-flex; align-items: center; gap: 6px; }
+    #btnAddGroup {
+      background: transparent;
+      border: 1.5px dashed rgba(255,255,255,0.18);
+      border-radius: 100px;
+      color: rgba(255,255,255,0.4);
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    #btnAddGroup:hover { border-color: rgba(124,58,237,0.5); color: #c4b5fd; }
+    #addGroupForm {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+    #addGroupInput {
+      background: rgba(255,255,255,0.07);
+      border: 1.5px solid #7c3aed;
+      border-radius: 100px;
+      color: #fff;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      width: 160px;
+      outline: none;
+    }
+    #addGroupInput::placeholder { color: rgba(255,255,255,0.3); }
+    #btnAddGroupDone {
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border: none;
+      border-radius: 100px;
+      color: #fff;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity .15s;
+    }
+    #btnAddGroupDone:hover { opacity: 0.85; }
+    #btnAddGroupCancel {
+      background: transparent;
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 100px;
+      color: rgba(255,255,255,0.4);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    #btnAddGroupCancel:hover { border-color: rgba(255,255,255,0.3); color: #fff; }
+
+    /* ── Main grid ───────────────────────────────── */
+    main { flex: 1; padding: 1.5rem; overflow-y: auto; }
+
+    .frames-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 12px;
+    }
+
+    /* Frame card */
+    .f-card {
+      background: rgba(255,255,255,0.04);
+      border: 2px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 10px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      position: relative;
+      outline: none;
+      user-select: none;
+    }
+    .f-card:hover { border-color: rgba(124,58,237,0.45); background: rgba(124,58,237,0.06); }
+    .f-card:focus-visible { box-shadow: 0 0 0 3px rgba(124,58,237,0.45); }
+    /* Unsaved-change dot */
+    .f-card.changed::after {
+      content: '';
+      position: absolute;
+      top: 9px; right: 9px;
+      width: 7px; height: 7px;
+      background: #f59e0b;
+      border-radius: 50%;
+      box-shadow: 0 0 4px rgba(245,158,11,0.55);
+    }
+
+    .f-thumb {
+      width: 100%;
+      border-radius: 8px;
+      background: #111827;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .f-thumb img { position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none; }
+    .f-slot-box {
+      position: absolute;
+      box-sizing: border-box;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .f-slot-label {
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .f-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 7px;
+      color: #fff;
+    }
+
+    .f-group-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 100px;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: background .15s, color .15s;
+    }
+    .f-group-badge.has-group  { background: rgba(124,58,237,0.22); color: #c4b5fd; }
+    .f-group-badge.no-group   { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.22); }
+    .f-group-badge:hover { filter: brightness(1.2); }
+
+    /* ── Group picker dropdown ───────────────────── */
+    #gPickerOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+    }
+    #gPicker {
+      position: fixed;
+      background: #1a1a35;
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 13px;
+      padding: 6px;
+      z-index: 401;
+      min-width: 180px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    }
+    .gp-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: rgba(255,255,255,0.25);
+      padding: 6px 10px 4px;
+    }
+    .gp-sep { height: 1px; background: rgba(255,255,255,0.07); margin: 4px 0; }
+    .gp-opt {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      color: rgba(255,255,255,0.7);
+      transition: background .1s, color .1s;
+    }
+    .gp-opt:hover { background: rgba(124,58,237,0.18); color: #fff; }
+    .gp-opt.current { color: #c4b5fd; }
+    .gp-check { width: 14px; text-align: center; font-size: 12px; color: #7c3aed; flex-shrink: 0; }
+
+    /* Empty / state */
+    .state-msg { text-align:center; padding:3rem; color:rgba(255,255,255,0.2); font-size:14px; }
+
+    /* ── Toast ───────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem; right: 1.5rem;
+      background: #22c55e;
+      color: #fff;
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .2s, transform .2s;
+      pointer-events: none;
+      z-index: 500;
+    }
+    #toast.err { background: #dc2626; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 500px) {
+      header { padding: 0 1rem; }
+      main { padding: 1rem; }
+      .frames-grid { grid-template-columns: repeat(auto-fill, minmax(110px,1fr)); gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a href="/admin">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    Admin
+  </a>
+  <span class="sep">›</span>
+  <h1>Kelola Grup Frame</h1>
+  <button id="btnSave" onclick="saveChanges()">Simpan</button>
+</header>
+
+<div id="groupsBar">
+  <div class="bar-label">Filter Grup — klik badge pada frame untuk ubah grupnya</div>
+  <div id="groupChips">
+    <div id="addGroupWrap">
+      <button id="btnAddGroup" onclick="startAddGroup()">+ Grup Baru</button>
+      <div id="addGroupForm">
+        <input id="addGroupInput" type="text" placeholder="Nama grup…"
+               onkeydown="onGroupKey(event)" />
+        <button id="btnAddGroupDone" onclick="confirmAddGroup()">Selesai</button>
+        <button id="btnAddGroupCancel" onclick="cancelAddGroup()">Batal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main id="mainContent">
+  <div class="state-msg">Memuat data…</div>
+</main>
+
+<!-- Picker overlay (closes picker on outside click) -->
+<div id="gPickerOverlay" onclick="closePicker()"></div>
+<div id="gPicker" style="display:none"></div>
+
+<div id="toast"></div>
+
+<script>
+/* ── State ─────────────────────────────────────────── */
+var _img    = [];   // {index, name, group, frame_url, _orig}
+var _col    = [];
+var _groups = [];   // ordered list of known group names
+var _filter = undefined;  // undefined=Semua, null=Tanpa Grup, string=group name
+var _pickerItem = null;   // item currently being edited in picker
+
+/* ── Bootstrap ──────────────────────────────────────── */
+fetch('/api/booth/group-assignments')
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    _img = (d.image  ||[]).map(function(x,i){ x._orig=(x.group||'').trim(); return x; });
+    _col = (d.collage||[]).map(function(x,i){ x._orig=(x.group||'').trim(); return x; });
+    var seen={};
+    [].concat(_img,_col).forEach(function(x){
+      var g=(x.group||'').trim();
+      if(g&&!seen[g]){ seen[g]=1; _groups.push(g); }
+    });
+    render();
+  })
+  .catch(function(){
+    document.getElementById('mainContent').innerHTML=
+      '<div class="state-msg">Gagal memuat data dari server.</div>';
+  });
+
+/* ── Render ─────────────────────────────────────────── */
+function render(){ renderChips(); renderFrames(); updateSaveBtn(); }
+
+/* ── Chips ─────────────────────────────────────────── */
+function renderChips(){
+  var bar=document.getElementById('groupChips');
+  var addWrap=document.getElementById('addGroupWrap');
+  bar.innerHTML='';
+
+  bar.appendChild(makeChip('Semua', undefined));
+  bar.appendChild(makeChip('Tanpa Grup', null));
+  _groups.forEach(function(g){ bar.appendChild(makeChip(g, g, true)); });
+  bar.appendChild(addWrap);
+}
+
+function makeChip(label, val, deletable){
+  var el=document.createElement('button');
+  el.className='g-chip'+(_filter===val?' active':'');
+
+  var span=document.createElement('span');
+  span.textContent=label;
+  el.appendChild(span);
+
+  if(deletable){
+    var ren=document.createElement('span');
+    ren.className='g-chip-rename';
+    ren.title='Ganti nama grup';
+    ren.textContent='✏';
+    ren.addEventListener('click',function(e){ e.stopPropagation(); startRenameGroup(val, el); });
+    el.appendChild(ren);
+
+    var del=document.createElement('span');
+    del.className='g-chip-del';
+    del.title='Hapus grup';
+    del.textContent='×';
+    del.addEventListener('click',function(e){ e.stopPropagation(); removeGroup(val); });
+    el.appendChild(del);
+  }
+
+  el.addEventListener('click',function(){
+    _filter=(_filter===val)?undefined:val;
+    render();
+  });
+  return el;
+}
+
+/* ── Frames ─────────────────────────────────────────── */
+function isVisible(item){
+  if(_filter===undefined) return true;
+  var g=(item.group||'').trim();
+  if(_filter===null) return g==='';
+  return g===_filter;
+}
+
+function renderFrames(){
+  var main=document.getElementById('mainContent');
+  main.innerHTML='';
+  var all=[].concat(_img,_col);
+  if(!all.length){
+    main.innerHTML='<div class="state-msg">Belum ada frame yang terkonfigurasi di Actions.</div>';
+    return;
+  }
+  var vis=all.filter(isVisible);
+  if(!vis.length){
+    main.innerHTML='<div class="state-msg">Tidak ada frame di grup ini.</div>';
+    return;
+  }
+  var grid=document.createElement('div');
+  grid.className='frames-grid';
+  vis.forEach(function(item){ grid.appendChild(buildCard(item)); });
+  main.appendChild(grid);
+}
+
+var SLOT_COLORS=[
+  {bg:'rgba(239,68,68,0.35)',  border:'#ef4444', text:'#ef4444'},
+  {bg:'rgba(234,179,8,0.35)',  border:'#eab308', text:'#eab308'},
+  {bg:'rgba(34,197,94,0.35)',  border:'#22c55e', text:'#22c55e'},
+  {bg:'rgba(59,130,246,0.35)', border:'#3b82f6', text:'#3b82f6'},
+  {bg:'rgba(168,85,247,0.35)', border:'#a855f7', text:'#a855f7'},
+  {bg:'rgba(249,115,22,0.35)', border:'#f97316', text:'#f97316'},
+  {bg:'rgba(20,184,166,0.35)', border:'#14b8a6', text:'#14b8a6'},
+  {bg:'rgba(236,72,153,0.35)', border:'#ec4899', text:'#ec4899'},
+];
+
+function buildCard(item){
+  var grp=(item.group||'').trim();
+  var card=document.createElement('div');
+  card.className='f-card'+(grp!==item._orig?' changed':'');
+  card.tabIndex=0;
+
+  var cw=item.canvas_width||1920;
+  var ch=item.canvas_height||1080;
+  var slots=item.slots||[];
+
+  var thumb=document.createElement('div');
+  thumb.className='f-thumb';
+  // Set aspect ratio from canvas dimensions; use padding trick for cross-browser support
+  thumb.style.paddingTop=(ch/cw*100).toFixed(3)+'%';
+
+  // Render photo slot boxes (skip predefined/static slots)
+  var photoNum=0;
+  slots.forEach(function(s){
+    if(s.predefined_image) return;
+    photoNum++;
+    var col=SLOT_COLORS[(photoNum-1)%SLOT_COLORS.length];
+    var box=document.createElement('div');
+    box.className='f-slot-box';
+    box.style.left=(s.pos_x/cw*100).toFixed(3)+'%';
+    box.style.top=(s.pos_y/ch*100).toFixed(3)+'%';
+    box.style.width=(s.width/cw*100).toFixed(3)+'%';
+    box.style.height=(s.height/ch*100).toFixed(3)+'%';
+    box.style.background=col.bg;
+    box.style.border='1.5px solid '+col.border;
+    var lbl=document.createElement('span');
+    lbl.className='f-slot-label';
+    lbl.style.color=col.text;
+    lbl.textContent=photoNum;
+    box.appendChild(lbl);
+    thumb.appendChild(box);
+  });
+
+  // If no photo slots at all, show placeholder icon
+  if(photoNum===0){
+    var ph=document.createElement('div');
+    ph.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;color:rgba(255,255,255,0.18);';
+    ph.textContent='📷';
+    thumb.appendChild(ph);
+  }
+
+  // Frame overlay on top
+  if(item.frame_url){
+    var img=document.createElement('img');
+    img.src=item.frame_url; img.alt='';
+    img.onerror=function(){img.style.display='none';};
+    thumb.appendChild(img);
+  }
+
+  card.appendChild(thumb);
+
+  var nm=document.createElement('div');
+  nm.className='f-name';
+  nm.textContent=item.name||('Option '+(item.index+1));
+  card.appendChild(nm);
+
+  var gbadge=document.createElement('div');
+  gbadge.className='f-group-badge '+(grp?'has-group':'no-group');
+  gbadge.innerHTML=(grp?'':'')+'<span>'+escHtml(grp||'Tanpa Grup')+'</span>'
+    +'<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:.6"><polyline points="6 9 12 15 18 9"/></svg>';
+  card.appendChild(gbadge);
+
+  card.addEventListener('click',function(e){ openPicker(e, item, card); });
+  card.addEventListener('keydown',function(e){
+    if(e.key===' '||e.key==='Enter'){ e.preventDefault(); openPicker(e, item, card); }
+  });
+  return card;
+}
+
+/* ── Group picker ───────────────────────────────────── */
+function openPicker(e, item, cardEl){
+  e.stopPropagation();
+  _pickerItem=item;
+
+  var picker=document.getElementById('gPicker');
+  picker.innerHTML='';
+
+  var lbl=document.createElement('div'); lbl.className='gp-label'; lbl.textContent='Pilih grup:';
+  picker.appendChild(lbl);
+
+  var sep=document.createElement('div'); sep.className='gp-sep';
+  picker.appendChild(sep);
+
+  // "Tanpa Grup" option
+  picker.appendChild(makePickerOpt('— Tanpa Grup', ''));
+
+  if(_groups.length){
+    var sep2=document.createElement('div'); sep2.className='gp-sep';
+    picker.appendChild(sep2);
+    _groups.forEach(function(g){ picker.appendChild(makePickerOpt(g, g)); });
+  }
+
+  // Position near the card
+  picker.style.display='block';
+  document.getElementById('gPickerOverlay').style.display='block';
+
+  var rect=cardEl.getBoundingClientRect();
+  var top=rect.bottom+6;
+  var left=rect.left;
+  picker.style.top=top+'px';
+  picker.style.left=left+'px';
+
+  // Overflow correction (after paint)
+  requestAnimationFrame(function(){
+    var pr=picker.getBoundingClientRect();
+    if(pr.right>window.innerWidth-8) picker.style.left=(window.innerWidth-pr.width-8)+'px';
+    if(pr.bottom>window.innerHeight-8) picker.style.top=(rect.top-pr.height-6)+'px';
+  });
+}
+
+function makePickerOpt(label, val){
+  var cur=((_pickerItem&&(_pickerItem.group||'').trim())===val);
+  var opt=document.createElement('div');
+  opt.className='gp-opt'+(cur?' current':'');
+
+  var chk=document.createElement('span'); chk.className='gp-check'; chk.textContent=cur?'✓':'';
+  var lbl=document.createElement('span'); lbl.textContent=label;
+  opt.appendChild(chk); opt.appendChild(lbl);
+
+  opt.addEventListener('click',function(e){
+    e.stopPropagation();
+    if(_pickerItem) _pickerItem.group=val;
+    closePicker();
+    // If active filter hides this item now, re-render will remove it naturally
+    render();
+  });
+  return opt;
+}
+
+function closePicker(){
+  document.getElementById('gPicker').style.display='none';
+  document.getElementById('gPickerOverlay').style.display='none';
+  _pickerItem=null;
+}
+
+/* ── Add group ──────────────────────────────────────── */
+function startAddGroup(){
+  document.getElementById('btnAddGroup').style.display='none';
+  document.getElementById('addGroupForm').style.display='flex';
+  document.getElementById('addGroupInput').focus();
+}
+
+function confirmAddGroup(){
+  var val=document.getElementById('addGroupInput').value.trim();
+  if(val){
+    if(_groups.indexOf(val)<0) _groups.push(val);
+    _filter=val;
+    render();
+  }
+  cancelAddGroup();
+}
+
+function onGroupKey(e){
+  if(e.key==='Enter'){ e.preventDefault(); confirmAddGroup(); }
+  if(e.key==='Escape') cancelAddGroup();
+}
+
+function cancelAddGroup(){
+  document.getElementById('addGroupInput').value='';
+  document.getElementById('addGroupForm').style.display='none';
+  document.getElementById('btnAddGroup').style.display='';
+}
+
+/* ── Delete group ───────────────────────────────────── */
+function removeGroup(name){
+  if(!confirm('Hapus grup "'+name+'"?\nSemua frame yang assign ke grup ini akan jadi Tanpa Grup.')) return;
+  _groups.splice(_groups.indexOf(name),1);
+  [].concat(_img,_col).forEach(function(x){
+    if((x.group||'').trim()===name) x.group='';
+  });
+  if(_filter===name) _filter=undefined;
+  render();
+}
+
+/* ── Rename group ───────────────────────────────────── */
+function startRenameGroup(oldName, chipEl){
+  var wrap=document.createElement('div');
+  wrap.className='rename-wrap';
+
+  var input=document.createElement('input');
+  input.type='text';
+  input.value=oldName;
+  input.className='rename-input';
+
+  var doneBtn=document.createElement('button');
+  doneBtn.textContent='✓';
+  doneBtn.className='rename-done';
+
+  var cancelBtn=document.createElement('button');
+  cancelBtn.textContent='✗';
+  cancelBtn.className='rename-cancel';
+
+  chipEl.parentNode.replaceChild(wrap, chipEl);
+  wrap.appendChild(input);
+  wrap.appendChild(doneBtn);
+  wrap.appendChild(cancelBtn);
+  requestAnimationFrame(function(){ input.focus(); input.select(); });
+
+  function doRename(){
+    var newName=input.value.trim();
+    if(!newName){ render(); return; }
+    if(newName!==oldName){
+      if(_groups.indexOf(newName)>=0){
+        showToast('Nama "'+newName+'" sudah dipakai.','err');
+        input.focus(); input.select();
+        return;
+      }
+      var idx=_groups.indexOf(oldName);
+      if(idx>=0) _groups[idx]=newName;
+      [].concat(_img,_col).forEach(function(x){
+        if((x.group||'').trim()===oldName) x.group=newName;
+      });
+      if(_filter===oldName) _filter=newName;
+    }
+    render();
+  }
+
+  doneBtn.addEventListener('click', doRename);
+  cancelBtn.addEventListener('click', function(){ render(); });
+  input.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){ e.preventDefault(); doRename(); }
+    if(e.key==='Escape') render();
+  });
+}
+
+/* ── Save ───────────────────────────────────────────── */
+function isDirty(){
+  return [].concat(_img,_col).some(function(x){ return (x.group||'').trim()!==x._orig; });
+}
+
+function updateSaveBtn(){
+  document.getElementById('btnSave').classList.toggle('dirty', isDirty());
+}
+
+function saveChanges(){
+  if(!isDirty()) return;
+  var btn=document.getElementById('btnSave');
+  btn.textContent='Menyimpan…'; btn.classList.remove('dirty');
+
+  fetch('/api/booth/group-assignments',{
+    method:'PATCH',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      image:   _img.map(function(x){ return {index:x.index, group:(x.group||'').trim()}; }),
+      collage: _col.map(function(x){ return {index:x.index, group:(x.group||'').trim()}; }),
+    })
+  })
+  .then(function(r){ if(!r.ok) return r.text().then(function(t){throw new Error(t);}); })
+  .then(function(){
+    [].concat(_img,_col).forEach(function(x){ x._orig=(x.group||'').trim(); });
+    btn.textContent='Simpan';
+    render();
+    showToast('Grup berhasil disimpan ✓');
+  })
+  .catch(function(err){
+    btn.textContent='Simpan';
+    btn.classList.add('dirty');
+    showToast('Gagal menyimpan: '+err.message,'err');
+  });
+}
+
+/* ── Util ───────────────────────────────────────────── */
+function escHtml(s){ return (''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function showToast(msg,type){
+  var t=document.getElementById('toast');
+  t.textContent=msg; t.className=type==='err'?'err':'';
+  t.classList.add('show');
+  clearTimeout(t._tid);
+  t._tid=setTimeout(function(){t.classList.remove('show');},3000);
+}
+</script>
+</body>
+</html>
