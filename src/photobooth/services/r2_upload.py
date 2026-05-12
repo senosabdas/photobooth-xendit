@@ -116,6 +116,37 @@ class R2UploadService(BaseService):
         img.save(buf, format="PNG")
         return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
+    def upload_file_sync(self, local_path: Path, r2_key: str, content_type: str | None = None) -> str:
+        """Upload an arbitrary local file to R2 synchronously. Returns the public URL.
+        Raises RuntimeError if R2 is not configured or the upload fails."""
+        try:
+            import boto3  # noqa: F401
+        except ImportError as exc:
+            raise RuntimeError("boto3 is not installed. Run: pip install boto3") from exc
+
+        cfg = appconfig.r2
+        if not cfg.enabled:
+            raise RuntimeError("R2 is not enabled in config")
+        if not all([cfg.account_id, cfg.access_key_id, cfg.secret_access_key, cfg.bucket_name, cfg.public_base_url]):
+            raise RuntimeError("R2 config is incomplete (account_id, access_key_id, secret_access_key, bucket_name, public_base_url required)")
+        if not local_path.is_file():
+            raise RuntimeError(f"local file not found: {local_path}")
+
+        import boto3
+        endpoint = f"https://{cfg.account_id}.r2.cloudflarestorage.com"
+        s3 = boto3.client(
+            "s3",
+            endpoint_url=endpoint,
+            aws_access_key_id=cfg.access_key_id,
+            aws_secret_access_key=cfg.secret_access_key,
+            region_name="auto",
+        )
+        extra = {"ContentType": content_type} if content_type else {}
+        s3.upload_file(str(local_path), cfg.bucket_name, r2_key, ExtraArgs=extra)
+        public_url = f"{cfg.public_base_url.rstrip('/')}/{r2_key}"
+        logger.info(f"R2 upload (sync) done: {r2_key} → {public_url} ({local_path.stat().st_size} bytes)")
+        return public_url
+
     # ------------------------------------------------------------------
     # Internal worker
     # ------------------------------------------------------------------
@@ -187,8 +218,14 @@ class R2UploadService(BaseService):
                     session.commit()
             return
 
-        # Apply QR overlay to processed image if enabled
-        if cfg.qr_overlay_enabled:
+        # Apply QR overlay to processed image if enabled — only for static images.
+        # Video / animated formats can't be opened by PIL the same way; PIL raises
+        # UnidentifiedImageError for .mp4/.webm and stripping animation from .gif
+        # would silently break the result. Skip those.
+        _OVERLAY_OK_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+        if cfg.qr_overlay_enabled and processed_path.suffix.lower() not in _OVERLAY_OK_SUFFIXES:
+            logger.info(f"QR overlay skipped for {mediaitem_id}: {processed_path.suffix} is not a static image")
+        elif cfg.qr_overlay_enabled:
             try:
                 _apply_qr_overlay(processed_path, public_url, cfg)
                 logger.info(f"QR overlay applied to {processed_path}")
@@ -226,18 +263,11 @@ class R2UploadService(BaseService):
                 record.public_url = public_url
                 session.commit()
 
-        # Record pending QR for frontend polling
-        self.set_qr_trigger(str(mediaitem_id))
-        logger.info(f"QrTrigger pending set for {mediaitem_id}")
-
-        # Also fire SSE (best-effort)
-        try:
-            from ..services.sse import sse_service
-            from ..services.sse.sse_ import SseEventQrTrigger
-
-            sse_service.dispatch_event(SseEventQrTrigger(mediaitem_id=str(mediaitem_id)))
-        except Exception as exc:
-            logger.warning(f"Failed to dispatch QrTrigger SSE: {exc}")
+        # NOTE: We intentionally do NOT auto-trigger the QR popup after upload completes.
+        # The customer should see the QR code only when they explicitly tap the "QR Code"
+        # share button in the item presenter — auto-popup was disruptive after capture.
+        # Manual triggers from share.py still set_qr_trigger / dispatch SSE as needed.
+        logger.info(f"R2 upload complete for {mediaitem_id}; QR auto-trigger suppressed")
 
     @staticmethod
     def _content_type(ext: str) -> str:

@@ -25,8 +25,13 @@ _PRINTER_SETUP_INDEX = _WEB_PATH / "printer-setup" / "index.html"
 _VOUCHER_ADMIN_INDEX = _WEB_PATH / "voucher-admin" / "index.html"
 _CAMERA_SETTINGS_INDEX = _WEB_PATH / "camera-settings" / "index.html"
 _PROCESSING_SETTINGS_INDEX = _WEB_PATH / "processing-settings" / "index.html"
+_ONLINE_GALLERY_INDEX = _WEB_PATH / "online-gallery" / "index.html"
 _GROUP_MANAGER_INDEX = _WEB_PATH / "group-manager" / "index.html"
 _SHARE_SETTINGS_INDEX = _WEB_PATH / "share-settings" / "index.html"
+_ANALYTICS_INDEX = _WEB_PATH / "analytics" / "index.html"
+_CARD_EDITOR_INDEX = _WEB_PATH / "card-editor" / "index.html"
+_EVENT_MODE_INDEX = _WEB_PATH / "event-mode" / "index.html"
+_GENERAL_SETTINGS_INDEX = _WEB_PATH / "general-settings" / "index.html"
 
 _ITEMPRESENTER_CSS = """<style>
 /* ── Item presenter: fit portrait/strip images within viewport ── */
@@ -90,6 +95,70 @@ _ITEMPRESENTER_CSS = """<style>
   if(document.body)_start();
   else document.addEventListener('DOMContentLoaded',_start);
 })();
+</script>
+<script>
+/* Gallery video thumbnail fix:
+   Vue SPA renders gallery thumbnails using <video src="/media/thumbnail/...">,
+   but the backend returns a JPG frame for video items. The <video> element
+   can't render an image, so the thumbnail appears empty. Replace such
+   <video> elements with <img> using object-fit:contain (fit-to-box). */
+(function(){
+  function _isThumbSrc(s){ return /\\/media\\/thumbnail\\//.test(s||''); }
+  function _fix(v){
+    if(v._pbThumbFixed) return;
+    var src = v.getAttribute('src') || v.currentSrc || '';
+    if(!_isThumbSrc(src)) return;
+    v._pbThumbFixed = true;
+    try{ v.pause(); }catch(e){}
+    var img = document.createElement('img');
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.className = v.className || '';
+    /* Match the original <video> element's layout exactly so we don't disturb the
+       parent grid/flex. Vue renders thumbnails inside an absolute-positioned
+       wrapper with padding-bottom for aspect ratio; over-styling here breaks it.
+       Just keep width/height/object-fit and let the parent control positioning. */
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;'
+      + 'object-position:50% 50%;display:block;background:#0a0a0f;border-radius:inherit;';
+    img.onerror = function(){ img.style.opacity = '0.2'; };
+    if(v.parentNode) v.parentNode.replaceChild(img, v);
+  }
+  function _scan(root){
+    if(!root||!root.querySelectorAll) return;
+    var vs = root.querySelectorAll('video');
+    for(var i=0;i<vs.length;i++){
+      var src = vs[i].getAttribute('src') || '';
+      if(_isThumbSrc(src)) _fix(vs[i]);
+    }
+  }
+  function _start(){
+    _scan(document);
+    var obs = new MutationObserver(function(muts){
+      for(var i=0;i<muts.length;i++){
+        var m = muts[i];
+        for(var j=0;j<m.addedNodes.length;j++){
+          var n = m.addedNodes[j];
+          if(n.nodeType !== 1) continue;
+          if(n.tagName === 'VIDEO'){
+            var s = n.getAttribute('src') || '';
+            if(_isThumbSrc(s)) _fix(n);
+          } else {
+            _scan(n);
+          }
+        }
+        /* attribute changes (Vue may swap src in-place) */
+        if(m.type === 'attributes' && m.attributeName === 'src' && m.target && m.target.tagName === 'VIDEO'){
+          var s2 = m.target.getAttribute('src') || '';
+          if(_isThumbSrc(s2)) _fix(m.target);
+        }
+      }
+    });
+    obs.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['src']});
+  }
+  if(document.body) _start();
+  else document.addEventListener('DOMContentLoaded', _start);
+})();
 </script>"""
 
 _FRAME_SELECTOR_SCRIPT = """<script>
@@ -123,20 +192,33 @@ _FRAME_SELECTOR_SCRIPT = """<script>
   }
   window._pbFireAction=_fireAction;
 
-  function _makeSvg(slots,cw,ch){
-    if(!slots||!slots.length)return null;
-    var scale=Math.min(100/cw,100/ch);
-    var rects=slots.map(function(s){
-      var x=(s.pos_x*scale).toFixed(1),y=(s.pos_y*scale).toFixed(1);
-      var w=(s.width*scale).toFixed(1),h=(s.height*scale).toFixed(1);
-      var fill=s.predefined_image?'rgba(255,255,255,0.08)':'rgba(124,58,237,0.35)';
-      var stroke=s.predefined_image?'rgba(255,255,255,0.15)':'rgba(167,139,250,0.8)';
-      return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h
-        +'" rx="2" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.5"/>';
-    }).join('');
-    var sw=(cw*scale).toFixed(1),sh=(ch*scale).toFixed(1);
-    return '<svg viewBox="0 0 '+sw+' '+sh+'" xmlns="http://www.w3.org/2000/svg" '
-      +'style="width:100%;height:100%;border-radius:8px;background:rgba(0,0,0,0.3)">'+rects+'</svg>';
+  var _SC=[
+    {f:'rgba(239,68,68,0.3)',s:'#ef4444'},{f:'rgba(234,179,8,0.3)',s:'#eab308'},
+    {f:'rgba(34,197,94,0.3)',s:'#22c55e'},{f:'rgba(59,130,246,0.3)',s:'#3b82f6'},
+    {f:'rgba(168,85,247,0.3)',s:'#a855f7'},{f:'rgba(249,115,22,0.3)',s:'#f97316'},
+    {f:'rgba(20,184,166,0.3)',s:'#14b8a6'},{f:'rgba(236,72,153,0.3)',s:'#ec4899'}
+  ];
+  function _makeSvg(slots,cw,ch,bgColor,frameUrl){
+    if(!cw||!ch)return null;
+    var sw=Math.max(cw,ch)/120,rx=Math.max(cw,ch)/150,pn=0,p=[];
+    p.push('<rect x="0" y="0" width="'+cw+'" height="'+ch+'" fill="'+(bgColor||'#1a1a2e')+'"/>');
+    (slots||[]).forEach(function(s){
+      if(s.predefined_image){
+        p.push('<rect x="'+s.pos_x+'" y="'+s.pos_y+'" width="'+s.width+'" height="'+s.height
+          +'" rx="'+rx.toFixed(1)+'" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.15)" stroke-width="'+sw.toFixed(1)+'"/>');
+      } else {
+        var col=_SC[pn%_SC.length];pn++;
+        var fs=(Math.min(s.width,s.height)*0.28).toFixed(1);
+        p.push('<rect x="'+s.pos_x+'" y="'+s.pos_y+'" width="'+s.width+'" height="'+s.height
+          +'" rx="'+rx.toFixed(1)+'" fill="'+col.f+'" stroke="'+col.s+'" stroke-width="'+sw.toFixed(1)+'"/>');
+        p.push('<text x="'+(s.pos_x+s.width/2)+'" y="'+(s.pos_y+s.height/2)
+          +'" text-anchor="middle" dominant-baseline="central" fill="'+col.s
+          +'" font-size="'+fs+'" font-weight="800" font-family="system-ui,sans-serif">'+pn+'</text>');
+      }
+    });
+    if(frameUrl)p.push('<image href="'+frameUrl+'" x="0" y="0" width="'+cw+'" height="'+ch+'" preserveAspectRatio="none"/>');
+    return '<svg viewBox="0 0 '+cw+' '+ch+'" preserveAspectRatio="xMidYMid meet" '
+      +'xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;">'+p.join('')+'</svg>';
   }
 
   function _buildCard(opt,actionType,onSelect){
@@ -272,7 +354,7 @@ _FRAME_SELECTOR_SCRIPT = """<script>
         var anyVisible=false;
         cards.forEach(function(c){
           var cg=(c.dataset.group||'').trim();
-          var show=(group==='__all__')||!cg||(cg===group);
+          var show=(group==='__all__')||(cg===group);
           c.style.display=show?'':'none';
           if(show)anyVisible=true;
         });
@@ -415,28 +497,14 @@ _FRAME_SELECTOR_SCRIPT = """<script>
       if(!pv)return;
       pv.innerHTML='';
       var wrap=document.createElement('div');
-      var _cw=actionType==='collage'&&opt.canvas_width?opt.canvas_width:1920;
-      var _ch=actionType==='collage'&&opt.canvas_height?opt.canvas_height:1080;
-      wrap.style.cssText='position:relative;overflow:hidden;max-width:360px;width:100%;'
-        +'aspect-ratio:'+_cw+'/'+_ch+';max-height:80%;';
-
-      if(actionType==='collage'&&opt.slots&&opt.slots.length){
-        var svgStr=_makeSvg(opt.slots,opt.canvas_width||1920,opt.canvas_height||1080);
-        if(svgStr)wrap.innerHTML=svgStr;
-      } else {
-        var previewIcon=document.createElement('div');
-        previewIcon.style.cssText='width:100%;aspect-ratio:4/3;background:rgba(255,255,255,0.05);'
-          +'border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:64px;';
-        previewIcon.textContent='\\uD83D\\uDCF7';
-        wrap.appendChild(previewIcon);
-      }
-      if(opt.frame_url){
-        var fimg=document.createElement('img');
-        fimg.src=opt.frame_url;
-        fimg.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;';
-        fimg.onerror=function(){fimg.style.display='none';};
-        wrap.style.position='relative';
-        wrap.appendChild(fimg);
+      var _cw=opt.canvas_width||1920;
+      var _ch=opt.canvas_height||1080;
+      wrap.style.cssText='width:100%;height:100%;overflow:hidden;border-radius:12px;';
+      var svgStr=_makeSvg(opt.slots,_cw,_ch,opt.bg_color,opt.frame_url);
+      if(svgStr){wrap.innerHTML=svgStr;}
+      else{
+        wrap.style.cssText+='background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:64px;';
+        wrap.textContent='\\uD83D\\uDCF7';
       }
       pv.appendChild(wrap);
     }
@@ -446,13 +514,6 @@ _FRAME_SELECTOR_SCRIPT = """<script>
       if(!sec.opts||!sec.opts.length)return;
       var secWrap=document.createElement('div');
       secWrap.className='__pb_sec_wrap__';
-      var secLabel=document.createElement('div');
-      secLabel.style.cssText='color:rgba(255,255,255,0.4);font-size:10px;font-weight:700;'
-        +'text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;margin-top:10px;';
-      secLabel.textContent=(sec.type==='image'?'\\uD83D\\uDCF7':
-        '\\uD83D\\uDDBC\\uFE0F')+' '+sec.label;
-      secWrap.appendChild(secLabel);
-
       var grid=document.createElement('div');
       grid.style.cssText='display:grid;grid-template-columns:repeat(2,1fr);gap:8px;';
 
@@ -464,28 +525,20 @@ _FRAME_SELECTOR_SCRIPT = """<script>
           +'border-radius:12px;padding:8px;cursor:pointer;transition:all 0.15s;overflow:hidden;';
 
         var thumb=document.createElement('div');
-        var _tw=sec.type==='collage'&&opt.canvas_width?opt.canvas_width:3;
-        var _th=sec.type==='collage'&&opt.canvas_height?opt.canvas_height:4;
-        thumb.style.cssText='width:100%;aspect-ratio:'+_tw+'/'+_th+';border-radius:8px;background:rgba(0,0,0,0.35);'
-          +'position:relative;overflow:hidden;margin-bottom:6px;max-height:160px;';
+        var _cw=opt.canvas_width||(sec.type==='collage'?1920:3);
+        var _ch=opt.canvas_height||(sec.type==='collage'?1080:4);
+        // Square thumbnail (xMidYMid meet inside SVG letterboxes the content)
+        thumb.style.cssText='width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;margin-bottom:6px;';
 
-        // SVG preview for collage
-        if(sec.type==='collage'&&opt.slots&&opt.slots.length){
-          var svgH=_makeSvg(opt.slots,opt.canvas_width||1920,opt.canvas_height||1080);
-          if(svgH)thumb.innerHTML=svgH;
-        }
-        if(!thumb.innerHTML){
+        // SVG preview — colored numbered slots, bg_color, frame overlay inside SVG
+        var svgH=_makeSvg(opt.slots,_cw,_ch,opt.bg_color,opt.frame_url);
+        if(svgH){thumb.innerHTML=svgH;}
+        else{
           var tic=document.createElement('div');
-          tic.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;';
+          tic.style.cssText='width:100%;height:100%;display:flex;align-items:center;justify-content:center;'
+            +'font-size:24px;background:rgba(0,0,0,0.35);';
           tic.textContent=sec.type==='collage'?'\\uD83D\\uDDBC\\uFE0F':'\\uD83D\\uDCF7';
           thumb.appendChild(tic);
-        }
-        if(opt.frame_url){
-          var tfi=document.createElement('img');
-          tfi.src=opt.frame_url;
-          tfi.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;';
-          tfi.onerror=function(){tfi.style.display='none';};
-          thumb.appendChild(tfi);
         }
         card.appendChild(thumb);
 
@@ -532,7 +585,6 @@ _FRAME_SELECTOR_SCRIPT = """<script>
   // Pure render function — shows unified modal, calls onSelect(opt, actionType) on pick
   function _renderUnifiedModal(imgOpts,colOpts,onSelect){
     var sections=[];
-    if(imgOpts.length>0)sections.push({label:'Foto',type:'image',opts:imgOpts});
     if(colOpts.length>0)sections.push({label:'Kolase',type:'collage',opts:colOpts});
     _renderPickerLayout(sections,onSelect);
   }
@@ -647,6 +699,304 @@ _FRAME_SELECTOR_SCRIPT = """<script>
   window.EventSource.CONNECTING=window._NativeEventSource.CONNECTING;
   window.EventSource.OPEN=window._NativeEventSource.OPEN;
   window.EventSource.CLOSED=window._NativeEventSource.CLOSED;
+})();
+</script>"""
+
+
+_TUTORIAL_SCRIPT = """<script>
+(function(){
+  // Capture frame-selector-wrapped XHR/fetch (runs after _FRAME_SELECTOR_SCRIPT)
+  var _txo=XMLHttpRequest.prototype.open;
+  var _txs=XMLHttpRequest.prototype.send;
+  var _tof=(typeof window.fetch==='function')?window.fetch:null;
+
+  var _tutRe=/\/api\/actions\/(\w+)\/0(\?.*)?$/;
+  var _needsPicker=['image','collage'];
+  var _tutOpen=false;
+  var _tutFeatures=[];
+  var _tutUi={};
+
+  var _tutSteps={
+    image:[
+      {title:'Pilih Frame',text:'Pilih layout foto yang kamu inginkan dari koleksi yang tersedia.'},
+      {title:'Posisikan Diri',text:'Berdiri di depan kamera dan ikuti panduan posisi pada layar.'},
+      {title:'Ambil Foto',text:'Senyum dan tekan tombol untuk mengabadikan momen terbaikmu.'}
+    ],
+    collage:[
+      {title:'Pilih Layout',text:'Pilih susunan kolase yang kamu inginkan dari berbagai pilihan.'},
+      {title:'Ambil Beberapa Foto',text:'Setiap slot kolase diambil satu per satu secara otomatis.'},
+      {title:'Kolase Selesai',text:'Semua foto digabungkan menjadi satu kolase indah siap unduh.'}
+    ],
+    animation:[
+      {title:'Berekspresi Berbeda',text:'Ganti ekspresi atau pose setiap jepret agar animasi hidup.'},
+      {title:'Beberapa Jepretan',text:'Beberapa foto diambil berurutan untuk membentuk animasi.'},
+      {title:'GIF Siap',text:'Foto-foto digabung menjadi animasi GIF seru yang bisa dibagikan.'}
+    ],
+    video:[
+      {title:'Siapkan Diri',text:'Berdiri di depan kamera dan bersiap untuk direkam.'},
+      {title:'Rekaman Singkat',text:'Video pendek direkam otomatis, tidak perlu menekan apa pun.'},
+      {title:'Boomerang Siap',text:'Video diputar maju-mundur menghasilkan efek boomerang yang seru.'}
+    ],
+    livemode:[
+      {title:'Mode Rekam',text:'Kamera merekam video panjang selama sesi foto berlangsung.'},
+      {title:'Sesi Terekam',text:'Seluruh momen foto kamu terekam sebagai kenangan video.'},
+      {title:'Video Siap',text:'Video sesi tersedia di galeri untuk diunduh atau dibagikan.'}
+    ]
+  };
+  var _defSteps=[
+    {title:'Siapkan Diri',text:'Berdiri di depan kamera dan bersiap untuk berfoto.'},
+    {title:'Ikuti Panduan',text:'Ikuti petunjuk di layar untuk mendapatkan hasil terbaik.'},
+    {title:'Hasil Siap',text:'Foto tersedia di galeri untuk diunduh atau dicetak.'}
+  ];
+
+  // Load config once to pick up learn_media_path and action labels/icons
+  try{
+    fetch('/api/config').then(function(r){return r.json();}).then(function(cfg){
+      if(cfg&&cfg.xendit&&cfg.xendit.features)_tutFeatures=cfg.xendit.features||[];
+      if(cfg&&cfg.uisettings)_tutUi=cfg.uisettings||{};
+    }).catch(function(){});
+  }catch(e){}
+
+  function _featureForAction(act){
+    for(var i=0;i<_tutFeatures.length;i++){
+      var f=_tutFeatures[i];
+      var id=(f.id||'').toLowerCase();
+      if(id===act||id.indexOf(act)!==-1)return f;
+    }
+    return null;
+  }
+
+  function _getTutData(act){
+    var f=_featureForAction(act);
+    var steps=_tutSteps[act]||_defSteps;
+    var icon=({image:'📷',collage:'🗂️',animation:'🎞️',video:'🎬',flipbook:'📖',multicamera:'👁️',livemode:'📹'})[act]||'📷';
+    var title=({image:'Foto',collage:'Kolase',animation:'Animasi',video:'Boomerang',flipbook:'Flipbook',multicamera:'Wigglegram',livemode:'Live Video'})[act]||act;
+    var sub='',mediaSrc='';
+    var iconKey='action_icon_'+act,labelKey='action_label_'+act,mediaKey=act+'_learn_media';
+    if(_tutUi[iconKey])icon=_tutUi[iconKey];
+    if(_tutUi[labelKey])title=_tutUi[labelKey];
+    if(_tutUi[mediaKey])mediaSrc=_tutUi[mediaKey];
+    if(f){if(f.icon)icon=f.icon;if(f.name)title=f.name;if(f.description)sub=f.description;if(f.learn_media_path)mediaSrc=f.learn_media_path;}
+    return{icon:icon,title:title,sub:sub,mediaSrc:mediaSrc,steps:steps};
+  }
+
+  function _showStartOverlay(label,onFire){
+    var so=document.createElement('div');
+    so.style.cssText='position:fixed;inset:0;z-index:2147483641;overflow:hidden;font-family:sans-serif;';
+    var cam=document.createElement('img');
+    cam.src='/api/aquisition/stream.mjpg';
+    cam.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
+    cam.onerror=function(){cam.style.display='none';so.style.background='#000';};
+    so.appendChild(cam);
+    var vig=document.createElement('div');
+    vig.style.cssText='position:absolute;inset:0;background:rgba(0,0,0,0.45);';
+    so.appendChild(vig);
+    var cnt=document.createElement('div');
+    cnt.style.cssText='position:relative;z-index:1;display:flex;flex-direction:column;'
+      +'align-items:center;justify-content:center;height:100%;gap:20px;';
+    var lbl=document.createElement('div');
+    lbl.style.cssText='font-size:18px;color:rgba(255,255,255,0.75);font-weight:600;'
+      +'background:rgba(0,0,0,0.4);padding:8px 20px;border-radius:100px;';
+    lbl.textContent=label||'';
+    var btnS=document.createElement('button');
+    btnS.textContent='Mulai Sekarang ▶';
+    btnS.style.cssText='background:linear-gradient(135deg,#7c3aed,#2563eb);'
+      +'color:#fff;border:none;border-radius:16px;padding:20px 64px;font-size:22px;'
+      +'font-weight:800;cursor:pointer;letter-spacing:0.3px;'
+      +'box-shadow:0 8px 40px rgba(124,58,237,0.6);transition:opacity 0.15s,transform 0.1s;';
+    btnS.addEventListener('mouseover',function(){btnS.style.opacity='0.9';btnS.style.transform='scale(1.03)';});
+    btnS.addEventListener('mouseout',function(){btnS.style.opacity='1';btnS.style.transform='';});
+    var btnB=document.createElement('button');
+    btnB.textContent='← Kembali';
+    btnB.style.cssText='background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.7);'
+      +'border:1.5px solid rgba(255,255,255,0.2);border-radius:12px;padding:12px 32px;font-size:15px;'
+      +'font-weight:700;cursor:pointer;letter-spacing:0.2px;transition:background 0.15s,color 0.15s,border-color 0.15s;';
+    btnB.addEventListener('mouseover',function(){btnB.style.background='rgba(255,255,255,0.2)';btnB.style.color='#fff';btnB.style.borderColor='rgba(255,255,255,0.4)';});
+    btnB.addEventListener('mouseout',function(){btnB.style.background='rgba(255,255,255,0.1)';btnB.style.color='rgba(255,255,255,0.7)';btnB.style.borderColor='rgba(255,255,255,0.2)';});
+    var autoT=setTimeout(function(){if(so.parentNode){so.remove();onFire();}},60000);
+    btnS.addEventListener('click',function(){clearTimeout(autoT);so.remove();onFire();});
+    btnB.addEventListener('click',function(){clearTimeout(autoT);so.remove();});
+    cnt.appendChild(lbl);cnt.appendChild(btnS);cnt.appendChild(btnB);
+    so.appendChild(cnt);document.body.appendChild(so);
+  }
+
+  function _showTutorial(act,onContinue){
+    if(_tutOpen)return;
+    _tutOpen=true;
+    var d=_getTutData(act);
+
+    var ov=document.createElement('div');
+    ov.id='__pb_tutorial__';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147483639;display:flex;font-family:sans-serif;'
+      +'background:linear-gradient(135deg,#0d0d1a 0%,#1a1030 50%,#0d1a2e 100%);overflow:hidden;';
+
+    var b1=document.createElement('div');
+    b1.style.cssText='position:absolute;width:500px;height:500px;border-radius:50%;background:#3b0764;'
+      +'filter:blur(80px);opacity:0.25;top:-150px;left:-150px;pointer-events:none;';
+    var b2=document.createElement('div');
+    b2.style.cssText='position:absolute;width:400px;height:400px;border-radius:50%;background:#1e3a8a;'
+      +'filter:blur(80px);opacity:0.25;bottom:-100px;right:-100px;pointer-events:none;';
+    ov.appendChild(b1);ov.appendChild(b2);
+
+    // LEFT: visual/media
+    var lc=document.createElement('div');
+    lc.style.cssText='width:42%;display:flex;flex-direction:column;align-items:center;justify-content:center;'
+      +'padding:48px 24px 48px 48px;gap:24px;position:relative;z-index:1;';
+
+    if(d.mediaSrc){
+      var ext=(d.mediaSrc.split('.').pop()||'').toLowerCase();
+      var isVid=['mp4','webm','mov','ogg'].indexOf(ext)!==-1;
+      var ms=document.createElement('div');
+      ms.style.cssText='width:100%;flex:1;min-height:0;border-radius:16px;overflow:hidden;'
+        +'background:rgba(0,0,0,0.12);border:1.5px solid rgba(255,255,255,0.07);display:flex;align-items:stretch;';
+      var me;
+      if(isVid){
+        me=document.createElement('video');
+        me.src='/'+d.mediaSrc;me.autoplay=true;me.loop=true;me.muted=true;
+        me.setAttribute('playsinline','');
+        me.style.cssText='width:100%;height:100%;object-fit:contain;display:block;';
+      }else{
+        me=document.createElement('img');
+        me.src='/'+d.mediaSrc;
+        me.style.cssText='width:100%;height:100%;object-fit:contain;display:block;';
+        me.onerror=function(){
+          ms.style.display='none';lc.style.alignItems='center';lc.style.justifyContent='center';
+          var ic=document.createElement('div');ic.style.cssText='font-size:clamp(60px,12vw,90px);opacity:0.45;';
+          ic.textContent=d.icon;lc.insertBefore(ic,lc.firstChild);
+        };
+      }
+      ms.appendChild(me);
+      lc.style.alignItems='stretch';lc.style.justifyContent='flex-start';
+      lc.appendChild(ms);
+    }else{
+      var ic=document.createElement('div');
+      ic.style.cssText='font-size:clamp(60px,12vw,90px);opacity:0.45;';
+      ic.textContent=d.icon;lc.appendChild(ic);
+    }
+    ov.appendChild(lc);
+
+    // RIGHT: content
+    var rc=document.createElement('div');
+    rc.style.cssText='flex:1;display:flex;flex-direction:column;justify-content:center;'
+      +'padding:48px 48px 48px 24px;position:relative;z-index:1;overflow-y:auto;';
+
+    var ew=document.createElement('div');
+    ew.style.cssText='display:inline-flex;align-items:center;gap:7px;background:rgba(124,58,237,0.12);'
+      +'border:1px solid rgba(124,58,237,0.35);border-radius:100px;padding:5px 14px;font-size:12px;'
+      +'font-weight:700;color:#a78bfa;letter-spacing:0.5px;margin-bottom:16px;align-self:flex-start;';
+    ew.textContent='Tutorial';rc.appendChild(ew);
+
+    var te=document.createElement('div');
+    te.style.cssText='font-size:clamp(22px,4vw,34px);font-weight:800;color:#fff;'
+      +'letter-spacing:-0.5px;line-height:1.15;';
+    te.textContent=d.title;rc.appendChild(te);
+
+    if(d.sub){
+      var se=document.createElement('div');
+      se.style.cssText='font-size:14px;color:rgba(255,255,255,0.5);margin-top:8px;margin-bottom:24px;line-height:1.5;';
+      se.textContent=d.sub;rc.appendChild(se);
+    }else{te.style.marginBottom='24px';}
+
+    var sw=document.createElement('div');
+    sw.style.cssText='display:flex;flex-direction:column;gap:10px;margin-bottom:28px;';
+    d.steps.forEach(function(s,i){
+      var st=document.createElement('div');
+      st.style.cssText='display:flex;align-items:flex-start;gap:12px;background:rgba(255,255,255,0.04);'
+        +'border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:13px 15px;';
+      var sn=document.createElement('div');
+      sn.style.cssText='flex-shrink:0;width:28px;height:28px;background:linear-gradient(135deg,#7c3aed,#2563eb);'
+        +'border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;margin-top:1px;';
+      sn.textContent=String(i+1);
+      var sb=document.createElement('div');
+      var stitle=document.createElement('div');
+      stitle.style.cssText='font-size:13px;font-weight:700;color:#fff;margin-bottom:2px;';
+      stitle.textContent=s.title;
+      var stext=document.createElement('div');
+      stext.style.cssText='font-size:12px;color:rgba(255,255,255,0.5);line-height:1.45;';
+      stext.textContent=s.text;
+      sb.appendChild(stitle);sb.appendChild(stext);
+      st.appendChild(sn);st.appendChild(sb);sw.appendChild(st);
+    });
+    rc.appendChild(sw);
+
+    var br=document.createElement('div');
+    br.style.cssText='display:flex;flex-direction:column;gap:10px;';
+
+    var bc=document.createElement('button');
+    bc.textContent=(_needsPicker.indexOf(act)!==-1)?'Pilih Layout →':'Mulai →';
+    bc.style.cssText='background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:none;'
+      +'border-radius:14px;padding:15px;font-size:15px;font-weight:800;cursor:pointer;'
+      +'letter-spacing:0.2px;box-shadow:0 6px 28px rgba(124,58,237,0.45);transition:opacity 0.15s;';
+    bc.addEventListener('mouseover',function(){bc.style.opacity='0.88';});
+    bc.addEventListener('mouseout',function(){bc.style.opacity='1';});
+    bc.addEventListener('click',function(){
+      ov.remove();_tutOpen=false;
+      if(_needsPicker.indexOf(act)!==-1){onContinue();}
+      else{_showStartOverlay(d.title,onContinue);}
+    });
+
+    var bk=document.createElement('button');
+    bk.textContent='Kembali';
+    bk.style.cssText='background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.5);'
+      +'border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px;'
+      +'font-size:13px;font-weight:600;cursor:pointer;transition:background 0.15s,color 0.15s;';
+    bk.addEventListener('mouseover',function(){bk.style.background='rgba(255,255,255,0.1)';bk.style.color='rgba(255,255,255,0.8)';});
+    bk.addEventListener('mouseout',function(){bk.style.background='rgba(255,255,255,0.05)';bk.style.color='rgba(255,255,255,0.5)';});
+    bk.addEventListener('click',function(){ov.remove();_tutOpen=false;});
+
+    br.appendChild(bc);br.appendChild(bk);rc.appendChild(br);
+    ov.appendChild(rc);
+    document.body.appendChild(ov);
+  }
+
+  // XHR intercept — outermost layer (wraps frame selector's overrides)
+  XMLHttpRequest.prototype.open=function(method,url){
+    var m=_tutRe.exec(url);
+    if(method.toUpperCase()==='GET'&&m){this._tutAct=m[1];}
+    return _txo.apply(this,arguments);
+  };
+  XMLHttpRequest.prototype.send=function(body){
+    var self=this;
+    if(self._tutAct){
+      var act=self._tutAct;
+      delete self._tutAct;
+      _showTutorial(act,function(){
+        if(_needsPicker.indexOf(act)!==-1){
+          // Pass to frame selector: create new XHR and call frame-selector's open+send
+          var r=new XMLHttpRequest();
+          _txo.call(r,'GET','/api/actions/'+act+'/0');
+          _txs.call(r,null);
+        }else{
+          window._pbFireAction(act,0);
+        }
+      });
+      return;
+    }
+    return _txs.apply(this,arguments);
+  };
+
+  // fetch intercept
+  if(_tof){
+    window.fetch=function(input,init){
+      var url=typeof input==='string'?input:(input&&input.url?input.url:'');
+      var m=_tutRe.exec(url);
+      var method=(init&&init.method?init.method:'GET').toUpperCase();
+      if(m&&method==='GET'){
+        var act=m[1];
+        return new Promise(function(resolve,reject){
+          _showTutorial(act,function(){
+            if(_needsPicker.indexOf(act)!==-1){
+              _tof.call(window,'/api/actions/'+act+'/0',init).then(resolve).catch(reject);
+            }else{
+              window._pbFireAction(act,0);
+              resolve(new Response('{}',{status:200}));
+            }
+          });
+        });
+      }
+      return _tof.apply(this,arguments);
+    };
+  }
 })();
 </script>"""
 
@@ -1478,6 +1828,7 @@ _RESULT_THUMBS_SCRIPT = """<script>
     items.forEach(function(item,i){
       var isVideo=(item.ext==='mp4'||item.ext==='webm'||item.type==='video'||item.type==='multicamera');
       var wrap=document.createElement('div');
+      wrap.setAttribute('data-pb-item-id',item.id||'');
       wrap.style.cssText='width:72px;height:72px;border-radius:10px;overflow:hidden;'
         +'border:2px solid rgba(255,255,255,0.2);cursor:pointer;position:relative;'
         +'background:#111;box-shadow:0 4px 16px rgba(0,0,0,0.5);'
@@ -1515,9 +1866,17 @@ _RESULT_THUMBS_SCRIPT = """<script>
     if(!_strip||!items||!items.length)return;
     items=_filterStripItems(items);
     if(!items.length)return;
+    /* Build set of existing item IDs already in the strip to skip duplicates */
+    var existing={};
+    var existingWraps=_strip.querySelectorAll('[data-pb-item-id]');
+    for(var k=0;k<existingWraps.length;k++){
+      existing[existingWraps[k].getAttribute('data-pb-item-id')]=true;
+    }
     items.forEach(function(item,i){
+      if(item&&item.id&&existing[item.id])return;
       var isVideo=(item.ext==='mp4'||item.ext==='webm'||item.type==='video');
       var wrap=document.createElement('div');
+      wrap.setAttribute('data-pb-item-id',item.id||'');
       wrap.style.cssText='width:72px;height:72px;border-radius:10px;overflow:hidden;'
         +'border:2px solid rgba(124,58,237,0.6);cursor:pointer;position:relative;'
         +'background:#111;box-shadow:0 4px 16px rgba(0,0,0,0.5);flex-shrink:0;';
@@ -1573,11 +1932,20 @@ _RESULT_THUMBS_SCRIPT = """<script>
         // Only replace when spinner exists (_liveLoadingWrap!=null); user-triggered video goes to _showStrip below
         if(isAutoVideo&&_strip&&_liveLoadingWrap){
           _replaceLiveLoading(items);
+        } else if(isAutoVideo&&_strip){
+          // Strip already exists from main job (user took longer to confirm review than
+          // boomerang took to finish — placeholder was never added). Just append the
+          // boomerang/livemode items rather than rebuilding the strip with only those.
+          _appendToStrip(items);
         } else if(_retakeAction){
           // Full retake: fire new action. Keep _retakeAction set so
           // EventSource proxy stays blocking until counting arrives.
           var _ra=_retakeAction;
           if(window._pbFireAction)window._pbFireAction(_ra.type,_ra.idx);
+        } else if(isAutoVideo){
+          // Auto-video finished but no strip yet (main job still pending or aborted).
+          // Don't clobber anything — main job will create the strip when it finishes.
+          /* skip */
         } else if(!window._pbRetaking){
           // Normal finish: show strip
           _hidePrintPreview();
@@ -1629,6 +1997,68 @@ def ui_private_css():
         return Response("/* placeholder. create private.css in userdata folder to customize css */", headers=headers)
     else:
         return FileResponse(path=path, headers=headers)
+
+
+def _make_print_confirm_script(action_index: int = 1) -> str:
+    """Return JS that intercepts the Print Copies share call and shows a confirm() dialog
+    instead of direct-printing. Used when print_payment_enabled=false (e.g. Event Mode) to
+    avoid accidental print triggers from misclicks."""
+    return f"""<script>
+(function(){{
+  var _aidx={action_index};
+  var _shareRe=new RegExp('/api/share/actions/([0-9a-f\\\\-]+)/'+_aidx+'(\\\\?.*)?$');
+  var _blocked=false;
+  console.log('[PB-PRINT-CONFIRM] script loaded aidx='+_aidx);
+
+  var _xo=XMLHttpRequest.prototype.open;
+  var _xs=XMLHttpRequest.prototype.send;
+  var _of=window.fetch;
+
+  function _firePrint(mid){{
+    console.log('[PB-PRINT-CONFIRM] firing print mid='+mid);
+    _blocked=true;
+    var r=new XMLHttpRequest();
+    _xo.call(r,'POST','/api/share/actions/'+mid+'/'+_aidx);
+    r.setRequestHeader('Content-Type','application/json');
+    _xs.call(r,JSON.stringify({{copies:'1'}}));
+    setTimeout(function(){{_blocked=false;}},500);
+  }}
+
+  function _confirmAndFire(mid){{
+    if(confirm('Cetak foto ini sekarang?\\n\\nKlik OK untuk lanjut, Cancel untuk batal.')){{
+      _firePrint(mid);
+    }}
+  }}
+
+  XMLHttpRequest.prototype.open=function(method,url){{
+    this._pbM=method;this._pbU=url;
+    return _xo.apply(this,arguments);
+  }};
+  XMLHttpRequest.prototype.send=function(body){{
+    if(!_blocked&&this._pbM&&this._pbM.toUpperCase()==='POST'){{
+      var m=(this._pbU||'').match(_shareRe);
+      if(m){{
+        console.log('[PB-PRINT-CONFIRM] XHR intercepted mid='+m[1]);
+        _confirmAndFire(m[1]);
+        return;
+      }}
+    }}
+    return _xs.apply(this,arguments);
+  }};
+
+  window.fetch=function(url,opts){{
+    if(!_blocked&&typeof url==='string'&&opts&&(opts.method||'').toUpperCase()==='POST'){{
+      var m=url.match(_shareRe);
+      if(m){{
+        console.log('[PB-PRINT-CONFIRM] fetch intercepted mid='+m[1]);
+        _confirmAndFire(m[1]);
+        return Promise.resolve(new Response('{{}}',{{status:200}}));
+      }}
+    }}
+    return _of.apply(window,arguments);
+  }};
+}})();
+</script>"""
 
 
 def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_enabled: bool = False) -> str:
@@ -1923,23 +2353,23 @@ def index(request: Request):
     from ..appconfig import appconfig
     from ..services.session_service import session_service
 
-    _print_pay_script = (
-        _make_print_payment_script(appconfig.xendit.print_price_per_copy, 1, appconfig.xendit.dev_bypass_payment)
-        if appconfig.xendit.print_payment_enabled
-        else ""
-    )
+    # Mutually exclusive: pay-script if print payment enabled, otherwise confirm-script (avoid misclick).
+    if appconfig.xendit.print_payment_enabled:
+        _print_pay_script = _make_print_payment_script(appconfig.xendit.print_price_per_copy, 1, appconfig.xendit.dev_bypass_payment)
+    else:
+        _print_pay_script = _make_print_confirm_script(1)
 
     # Event mode — bypass all payment, serve SPA with auto-return script
     if appconfig.misc.event_mode:
         html = _SPA_INDEX.read_text(encoding="utf-8")
         event_script = _make_event_mode_script(appconfig.misc.event_mode_return_delay_seconds, appconfig.misc.event_mode_idle_timeout_seconds)
-        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + event_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + "</body>", 1)
+        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + event_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
         return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
     # If session paywall is not active, serve SPA directly with QR button injected
     if not (appconfig.xendit.enabled and appconfig.xendit.session_payment_enabled):
         html = _SPA_INDEX.read_text(encoding="utf-8")
-        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + "</body>", 1)
+        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
         return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
     session_token = request.cookies.get("pb_session", "")
@@ -1947,8 +2377,10 @@ def index(request: Request):
         remaining = session_service.get_remaining_seconds(session_token)
         return _serve_spa_with_timer(remaining)
 
-    # No valid session — show welcome page first
-    return FileResponse(path=_WELCOME_INDEX, headers={"Cache-Control": "no-store"})
+    # No valid session — show welcome page with quick-links injected
+    html = _WELCOME_INDEX.read_text(encoding="utf-8")
+    html = html.replace("</body>", _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})
 
 
 @static_router.get("/theme")
@@ -1960,13 +2392,14 @@ def theme_select(request: Request):
     if appconfig.misc.event_mode or not (appconfig.xendit.enabled and appconfig.xendit.session_payment_enabled):
         return FileResponse(path=_SPA_INDEX, headers={"Cache-Control": "no-cache"})
 
+    _NO_CACHE = {"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"}
     session_token = request.cookies.get("pb_session", "")
     if session_service.is_valid(session_token):
         # Already has a session — show theme selector
-        return FileResponse(path=_THEME_INDEX, headers={"Cache-Control": "no-store"})
+        return FileResponse(path=_THEME_INDEX, headers=_NO_CACHE)
 
     # No session yet — redirect back to start
-    return FileResponse(path=_WELCOME_INDEX, headers={"Cache-Control": "no-store"})
+    return FileResponse(path=_WELCOME_INDEX, headers=_NO_CACHE)
 
 
 @static_router.get("/select")
@@ -1985,6 +2418,417 @@ def select_feature(request: Request):
 
     return FileResponse(path=_SELECT_INDEX, headers={"Cache-Control": "no-store"})
 
+
+_AI_BUTTON_SCRIPT = """<script>
+(function(){
+  var _AI_KEY = 'pb_ai_profiles';
+  var _cfg = null;
+  var _injected = false;
+
+  /* ── Load config + profiles ── */
+  function _loadCfg(cb){
+    fetch('/api/config').then(function(r){return r.json();}).then(cb).catch(function(){});
+  }
+  function _loadProfiles(){
+    try{ return JSON.parse(localStorage.getItem(_AI_KEY)||'null') || _defaultProfiles(); }
+    catch(e){ return _defaultProfiles(); }
+  }
+  function _defaultProfiles(){
+    return [
+      {id:'p1',name:'Image Generator',enabled:true, type:'image_generator',provider:'replicate',model:'black-forest-labs/flux-schnell',description:'Buat gambar baru dari foto referensi.'},
+      {id:'p2',name:'Image to Video', enabled:false,type:'image_to_video', provider:'replicate',model:'stability-ai/stable-video-diffusion',description:'Ubah foto jadi video animasi singkat.'},
+    ];
+  }
+
+  /* ── Build the AI action button ── */
+  function _buildBtn(){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = '_pb_ai_action_btn';
+    // Match Quasar QBtn structure so it looks native
+    btn.className = 'q-btn q-btn-item non-selectable no-outline q-btn--rounded q-btn--actionable q-focusable q-hoverable no-caps action-button col-auto glass-effect bg-primary';
+    btn.style.cssText = 'background:color-mix(in srgb,#7c3aed 40%,transparent)!important;';
+    btn.innerHTML =
+      '<span class="q-focus-helper"></span>'
+      +'<span class="q-btn__content text-center col items-center q-anchor--skip justify-center row" style="flex-direction:column;gap:4px">'
+      +'<span style="font-size:5.5rem;line-height:1;display:block">🤖</span>'
+      +'<div style="font-size:1rem">AI</div>'
+      +'</span>';
+    btn.onclick = function(){ _openOverlay(); };
+    return btn;
+  }
+
+  /* ── Inject button ── */
+  function _inject(cfg){
+    if(_injected) return;
+    var ui = (cfg && cfg.uisettings) || {};
+    if(ui.show_action_ai === false) return;
+    var container = document.querySelector('.action-buttons');
+    if(!container) return;
+    if(document.getElementById('_pb_ai_action_btn')) return;
+    _injected = true;
+    container.appendChild(_buildBtn());
+  }
+
+  /* ── Overlay (profile picker) ── */
+  var _selectedProfile = null;
+
+  function _openOverlay(){
+    var ov = document.getElementById('_pb_ai_ov');
+    if(ov) { _renderProfiles(); ov.style.display='flex'; return; }
+    // Build overlay DOM
+    ov = document.createElement('div');
+    ov.id = '_pb_ai_ov';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;';
+    ov.innerHTML =
+      '<div style="background:#0d0d1a;border:1px solid rgba(139,92,246,.35);border-radius:22px;padding:28px 24px;width:100%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,.8)">'
+      +'<div style="font-size:20px;font-weight:800;margin-bottom:4px;background:linear-gradient(135deg,#c4b5fd,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">🤖 AI Generator</div>'
+      +'<div style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:18px">Pilih AI profile untuk mulai. Konfigurasi di Processing Settings → AI Features.</div>'
+      +'<div id="_pb_ai_profiles" style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px"></div>'
+      +'<div style="display:flex;gap:8px">'
+      +'<button id="_pb_ai_back" style="flex:0 0 auto;padding:11px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:none;color:rgba(255,255,255,.6);font-size:13px;font-weight:600;cursor:pointer">Batal</button>'
+      +'<button id="_pb_ai_start" style="flex:1;padding:12px;border-radius:10px;border:none;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(124,58,237,.4)">🚀 Mulai</button>'
+      +'</div>'
+      +'</div>';
+    document.body.appendChild(ov);
+    document.getElementById('_pb_ai_back').onclick = function(){ ov.style.display='none'; };
+    ov.addEventListener('click', function(e){ if(e.target===ov) ov.style.display='none'; });
+    document.getElementById('_pb_ai_start').onclick = _startSession;
+    _renderProfiles();
+  }
+
+  function _renderProfiles(){
+    var list = document.getElementById('_pb_ai_profiles');
+    if(!list) return;
+    list.innerHTML = '';
+    _selectedProfile = null;
+    var profiles = _loadProfiles();
+    var typeIcon = {image_generator:'🎨',image_to_video:'🎬',style_transfer:'🖌️',upscale:'🔍'};
+    if(!profiles.length){
+      list.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,.3);padding:16px;font-size:13px">Belum ada profile. Tambahkan di Processing Settings → AI Features.</div>';
+      return;
+    }
+    profiles.forEach(function(p){
+      var card = document.createElement('div');
+      var icon = typeIcon[p.type]||'🤖';
+      var enabled = p.enabled !== false;
+      card.style.cssText = 'display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1.5px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);cursor:'+(enabled?'pointer':'not-allowed')+';opacity:'+(enabled?'1':'0.45')+';transition:border-color .15s,background .15s';
+      card.innerHTML = '<div style="font-size:24px;flex-shrink:0">'+icon+'</div>'
+        +'<div style="flex:1"><div style="font-size:13px;font-weight:700;margin-bottom:2px">'+_esc(p.name)+'</div>'
+        +'<div style="font-size:11px;color:rgba(255,255,255,.35)">'+_esc(p.description||p.model)+'</div></div>'
+        +'<div style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;flex-shrink:0;background:'+(enabled?'rgba(34,197,94,.15)':'rgba(255,255,255,.05)')+';color:'+(enabled?'#4ade80':'rgba(255,255,255,.3)')+'">'+( enabled?'Aktif':'Coming Soon')+'</div>';
+      if(enabled){
+        card.onclick = function(){
+          document.querySelectorAll('#_pb_ai_profiles > div').forEach(function(c){ c.style.borderColor='rgba(255,255,255,.08)'; c.style.background='rgba(255,255,255,.03)'; });
+          card.style.borderColor='#7c3aed'; card.style.background='rgba(124,58,237,.14)';
+          _selectedProfile = p;
+        };
+      }
+      list.appendChild(card);
+    });
+    // Auto-select first enabled
+    var first = profiles.find(function(p){ return p.enabled !== false; });
+    if(first){ _selectedProfile = first; list.querySelector('div[style*="pointer"]').style.borderColor='#7c3aed'; list.querySelector('div[style*="pointer"]').style.background='rgba(124,58,237,.14)'; }
+  }
+
+  function _startSession(){
+    if(!_selectedProfile){
+      var btn = document.getElementById('_pb_ai_start');
+      btn.textContent='⚠️ Pilih profile dulu';
+      setTimeout(function(){btn.textContent='🚀 Mulai';},1800);
+      return;
+    }
+    var btn = document.getElementById('_pb_ai_start');
+    btn.textContent='⏳ Segera hadir…';
+    setTimeout(function(){
+      btn.textContent='🚀 Mulai';
+      document.getElementById('_pb_ai_ov').style.display='none';
+      alert('🤖 AI Feature\\n\\nProfile: '+_selectedProfile.name+'\\nModel: '+_selectedProfile.model+'\\n\\nFitur ini sedang dalam pengembangan. Segera hadir!');
+    },800);
+  }
+
+  function _esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  /* ── Boot: wait for Vue to render .action-buttons ── */
+  function _init(){
+    _loadCfg(function(cfg){
+      _cfg = cfg;
+      _inject(cfg);
+      // MutationObserver in case Vue hasn't rendered yet
+      var obs = new MutationObserver(function(){
+        if(!_injected && document.querySelector('.action-buttons')){
+          _inject(cfg);
+        }
+      });
+      obs.observe(document.body,{childList:true,subtree:true});
+    });
+  }
+
+  if(document.body) _init();
+  else document.addEventListener('DOMContentLoaded',_init);
+})();
+</script>"""
+
+_SESSION_SHARE_SCRIPT = """<script>
+/* Session gallery share/email — floating panel for Vue SPA gallery page.
+   Only appears when on gallery route AND a pb_session cookie is present. */
+(function(){
+  function _cookie(name){
+    var m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+name+'=([^;]+)'));
+    return m?decodeURIComponent(m[1]):null;
+  }
+  function _isGalleryRoute(){
+    var h=location.hash||'';
+    var p=location.pathname||'';
+    /* hash mode: #/gallery, #/gallery?, #/gallery/...; also covers #/standalone/gallery */
+    if(/(^|#)\\/(?:standalone\\/)?gallery(\\b|$|\\?|\\/)/.test(h))return true;
+    /* history mode fallback */
+    if(/\\/(?:standalone\\/)?gallery(\\b|$|\\?|\\/)/.test(p))return true;
+    return false;
+  }
+  function _hasSession(){ return !!_cookie('pb_session'); }
+
+  var _fab=null, _shareModal=null, _emailModal=null;
+
+  function _ensureFab(){
+    /* Recreate if detached — Vue/Quasar can wipe DOM nodes during route transitions. */
+    if(_fab && _fab.isConnected) return;
+    _fab=document.createElement('div');
+    _fab.id='pbSessionFab';
+    /* Append to documentElement (not body) so Quasar's body transforms don't break position:fixed */
+    _fab.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483640;display:flex;flex-direction:column;gap:8px;align-items:flex-end;font-family:system-ui,-apple-system,sans-serif;pointer-events:auto;';
+    var shareBtn=document.createElement('button');
+    shareBtn.id='pbFabShare';
+    shareBtn.textContent='\\uD83D\\uDD17 Share Semua';
+    shareBtn.style.cssText='padding:11px 18px;border:none;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 20px rgba(124,58,237,0.45);cursor:pointer;';
+    shareBtn.onclick=_openShare;
+    var emailBtn=document.createElement('button');
+    emailBtn.id='pbFabEmail';
+    emailBtn.textContent='\\uD83D\\uDCE7 Email Semua';
+    emailBtn.style.cssText='padding:11px 18px;border:none;border-radius:999px;background:rgba(20,20,40,0.92);color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.15);cursor:pointer;backdrop-filter:blur(8px);';
+    emailBtn.onclick=_openEmail;
+    _fab.appendChild(shareBtn);
+    _fab.appendChild(emailBtn);
+    (document.documentElement||document.body).appendChild(_fab);
+  }
+  function _toggleFab(){
+    var show=_isGalleryRoute()&&_hasSession();
+    if(show){
+      _ensureFab();
+      _fab.style.display='flex';
+    } else if(_fab && _fab.isConnected){
+      _fab.style.display='none';
+    }
+  }
+
+  function _mkOverlay(){
+    var o=document.createElement('div');
+    o.style.cssText='position:fixed;inset:0;z-index:2147483641;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:24px;';
+    o.onclick=function(e){ if(e.target===o) o.remove(); };
+    return o;
+  }
+  function _mountOverlay(o){
+    (document.documentElement||document.body).appendChild(o);
+  }
+  function _mkBox(html){
+    var b=document.createElement('div');
+    b.style.cssText='background:#16162a;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:28px 24px;max-width:380px;width:100%;text-align:center;color:#fff;font-family:system-ui,sans-serif;';
+    b.innerHTML=html;
+    return b;
+  }
+
+  /* ---------- Share modal ---------- */
+  function _openShare(){
+    if(_shareModal)_shareModal.remove();
+    var token=_cookie('pb_session');
+    if(!token) return;
+    _shareModal=_mkOverlay();
+    var box=_mkBox(
+      '<h3 style="font-size:18px;font-weight:800;margin:0 0 8px 0;">🔗 Share Semua Foto</h3>'
+      +'<p style="font-size:13px;color:rgba(255,255,255,0.55);margin:0 0 18px 0;line-height:1.5;">Scan QR di bawah pakai HP untuk download semua foto sesi ini sebagai ZIP.</p>'
+      +'<div id="pbShareContent" style="padding:20px 0;color:rgba(255,255,255,0.5);font-size:14px;">⏳ Menyiapkan link…</div>'
+      +'<button id="pbShareClose" style="width:100%;padding:11px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.6);font-size:14px;cursor:pointer;">Tutup</button>'
+    );
+    _shareModal.appendChild(box);
+    _mountOverlay(_shareModal);
+    box.querySelector('#pbShareClose').onclick=function(){ _shareModal.remove(); };
+
+    fetch('/api/session-gallery/share-link',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({session_token:token})
+    }).then(function(r){
+      if(r.status===401){throw new Error('Sesi telah berakhir.');}
+      if(!r.ok){return r.json().then(function(j){throw new Error(j.detail||r.statusText);});}
+      return r.json();
+    }).then(function(d){
+      var c=box.querySelector('#pbShareContent');
+      c.innerHTML=
+        '<div style="background:#fff;padding:12px;border-radius:14px;display:inline-block;margin-bottom:14px;"><img src="'+d.qr_image+'" style="display:block;width:220px;height:220px;" alt="QR"></div>'
+        +'<div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:14px;">'+d.item_count+' file siap di-download</div>'
+        +'<div style="display:flex;gap:6px;">'
+        +  '<div style="flex:1;padding:9px 12px;border:1px solid rgba(255,255,255,0.1);border-radius:10px;background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.7);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:monospace;text-align:left;">'+d.download_url+'</div>'
+        +  '<button id="pbShareCopy" style="padding:9px 14px;border:1px solid rgba(124,58,237,0.5);border-radius:10px;background:rgba(124,58,237,0.18);color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">Salin</button>'
+        +'</div>';
+      var btn=c.querySelector('#pbShareCopy');
+      btn.onclick=function(){
+        var done=function(){
+          btn.textContent='✓ Tersalin';
+          btn.style.background='rgba(52,211,153,0.18)'; btn.style.color='#34d399';
+          btn.style.borderColor='rgba(52,211,153,0.5)';
+          setTimeout(function(){
+            btn.textContent='Salin';
+            btn.style.background='rgba(124,58,237,0.18)'; btn.style.color='#a78bfa';
+            btn.style.borderColor='rgba(124,58,237,0.5)';
+          },2000);
+        };
+        if(navigator.clipboard&&navigator.clipboard.writeText){
+          navigator.clipboard.writeText(d.download_url).then(done).catch(done);
+        } else {
+          var ta=document.createElement('textarea'); ta.value=d.download_url;
+          ta.style.position='fixed';ta.style.opacity='0';
+          document.body.appendChild(ta); ta.select();
+          try{document.execCommand('copy');}catch(e){}
+          document.body.removeChild(ta); done();
+        }
+      };
+    }).catch(function(e){
+      box.querySelector('#pbShareContent').innerHTML='<div style="color:#f87171;padding:20px 0;font-size:13px;">'+(e.message||'Gagal')+'</div>';
+    });
+  }
+
+  /* ---------- Email modal ---------- */
+  function _openEmail(){
+    if(_emailModal)_emailModal.remove();
+    var token=_cookie('pb_session');
+    if(!token) return;
+    _emailModal=_mkOverlay();
+    var box=_mkBox(
+      '<h3 style="font-size:18px;font-weight:800;margin:0 0 8px 0;">📧 Kirim Semua Foto</h3>'
+      +'<p style="font-size:13px;color:rgba(255,255,255,0.55);margin:0 0 18px 0;line-height:1.5;">Sistem akan kirim email berisi link download ZIP semua foto sesi kamu.</p>'
+      +'<input id="pbEmailInput" type="email" placeholder="email@kamu.com" style="width:100%;padding:12px 14px;border:1px solid rgba(255,255,255,0.15);border-radius:10px;background:rgba(255,255,255,0.06);color:#fff;font-size:15px;margin-bottom:14px;box-sizing:border-box;">'
+      +'<div id="pbEmailStatus" style="font-size:13px;min-height:20px;margin-bottom:12px;"></div>'
+      +'<button id="pbEmailSend" style="width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px;">Kirim Link Download</button>'
+      +'<button id="pbEmailClose" style="width:100%;padding:11px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.5);font-size:14px;cursor:pointer;">Tutup</button>'
+    );
+    _emailModal.appendChild(box);
+    _mountOverlay(_emailModal);
+    setTimeout(function(){ box.querySelector('#pbEmailInput').focus(); },80);
+    box.querySelector('#pbEmailClose').onclick=function(){ _emailModal.remove(); };
+    box.querySelector('#pbEmailSend').onclick=function(){
+      var inp=box.querySelector('#pbEmailInput');
+      var st=box.querySelector('#pbEmailStatus');
+      var btn=box.querySelector('#pbEmailSend');
+      var email=(inp.value||'').trim();
+      if(!email||email.indexOf('@')<0){
+        st.style.color='#f87171'; st.textContent='Masukkan email yang valid.'; return;
+      }
+      btn.disabled=true; btn.textContent='Mengirim…'; st.textContent=''; st.style.color='';
+      fetch('/api/session-gallery/email',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({session_token:token,email:email})
+      }).then(function(r){
+        if(r.status===401){throw new Error('Sesi telah berakhir.');}
+        if(!r.ok){return r.json().then(function(j){throw new Error(j.detail||r.statusText);});}
+        return r.json();
+      }).then(function(){
+        st.style.color='#34d399'; st.textContent='✅ Link download sudah dikirim ke '+email;
+        btn.textContent='Terkirim!';
+      }).catch(function(e){
+        st.style.color='#f87171'; st.textContent='Gagal: '+(e.message||'unknown');
+        btn.disabled=false; btn.textContent='Kirim Link Download';
+      });
+    };
+  }
+
+  /* ---------- Boot ---------- */
+  function _boot(){
+    _toggleFab();
+    window.addEventListener('hashchange', _toggleFab);
+    window.addEventListener('popstate', _toggleFab);
+    /* SPA pushState navigation does not fire popstate — patch it */
+    var _ps=history.pushState;
+    history.pushState=function(){
+      var r=_ps.apply(this,arguments);
+      try{ _toggleFab(); }catch(e){}
+      return r;
+    };
+    /* Re-check periodically in case of late mount or routing libraries that bypass our hooks */
+    setInterval(_toggleFab, 1500);
+    document.addEventListener('keydown', function(e){
+      if(e.key==='Escape'){
+        if(_shareModal&&_shareModal.parentNode)_shareModal.remove();
+        if(_emailModal&&_emailModal.parentNode)_emailModal.remove();
+      }
+    });
+  }
+  if(document.body)_boot();
+  else document.addEventListener('DOMContentLoaded',_boot);
+})();
+</script>"""
+
+
+_TOOLS_QUICKLINKS_SCRIPT = """<script>
+(function(){
+  var _TOOLS = [
+    {label:'📊 Analytics',       href:'/analytics'},
+    {label:'🎫 Event Mode',      href:'/event-mode'},
+    {label:'🎨 Layout Editor',   href:'/layout-editor'},
+    {label:'👥 Group Manager',   href:'/group-manager'},
+    {label:'🎟️ Voucher',         href:'/voucher-admin'},
+    {label:'🔧 General Settings', href:'/general-settings'},
+    {label:'🖥️ UI Settings',     href:'/ui-settings'},
+    {label:'🖼️ Cards',           href:'/card-editor'},
+    {label:'📤 Share Settings',  href:'/share-settings'},
+    {label:'🖨️ Printer Setup',   href:'/printer-setup'},
+    {label:'📷 Camera Settings', href:'/camera-settings'},
+    {label:'⚙️ Processing',      href:'/processing-settings'},
+    {label:'🖼️ Gallery (Admin)', href:'/gallery?admin=1'},
+    {label:'🌐 Online Gallery',  href:'/online-gallery'},
+    {label:'🔐 Admin',           href:'/admin'},
+  ];
+  function _build(){
+    if(document.getElementById('_pb_ql_wrap')) return;
+    var wrap=document.createElement('div');
+    wrap.id='_pb_ql_wrap';
+    wrap.style.cssText='position:fixed;bottom:18px;right:18px;z-index:99999;font-family:system-ui,sans-serif;';
+
+    var panel=document.createElement('div');
+    panel.style.cssText='display:none;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:8px 0;margin-bottom:8px;min-width:190px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
+
+    var hdr=document.createElement('div');
+    hdr.style.cssText='font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;padding:5px 13px 9px;border-bottom:1px solid #334155;margin-bottom:3px;';
+    hdr.textContent='Quick Links';
+    panel.appendChild(hdr);
+
+    _TOOLS.forEach(function(t){
+      var a=document.createElement('a');
+      a.href=t.href; a.target='_blank';
+      a.style.cssText='display:block;padding:7px 13px;font-size:13px;color:#e2e8f0;text-decoration:none;transition:background .1s;';
+      a.textContent=t.label;
+      a.onmouseenter=function(){a.style.background='#334155';};
+      a.onmouseleave=function(){a.style.background='';};
+      panel.appendChild(a);
+    });
+
+    var btn=document.createElement('button');
+    btn.textContent='🔧 Tools';
+    btn.style.cssText='background:rgba(30,41,59,.85);backdrop-filter:blur(6px);border:1px solid #475569;border-radius:10px;color:#e2e8f0;padding:8px 15px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.5);transition:background .15s;display:block;width:100%;';
+    btn.onmouseenter=function(){btn.style.background='rgba(51,65,85,.95)';};
+    btn.onmouseleave=function(){btn.style.background='rgba(30,41,59,.85)';};
+    btn.onclick=function(e){e.stopPropagation();panel.style.display=panel.style.display==='none'?'block':'none';};
+
+    document.addEventListener('click',function(e){if(!wrap.contains(e.target))panel.style.display='none';});
+
+    wrap.appendChild(panel);
+    wrap.appendChild(btn);
+    document.body.appendChild(wrap);
+  }
+  if(document.body)_build();
+  else document.addEventListener('DOMContentLoaded',_build);
+})();
+</script>"""
 
 _ADMIN_LOGOUT_REDIRECT_SCRIPT = """<script>
 (function(){
@@ -2019,6 +2863,7 @@ _ADMIN_LOGOUT_REDIRECT_SCRIPT = """<script>
   /* hashchange fallback */
   window.addEventListener('hashchange', _check);
   window.addEventListener('popstate',   _check);
+
 })();
 </script>"""
 
@@ -2028,7 +2873,7 @@ _ADMIN_LOGOUT_REDIRECT_SCRIPT = """<script>
 def admin_page():
     """Serve admin panel — always accessible regardless of session state."""
     html = _SPA_INDEX.read_text(encoding="utf-8")
-    html = html.replace("</body>", _ADMIN_LOGOUT_REDIRECT_SCRIPT + "</body>", 1)
+    html = html.replace("</body>", _ADMIN_LOGOUT_REDIRECT_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
     return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
 
@@ -2056,10 +2901,22 @@ def ui_settings_page():
     return FileResponse(path=_UI_SETTINGS_INDEX, headers={"Cache-Control": "no-store"})
 
 
+@static_router.get("/card-editor")
+def card_editor_page():
+    """Feature card image editor — upload custom cover images per card."""
+    return FileResponse(path=_CARD_EDITOR_INDEX, headers={"Cache-Control": "no-store"})
+
+
 @static_router.get("/printer-setup")
 def printer_setup_page():
     """Printer setup page — configure printers and open preferences dialog."""
     return FileResponse(path=_PRINTER_SETUP_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/general-settings")
+def general_settings_page():
+    """General settings — admin password, logging, system."""
+    return FileResponse(path=_GENERAL_SETTINGS_INDEX, headers={"Cache-Control": "no-store"})
 
 
 @static_router.get("/gallery")
@@ -2072,6 +2929,12 @@ def gallery_page():
 def voucher_admin():
     """Voucher management UI — for operators to create and manage discount vouchers."""
     return FileResponse(path=_VOUCHER_ADMIN_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/online-gallery")
+def online_gallery_admin():
+    """Online Gallery (R2 session ZIP) admin settings page."""
+    return FileResponse(path=_ONLINE_GALLERY_INDEX, headers={"Cache-Control": "no-store"})
 
 
 @static_router.get("/camera-settings")
@@ -2096,6 +2959,18 @@ def group_manager():
 def share_settings_page():
     """Email & share button visibility configuration UI."""
     return FileResponse(path=_SHARE_SETTINGS_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/event-mode")
+def event_mode_page():
+    """Event Mode & payment mode picker — choose between Event/Duration/Per Print."""
+    return FileResponse(path=_EVENT_MODE_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/analytics")
+def analytics_page():
+    """Analytics dashboard — revenue, popular frames, capture stats."""
+    return FileResponse(path=_ANALYTICS_INDEX, headers={"Cache-Control": "no-store"})
 
 
 @static_router.get("/gate")
@@ -2370,9 +3245,55 @@ def _serve_spa_with_timer(remaining_seconds: int) -> HTMLResponse:
 
   /* ── end session ── */
   function endSession(){{
-    if(!confirm('Akhiri sesi sekarang?\\n\\nSesi akan berakhir dan Anda perlu membayar lagi untuk sesi baru.'))return;
-    document.cookie='pb_session=;path=/;max-age=0';
-    location.replace('/');
+    if(document.getElementById('__pb_end__'))return;
+
+    var overlay=document.createElement('div');
+    overlay.id='__pb_end__';
+    overlay.style.cssText='position:fixed;inset:0;z-index:2147483641;'
+      +'background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;padding:20px;'
+      +'animation:__pbFadeIn 0.25s ease;';
+
+    var box=document.createElement('div');
+    box.style.cssText='background:#16162a;border:1px solid rgba(255,255,255,0.1);border-radius:28px;'
+      +'padding:36px 32px 32px;width:100%;max-width:380px;text-align:center;'
+      +'box-shadow:0 24px 80px rgba(0,0,0,0.7);animation:__pbSlideUp 0.25s ease;';
+
+    box.innerHTML=
+      '<div style="font-size:52px;margin-bottom:12px;">\\uD83D\\uDC4B</div>'
+      +'<div style="font-size:22px;font-weight:900;color:#fff;margin-bottom:8px;">Akhiri Sesi?</div>'
+      +'<div style="font-size:14px;color:rgba(255,255,255,0.55);margin-bottom:8px;line-height:1.5;">'
+      +'Sesi akan langsung berakhir dan kamu perlu membayar lagi untuk sesi baru.'
+      +'</div>'
+      +'<div style="font-size:12px;color:rgba(248,113,113,0.85);margin-bottom:24px;line-height:1.5;">'
+      +'\\u26a0\\ufe0f Foto-foto sesi ini akan tetap bisa kamu akses sebelum sesi expired. Pastikan sudah Email/Share dulu kalau perlu.'
+      +'</div>'
+      +'<button id="__pb_end_yes__" style="width:100%;padding:15px;border:none;border-radius:14px;'
+      +'font-size:16px;font-weight:700;cursor:pointer;'
+      +'background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;'
+      +'box-shadow:0 4px 18px rgba(239,68,68,0.4);transition:opacity 0.15s;margin-bottom:8px;">'
+      +'Ya, Akhiri Sesi</button>'
+      +'<button id="__pb_end_no__" style="width:100%;padding:11px;border:1px solid rgba(255,255,255,0.12);'
+      +'border-radius:12px;font-size:13px;color:rgba(255,255,255,0.5);background:none;cursor:pointer;">'
+      +'Batal</button>';
+
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    function _close(){{
+      if(overlay&&overlay.parentNode)overlay.parentNode.removeChild(overlay);
+      document.removeEventListener('keydown',_onEsc);
+    }}
+    function _onEsc(e){{ if(e.key==='Escape')_close(); }}
+    document.addEventListener('keydown',_onEsc);
+
+    overlay.addEventListener('click',function(e){{ if(e.target===overlay)_close(); }});
+    box.querySelector('#__pb_end_no__').onclick=_close;
+    box.querySelector('#__pb_end_yes__').onclick=function(){{
+      var btn=box.querySelector('#__pb_end_yes__');
+      btn.disabled=true; btn.style.opacity='0.6'; btn.textContent='Mengakhiri\\u2026';
+      document.cookie='pb_session=;path=/;max-age=0';
+      location.replace('/');
+    }};
   }}
 
   /* ── CSS keyframes (injected once) ── */
@@ -2430,10 +3351,9 @@ def _serve_spa_with_timer(remaining_seconds: int) -> HTMLResponse:
 }})();
 </script>"""
 
-    _print_pay_script = (
-        _make_print_payment_script(appconfig.xendit.print_price_per_copy, 1, appconfig.xendit.dev_bypass_payment)
-        if appconfig.xendit.print_payment_enabled
-        else ""
-    )
-    html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + timer_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + "</body>", 1)
+    if appconfig.xendit.print_payment_enabled:
+        _print_pay_script = _make_print_payment_script(appconfig.xendit.print_price_per_copy, 1, appconfig.xendit.dev_bypass_payment)
+    else:
+        _print_pay_script = _make_print_confirm_script(1)
+    html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + timer_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + "</body>", 1)
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})

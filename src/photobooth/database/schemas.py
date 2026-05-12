@@ -35,3 +35,4 @@ class MediaitemPublic(BaseModel):
     processed: Path
 
     show_in_gallery: bool
+    session_token: str | None = None

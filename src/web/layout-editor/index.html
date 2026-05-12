@@ -78,6 +78,23 @@
       color: var(--muted); text-transform: uppercase; letter-spacing: .5px; display: flex; align-items: center;
     }
     .sidebar-head button { margin-left: auto; }
+    /* Add-slot dropdown */
+    #addSlotMenu {
+      position: fixed; z-index: 300;
+      background: #1a1a35; border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 10px; padding: 5px; min-width: 148px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+      display: none;
+    }
+    #addSlotMenu.open { display: block; }
+    .add-slot-opt {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 11px; border-radius: 7px; cursor: pointer;
+      font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.75);
+      transition: background .1s, color .1s;
+      user-select: none;
+    }
+    .add-slot-opt:hover { background: rgba(124,58,237,0.2); color: #fff; }
     .layout-list { max-height: 160px; overflow-y: auto; padding: 6px; border-bottom: 1px solid var(--border); }
     .layout-item {
       padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex;
@@ -135,10 +152,10 @@
     }
     .slot:hover { background: rgba(124,58,237,0.2); border-color: #7c3aed; }
     .slot.selected { background: rgba(124,58,237,0.25); border-color: #7c3aed; border-style: solid; }
-    .slot.predefined { border-color: rgba(100,100,100,0.5); background: rgba(100,100,100,0.1); color: rgba(150,150,150,0.8); }
-    .slot.predefined.selected { border-color: #666; }
-    .slot.slot-qr { border-color: rgba(34,197,94,0.7); background: rgba(34,197,94,0.1); color: rgba(34,197,94,0.9); z-index: 6; }
-    .slot.slot-qr.selected { border-color: #22c55e; z-index: 7; }
+    .slot.predefined { border-color: rgba(100,100,100,0.5); background: transparent; color: rgba(150,150,150,0.8); overflow: hidden; }
+    .slot.predefined.selected { border-color: #aaa; }
+    .slot.slot-qr { border-color: rgba(34,197,94,0.7); background: rgba(34,197,94,0.1); color: rgba(34,197,94,0.9); }
+    .slot.slot-qr.selected { border-color: #22c55e; }
 
     /* Resize handles */
     .rh {
@@ -155,7 +172,7 @@
     .rh.mr { right:-5px; top:50%;transform:translateY(-50%); cursor: e-resize; }
 
     .frame-wrapper {
-      position: absolute; z-index: 5; box-sizing: border-box;
+      position: absolute; box-sizing: border-box;
       cursor: move; user-select: none;
       outline: 2px dashed rgba(251,191,36,0.0);
       transition: outline-color .15s;
@@ -281,11 +298,21 @@
         Layout
         <button class="btn btn-sm btn-ghost" onclick="addLayout()" title="Tambah layout baru">+</button>
       </div>
-      <div class="layout-list" id="layoutList"></div>
+      <div style="padding:8px 10px;border-bottom:1px solid var(--border)">
+        <select id="layoutSelect" class="form-inp" style="width:100%;font-size:12px;padding:6px 8px;" onchange="selectLayout(parseInt(this.value))"></select>
+      </div>
       <div class="sidebar-head" style="border-top:1px solid var(--border)">
         Layers
+        <button class="btn btn-sm btn-ghost" id="btnAddSlot" onclick="toggleAddSlotMenu(event)" title="Tambah slot">+</button>
       </div>
       <div class="layer-list" id="layerList"></div>
+    </div>
+
+    <!-- Add-slot dropdown (outside sidebar so it's not clipped) -->
+    <div id="addSlotMenu">
+      <div class="add-slot-opt" onclick="addSlotFromMenu(false)">📷 Foto</div>
+      <div class="add-slot-opt" onclick="addStickerFromMenu()">🖼 PNG/Stiker</div>
+      <div class="add-slot-opt" onclick="addQrSlotFromMenu()">▣ QR Code</div>
     </div>
 
     <!-- Canvas editor -->
@@ -369,14 +396,23 @@
           <label class="form-label">Nama Layout</label>
           <input class="form-inp" id="layoutName" type="text" oninput="onLayoutNameChange()" placeholder="e.g. 3 Foto Strip" />
         </div>
-        <div class="form-row-2">
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:10px;align-items:end">
           <div>
-            <label class="form-label">Lebar (px)</label>
-            <input class="form-inp" id="canvasW" type="number" min="100" max="9000" oninput="onCanvasSizeChange()" />
+            <label class="form-label" id="lblCanvasW">Lebar (px)</label>
+            <input class="form-inp" id="canvasW" type="number" min="100" step="1" oninput="onCanvasSizeChange()" />
           </div>
           <div>
-            <label class="form-label">Tinggi (px)</label>
-            <input class="form-inp" id="canvasH" type="number" min="100" max="9000" oninput="onCanvasSizeChange()" />
+            <label class="form-label" id="lblCanvasH">Tinggi (px)</label>
+            <input class="form-inp" id="canvasH" type="number" min="100" step="1" oninput="onCanvasSizeChange()" />
+          </div>
+          <div>
+            <label class="form-label">Unit</label>
+            <select class="form-inp" id="canvasUnit" onchange="onCanvasUnitChange()" style="padding:8px 4px">
+              <option value="px">px</option>
+              <option value="mm">mm</option>
+              <option value="cm">cm</option>
+              <option value="inch">in</option>
+            </select>
           </div>
         </div>
         <div class="form-row">
@@ -385,6 +421,25 @@
             <input class="color-inp" id="bgColor" type="color" value="#ffffff" oninput="onBgColorChange()" />
             <span id="bgColorHex" style="font-size:12px;color:var(--muted)">#ffffff</span>
           </div>
+        </div>
+      </div>
+
+      <!-- Printer settings per layout -->
+      <div class="panel-section">
+        <div class="panel-section-title">Printer</div>
+        <div class="form-row">
+          <label class="form-label">Printer (override)</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select class="form-inp" id="printPrinter" onchange="onPrintPrinterChange()" style="flex:1;min-width:0">
+              <option value="">(Gunakan printer global)</option>
+            </select>
+            <button class="btn btn-sm btn-ghost" onclick="openPrinterPrefs()" title="Buka Printer Preferences Windows">⚙️</button>
+            <button class="btn btn-sm btn-ghost" onclick="doTestPrint()" title="Test Print">🖨️</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Jumlah Salinan</label>
+          <input class="form-inp" id="printCopies" type="number" min="1" max="99" value="1" oninput="onPrintCopiesChange()" />
         </div>
       </div>
 
@@ -469,10 +524,12 @@
               <option value="FilterPilgram2.lark">lark</option>
             </select>
           </div>
-          <div class="form-row">
-            <label class="form-label">Predefined image (opsional)</label>
-            <input class="form-inp" id="sPredefined" type="text" placeholder="kosong = kamera" oninput="onSlotPropChange()" />
-            <div style="font-size:11px;color:var(--muted);margin-top:3px">Isi path jika ini gambar statis, bukan foto</div>
+          <div class="form-row" id="sPredefinedRow" style="display:none">
+            <label class="form-label">Gambar stiker</label>
+            <img id="sPredefinedThumb" style="width:100%;max-height:80px;object-fit:contain;border-radius:6px;margin-bottom:6px;border:1px solid var(--border);display:none" />
+            <input type="hidden" id="sPredefined" />
+            <button class="btn btn-sm btn-ghost" style="width:100%" onclick="openStickerPicker('change')">📁 Ganti Gambar</button>
+            <div id="sPredefinedName" style="font-size:11px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
           </div>
           <div class="slot-actions" style="margin-top:4px">
             <button class="btn btn-sm btn-danger" onclick="deleteSelectedSlot()">🗑 Hapus</button>
@@ -486,7 +543,7 @@
         <div class="panel-section-title">Tambah Slot</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <button class="btn btn-sm btn-ghost" onclick="addSlot(false)">📷 Foto</button>
-          <button class="btn btn-sm btn-ghost" onclick="addSlot(true)">🖼 Statis</button>
+          <button class="btn btn-sm btn-ghost" onclick="openStickerPicker('add')">🖼 PNG/Stiker</button>
           <button class="btn btn-sm btn-ghost" style="grid-column:span 2" onclick="addQrSlot()">▣ QR Code</button>
         </div>
       </div>
@@ -501,6 +558,7 @@
 </div><!-- /app -->
 
 <div class="toast" id="toast"></div>
+<input type="file" id="stickerUploadInput" accept=".png,.jpg,.jpeg,.webp" style="display:none" onchange="onStickerFileSelected()" />
 
 <script>
 // ── State ──────────────────────────────────────────────────────────
@@ -562,8 +620,7 @@ function _restoreHistory() {
   selectedSlot = null;
   document.getElementById('frameWrapper').classList.remove('frame-selected');
   // Sync canvas inputs
-  document.getElementById('canvasW').value = canvasW;
-  document.getElementById('canvasH').value = canvasH;
+  _setCanvasInputs(canvasW, canvasH);
   var bgColor = proc.canvas_fill_background_color || '#ffffff';
   document.getElementById('canvasContainer').style.backgroundColor = bgColor;
   var hexColor = rgbToHex(bgColor) || bgColor;
@@ -573,6 +630,7 @@ function _restoreHistory() {
   updateFrameOverlay(proc.canvas_img_front_file || '');
   applyFrameLockStyle();
   restorePrintControls(proc);
+  restorePrinterControls(proc);
   renderLayoutList();
   fitCanvas();
   renderSlots();
@@ -660,6 +718,7 @@ async function showApp() {
   document.getElementById('app').style.display = 'flex';
   await loadConfig();
   loadFrameList();
+  loadPrinterList();
   window.addEventListener('resize', fitCanvas);
 }
 
@@ -708,21 +767,16 @@ function setSaveStatus(cls, msg) {
 
 // ── Layout list ────────────────────────────────────────────────────
 function renderLayoutList() {
-  var list = document.getElementById('layoutList');
-  list.innerHTML = '';
+  var sel = document.getElementById('layoutSelect');
+  sel.innerHTML = '';
   allLayouts.forEach(function(l, i) {
     var captures = (l.processing.merge_definition || []).filter(function(s){ return !s.predefined_image; }).length;
-    var div = document.createElement('div');
-    div.className = 'layout-item' + (i === activeIdx ? ' active' : '');
-    div.innerHTML =
-      '<span class="layout-item-icon">📐</span>' +
-      '<div class="layout-item-info">' +
-        '<div class="layout-item-name">' + esc(l.name || 'Layout '+(i+1)) + '</div>' +
-        '<div class="layout-item-count">' + captures + ' foto</div>' +
-      '</div>';
-    div.addEventListener('click', function(){ selectLayout(i); });
-    list.appendChild(div);
+    var opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = (l.name || 'Layout ' + (i + 1)) + ' (' + captures + ' foto)';
+    sel.appendChild(opt);
   });
+  sel.value = activeIdx;
 }
 
 function selectLayout(i) {
@@ -732,8 +786,7 @@ function selectLayout(i) {
   canvasH = layout.processing.canvas_height || 1080;
 
   document.getElementById('layoutName').value = layout.name || '';
-  document.getElementById('canvasW').value = canvasW;
-  document.getElementById('canvasH').value = canvasH;
+  _setCanvasInputs(canvasW, canvasH);
 
   var bgColor = layout.processing.canvas_fill_background_color || '#ffffff';
   // Normalize named colors
@@ -751,6 +804,7 @@ function selectLayout(i) {
   applyFrameLockStyle();
 
   restorePrintControls(layout.processing);
+  restorePrinterControls(layout.processing);
 
   renderLayoutList();
   selectedSlot = null;
@@ -786,7 +840,9 @@ function addLayout(silent) {
       canvas_img_front_enable: false,
       canvas_img_front_file: null,
       canvas_texts_enable: false,
-      canvas_texts: []
+      canvas_texts: [],
+      printer_name: '',
+      print_copies: 1
     },
     trigger: {
       ui_trigger: { show_button: false, title: newName, icon: 'photo_camera', use_custom_color: false, custom_color: '#196cb0' },
@@ -874,6 +930,7 @@ function renderSlots() {
     div.style.width  = Math.round(s.width * scale) + 'px';
     div.style.height = Math.round(s.height * scale) + 'px';
     div.style.overflow = 'hidden';
+    div.style.zIndex = (i === selectedSlot) ? 999 : (s.pos_z !== undefined ? s.pos_z : 0);
 
     if (s.rotate) {
       div.style.transform = 'rotate(' + (-s.rotate) + 'deg)';
@@ -931,9 +988,21 @@ function renderSlots() {
       div.appendChild(qrImg);
 
     } else {
-      // Static predefined slot
-      var lockMark = s._locked ? ' 🔒' : '';
-      div.textContent = '🖼 ' + (s.description || 'static') + lockMark;
+      // Static predefined slot — show image preview
+      if (s.predefined_image) {
+        var sImg = document.createElement('img');
+        sImg.src = '/' + s.predefined_image;
+        sImg.style.cssText = 'width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;';
+        div.appendChild(sImg);
+      } else {
+        div.textContent = '🖼 stiker';
+      }
+      if (s._locked) {
+        var lockBadge = document.createElement('span');
+        lockBadge.style.cssText = 'position:absolute;top:2px;right:3px;font-size:10px;opacity:.7;pointer-events:none;';
+        lockBadge.textContent = '🔒';
+        div.appendChild(lockBadge);
+      }
     }
 
     if (i === selectedSlot) {
@@ -947,6 +1016,7 @@ function renderSlots() {
 
     cc.appendChild(div);
   });
+  _syncFrameWrapperZ();
 }
 
 // ── Mouse events ───────────────────────────────────────────────────
@@ -1345,6 +1415,16 @@ function renderLayers() {
   });
 }
 
+function _syncFrameWrapperZ() {
+  if (!allLayouts[activeIdx]) return;
+  var proc = allLayouts[activeIdx].processing;
+  var fz = (proc.canvas_img_front_z !== undefined && proc.canvas_img_front_z !== null)
+    ? proc.canvas_img_front_z
+    : _defaultFrameZ(proc, getSlots());
+  var fw = document.getElementById('frameWrapper');
+  fw.style.zIndex = fw.classList.contains('frame-selected') ? 999 : fz;
+}
+
 function _defaultFrameZ(proc, slots) {
   // If no QR slots: place frame above all other slots
   // If QR exists: place frame just below QR (QR on top by default)
@@ -1358,6 +1438,129 @@ function _defaultFrameZ(proc, slots) {
   if (isFinite(minQrZ)) return -1; // QR is at 0, frame goes below
   return maxOtherZ + 1; // no QR: frame on top
 }
+
+// ── Add-slot dropdown ─────────────────────────────────────────────
+function toggleAddSlotMenu(e) {
+  e.stopPropagation();
+  var menu = document.getElementById('addSlotMenu');
+  var isOpen = menu.classList.contains('open');
+  closeAddSlotMenu();
+  if (!isOpen) {
+    var btn = document.getElementById('btnAddSlot');
+    var r = btn.getBoundingClientRect();
+    menu.style.top  = (r.bottom + 4) + 'px';
+    menu.style.left = r.left + 'px';
+    menu.classList.add('open');
+  }
+}
+
+function closeAddSlotMenu() {
+  document.getElementById('addSlotMenu').classList.remove('open');
+}
+
+function addSlotFromMenu(isPredefined) {
+  closeAddSlotMenu();
+  addSlot(isPredefined);
+}
+
+// ── Sticker (predefined PNG) slots ───────────────────────────────
+var _stickerPickerMode = 'add';
+
+function openStickerPicker(mode) {
+  _stickerPickerMode = mode;
+  document.getElementById('stickerUploadInput').click();
+}
+
+function addStickerFromMenu() {
+  closeAddSlotMenu();
+  openStickerPicker('add');
+}
+
+async function onStickerFileSelected() {
+  var input = document.getElementById('stickerUploadInput');
+  if (!input.files.length) return;
+  var file = input.files[0];
+  input.value = '';
+  var targetFolder = 'userdata/demoassets/predefined_images';
+  try {
+    await fetch('/api/admin/files/folder/new', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(targetFolder)
+    });
+    var formData = new FormData();
+    formData.append('upload_target_folder', targetFolder);
+    formData.append('uploaded_files', file);
+    var res = await fetch('/api/admin/files/file/upload', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: formData
+    });
+    if (!res.ok) {
+      var errBody = await res.json().catch(function() { return {}; });
+      throw new Error(errBody.detail || 'HTTP ' + res.status);
+    }
+    var path = targetFolder + '/' + file.name;
+    showToast('Stiker "' + file.name + '" diupload!');
+    if (_stickerPickerMode === 'add') {
+      addStickerSlotWithPath(path);
+    } else if (selectedSlot !== null) {
+      pushHistory();
+      var s = getSlots()[selectedSlot];
+      s.predefined_image = path;
+      document.getElementById('sPredefined').value = path;
+      updateStickerThumb(path);
+      renderSlots();
+      renderLayers();
+    }
+  } catch(e) {
+    showToast('Upload gagal: ' + e.message);
+  }
+}
+
+function addStickerSlotWithPath(path) {
+  var defW = Math.round(canvasW * 0.2);
+  var defH = Math.round(canvasH * 0.25);
+  var cx = Math.round((canvasW - defW) / 2);
+  var cy = Math.round((canvasH - defH) / 2);
+  pushHistory();
+  var slots = getSlots();
+  var fname = path.split('/').pop().replace(/\.[^.]+$/, '');
+  slots.push({
+    description: fname || 'stiker',
+    pos_x: cx, pos_y: cy, pos_z: 0,
+    width: defW, height: defH, rotate: 0,
+    predefined_image: path,
+    image_filter: 'original'
+  });
+  selectedSlot = slots.length - 1;
+  renderSlots();
+  updateSlotPanel();
+  renderLayers();
+}
+
+function updateStickerThumb(path) {
+  var thumb = document.getElementById('sPredefinedThumb');
+  var name  = document.getElementById('sPredefinedName');
+  if (path) {
+    thumb.src = '/' + path;
+    thumb.style.display = 'block';
+    name.textContent = path.split('/').pop();
+  } else {
+    thumb.style.display = 'none';
+    name.textContent = '';
+  }
+}
+
+function addQrSlotFromMenu() {
+  closeAddSlotMenu();
+  addQrSlot();
+}
+
+// Close dropdown when clicking elsewhere
+document.addEventListener('click', function(e) {
+  if (!document.getElementById('addSlotMenu').contains(e.target)) closeAddSlotMenu();
+});
 
 function toggleLayerLock(idx) {
   var s = getSlots()[idx];
@@ -1412,7 +1615,11 @@ function updateSlotInputsFromSlot(s) {
   document.getElementById('sH').value = s.height;
   document.getElementById('sRotate').value = s.rotate || 0;
   document.getElementById('sFilter').value = s.image_filter || 'original';
-  document.getElementById('sPredefined').value = s.predefined_image || '';
+  var pre = s.predefined_image || '';
+  document.getElementById('sPredefined').value = pre;
+  var isSticker = !!pre && s._slot_type !== 'qr';
+  document.getElementById('sPredefinedRow').style.display = isSticker ? 'block' : 'none';
+  updateStickerThumb(isSticker ? pre : '');
 }
 
 function onSlotPropChange() {
@@ -1490,6 +1697,86 @@ function addQrSlot() {
   renderLayers();
 }
 
+// ── Per-layout printer settings ───────────────────────────────────
+async function loadPrinterList() {
+  var sel = document.getElementById('printPrinter');
+  try {
+    var res = await fetch('/api/admin/enumerate/printers', { headers: { 'Authorization': 'Bearer ' + token } });
+    if (!res.ok) return;
+    var printers = await res.json();
+    var current = sel.value;
+    sel.innerHTML = '<option value="">(Gunakan printer global)</option>';
+    (printers || []).forEach(function(p) {
+      var opt = document.createElement('option');
+      opt.value = p; opt.textContent = p;
+      sel.appendChild(opt);
+    });
+    sel.value = current;
+  } catch(e) { /* ignore — printer list is optional */ }
+}
+
+function onPrintPrinterChange() {
+  allLayouts[activeIdx].processing.printer_name = document.getElementById('printPrinter').value;
+}
+
+async function openPrinterPrefs() {
+  var printerName = document.getElementById('printPrinter').value;
+  if (!printerName) { showToast('Pilih printer dulu.'); return; }
+  try {
+    var res = await fetch('/api/printer/open-preferences?printer_name=' + encodeURIComponent(printerName), {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (!res.ok) {
+      var err = await res.json().catch(function() { return {}; });
+      showToast('Gagal: ' + (err.detail || 'HTTP ' + res.status));
+    } else {
+      showToast('Membuka printer preferences...');
+    }
+  } catch(e) {
+    showToast('Error: ' + e.message);
+  }
+}
+
+async function doTestPrint() {
+  var printerName = document.getElementById('printPrinter').value;
+  if (!printerName) { showToast('Pilih printer dulu.'); return; }
+  var proc = allLayouts[activeIdx].processing;
+  var copies = parseInt(document.getElementById('printCopies').value) || 1;
+  var params = new URLSearchParams({
+    printer_name:  printerName,
+    copies:        copies,
+    canvas_width:  proc.canvas_width  || canvasW,
+    canvas_height: proc.canvas_height || canvasH,
+    layout_name:   allLayouts[activeIdx].name || 'Test',
+  });
+  showToast('Mengirim test print...');
+  try {
+    var res = await fetch('/api/printer/test-print?' + params.toString(), {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    var data = await res.json().catch(function() { return {}; });
+    if (!res.ok) {
+      showToast('Gagal: ' + (data.detail || 'HTTP ' + res.status));
+    } else {
+      showToast('Test print dikirim ke "' + printerName + '" (' + copies + ' salinan)');
+    }
+  } catch(e) {
+    showToast('Error: ' + e.message);
+  }
+}
+
+function onPrintCopiesChange() {
+  var v = parseInt(document.getElementById('printCopies').value) || 1;
+  allLayouts[activeIdx].processing.print_copies = Math.max(1, Math.min(99, v));
+}
+
+function restorePrinterControls(proc) {
+  document.getElementById('printPrinter').value = proc.printer_name || '';
+  document.getElementById('printCopies').value  = proc.print_copies || 1;
+}
+
 // ── Canvas prop changes ────────────────────────────────────────────
 function onLayoutNameChange() {
   var v = document.getElementById('layoutName').value;
@@ -1501,10 +1788,64 @@ function onLayoutNameChange() {
   renderLayoutList();
 }
 
+// ── Canvas unit conversion ─────────────────────────────────────────
+var _canvasUnit = 'px';
+
+function _dpiForUnit() { return parseInt(document.getElementById('printDpi').value) || 300; }
+
+function _pxToUnit(px, unit) {
+  var d = _dpiForUnit();
+  switch (unit) {
+    case 'mm':   return parseFloat((px / d * 25.4).toFixed(2));
+    case 'cm':   return parseFloat((px / d * 2.54).toFixed(3));
+    case 'inch': return parseFloat((px / d).toFixed(3));
+    default:     return Math.round(px);
+  }
+}
+
+function _unitToPx(val, unit) {
+  var d = _dpiForUnit();
+  switch (unit) {
+    case 'mm':   return Math.round(val / 25.4 * d);
+    case 'cm':   return Math.round(val / 2.54  * d);
+    case 'inch': return Math.round(val * d);
+    default:     return Math.round(val);
+  }
+}
+
+function _applyCanvasUnitAttrs(unit) {
+  var isPx  = unit === 'px';
+  var step  = isPx ? '1' : '0.01';
+  var min   = isPx ? '100' : '0.1';
+  var wInp  = document.getElementById('canvasW');
+  var hInp  = document.getElementById('canvasH');
+  wInp.step = step; wInp.min = min;
+  hInp.step = step; hInp.min = min;
+  document.getElementById('lblCanvasW').textContent = 'Lebar (' + unit + ')';
+  document.getElementById('lblCanvasH').textContent = 'Tinggi (' + unit + ')';
+}
+
+function _setCanvasInputs(wPx, hPx) {
+  document.getElementById('canvasW').value = _pxToUnit(wPx, _canvasUnit);
+  document.getElementById('canvasH').value = _pxToUnit(hPx, _canvasUnit);
+}
+
+function onCanvasUnitChange() {
+  var newUnit = document.getElementById('canvasUnit').value;
+  var wPx = _unitToPx(parseFloat(document.getElementById('canvasW').value) || canvasW, _canvasUnit);
+  var hPx = _unitToPx(parseFloat(document.getElementById('canvasH').value) || canvasH, _canvasUnit);
+  _canvasUnit = newUnit;
+  _applyCanvasUnitAttrs(newUnit);
+  _setCanvasInputs(wPx, hPx);
+}
+
 function onCanvasSizeChange() {
-  var w = parseInt(document.getElementById('canvasW').value);
-  var h = parseInt(document.getElementById('canvasH').value);
-  if (!w || !h || w < 100 || h < 100) return;
+  var wVal = parseFloat(document.getElementById('canvasW').value);
+  var hVal = parseFloat(document.getElementById('canvasH').value);
+  if (!wVal || !hVal || wVal <= 0 || hVal <= 0) return;
+  var w = _unitToPx(wVal, _canvasUnit);
+  var h = _unitToPx(hVal, _canvasUnit);
+  if (w < 100 || h < 100) return;
   canvasW = w; canvasH = h;
   allLayouts[activeIdx].processing.canvas_width = w;
   allLayouts[activeIdx].processing.canvas_height = h;
@@ -1553,8 +1894,7 @@ function applyPaperToCanvas(paperVal, dpi) {
   var w = mmToPx(wMm, dpi);
   var h = mmToPx(hMm, dpi);
 
-  document.getElementById('canvasW').value = w;
-  document.getElementById('canvasH').value = h;
+  _setCanvasInputs(w, h);
   canvasW = w; canvasH = h;
   allLayouts[activeIdx].processing.canvas_width = w;
   allLayouts[activeIdx].processing.canvas_height = h;
@@ -1670,6 +2010,7 @@ function updateFrameOverlay(path) {
       document.getElementById('frameW').value = fw;
       document.getElementById('frameH').value = fh;
       applyFrameOverlayStyle(fx, fy, fw, fh);
+      _syncFrameWrapperZ();
       renderLayers();
     }
     img.onload = function() {

@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Card Image Editor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0a0a14;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+    }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      height: 54px; background: #0d0d1a;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display: flex; align-items: center; padding: 0 20px; gap: 14px;
+      position: sticky; top: 0; z-index: 100; flex-shrink: 0;
+    }
+    .topbar-back {
+      display: flex; align-items: center; gap: 6px;
+      color: rgba(255,255,255,0.45); font-size: 13px; text-decoration: none;
+      padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1); transition: all 0.15s;
+    }
+    .topbar-back:hover { color: #fff; border-color: rgba(255,255,255,0.25); }
+    .topbar-back svg { width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+    .topbar-title { font-size: 15px; font-weight: 700; flex: 1; }
+    .topbar-status { font-size: 12px; color: rgba(255,255,255,0.35); }
+    .btn-save {
+      padding: 8px 22px; background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border: none; border-radius: 10px; color: #fff;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s;
+    }
+    .btn-save:hover { opacity: 0.9; }
+    .btn-save:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── CONTENT ── */
+    .content { padding: 28px 24px 60px; max-width: 1100px; margin: 0 auto; }
+
+    .section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: rgba(255,255,255,0.3);
+      margin: 28px 0 14px;
+    }
+    .section-label:first-child { margin-top: 0; }
+    .section-hint {
+      font-size: 11px; color: rgba(255,255,255,0.2);
+      text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 8px;
+    }
+
+    /* ── CARD GRID ── */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    /* ── EDITABLE CARD ── */
+    .edit-card {
+      background: #0d0d1a;
+      border: 1.5px solid rgba(255,255,255,0.08);
+      border-radius: 18px; overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .edit-card:hover { border-color: rgba(124,58,237,0.4); }
+
+    .card-hero {
+      width: 100%; aspect-ratio: 1/1;
+      position: relative; overflow: hidden;
+      background: #1a1030;
+      cursor: pointer;
+    }
+    .card-hero-img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .card-hero-default {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 48px;
+    }
+    .card-hero-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px; opacity: 0; transition: opacity 0.2s;
+    }
+    .card-hero:hover .card-hero-overlay { opacity: 1; }
+    .card-hero-overlay svg { width: 28px; height: 28px; fill: white; opacity: 0.9; }
+    .card-hero-overlay span { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.9); }
+
+    .card-name-top {
+      padding: 12px 12px 8px;
+      font-size: 12px; font-weight: 700;
+      color: rgba(255,255,255,0.75);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dual-slots {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 10px 10px;
+    }
+    .slot-col { display: flex; flex-direction: column; gap: 5px; }
+    .slot-lbl {
+      font-size: 9px; font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase;
+      color: rgba(255,255,255,0.28); text-align: center;
+    }
+    .btn-clear {
+      background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 6px; padding: 3px 8px;
+      font-size: 10px; font-weight: 700; color: #f87171;
+      cursor: pointer; flex-shrink: 0; transition: all 0.15s; white-space: nowrap;
+    }
+    .btn-clear:hover { background: rgba(239,68,68,0.25); }
+    .btn-clear:disabled { opacity: 0.25; cursor: default; }
+
+    /* ── ENABLE TOGGLE ── */
+    .card-enabled-row {
+      padding: 6px 12px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .toggle-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+      color: rgba(255,255,255,0.35);
+    }
+    .toggle-switch {
+      position: relative; display: inline-block;
+      width: 34px; height: 19px; cursor: pointer; flex-shrink: 0;
+    }
+    .toggle-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute; inset: 0; border-radius: 10px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-track { background: #7c3aed; border-color: #7c3aed; }
+    .toggle-thumb {
+      position: absolute; top: 2px; left: 2px;
+      width: 15px; height: 15px; border-radius: 50%;
+      background: rgba(255,255,255,0.45);
+      transition: left 0.2s, background 0.2s;
+      pointer-events: none;
+    }
+    .toggle-switch input:checked ~ .toggle-thumb { left: 17px; background: #fff; }
+
+    /* ── INLINE EDIT INPUTS ── */
+    .card-name-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 10px 6px;
+    }
+    .icon-input {
+      width: 32px; height: 32px; flex-shrink: 0;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      text-align: center; font-size: 16px;
+      color: #fff; outline: none;
+      transition: border-color 0.15s;
+    }
+    .icon-input:focus { border-color: #7c3aed; }
+    .name-input {
+      flex: 1; min-width: 0;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px; font-weight: 700;
+      color: rgba(255,255,255,0.9); outline: none;
+      transition: border-color 0.15s;
+    }
+    .name-input:focus { border-color: #7c3aed; }
+    .desc-input {
+      width: calc(100% - 20px); margin: 0 10px 8px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px; line-height: 1.35;
+      color: rgba(255,255,255,0.7);
+      font-family: inherit; resize: vertical;
+      min-height: 44px; outline: none;
+      transition: border-color 0.15s;
+    }
+    .desc-input:focus { border-color: #7c3aed; }
+
+    /* ── CARD ACTIONS ── */
+    .card-actions {
+      display: flex; gap: 6px; padding: 4px 10px 10px;
+    }
+    .btn-action {
+      flex: 1; padding: 6px 8px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.7);
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+      letter-spacing: 0.3px;
+    }
+    .btn-action:hover { background: rgba(124,58,237,0.15); border-color: rgba(124,58,237,0.4); color: #fff; }
+    .btn-action.danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+    /* ── ADD CARD TILE ── */
+    .add-card-tile {
+      background: transparent;
+      border: 2px dashed rgba(255,255,255,0.15);
+      border-radius: 18px;
+      min-height: 280px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px;
+      cursor: pointer; transition: all 0.15s;
+      color: rgba(255,255,255,0.4);
+    }
+    .add-card-tile:hover {
+      border-color: rgba(124,58,237,0.6);
+      background: rgba(124,58,237,0.05);
+      color: #a78bfa;
+    }
+    .add-card-tile-plus { font-size: 36px; font-weight: 300; line-height: 1; }
+    .add-card-tile-lbl { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+
+    /* ── TUTORIAL EDITOR MODAL ── */
+    .tut-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); z-index: 250;
+      align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .tut-overlay.show { display: flex; }
+    .tut-box {
+      background: #12121f;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      width: 100%; max-width: 640px;
+      max-height: 90vh; display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .tut-hdr {
+      padding: 18px 22px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .tut-hdr-title { font-size: 15px; font-weight: 800; flex: 1; }
+    .tut-hdr-name { color: rgba(255,255,255,0.5); font-weight: 500; }
+    .tut-close {
+      width: 28px; height: 28px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      color: rgba(255,255,255,0.6);
+      cursor: pointer; font-size: 14px; line-height: 1;
+    }
+    .tut-close:hover { color: #fff; background: rgba(255,255,255,0.12); }
+    .tut-body {
+      padding: 18px 22px; overflow-y: auto; flex: 1;
+    }
+    .tut-field-lbl {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.2px;
+      text-transform: uppercase; color: rgba(255,255,255,0.4);
+      margin: 0 0 6px;
+    }
+    .tut-eyebrow-input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px; color: #fff; outline: none;
+      margin-bottom: 16px;
+    }
+    .tut-eyebrow-input:focus { border-color: #7c3aed; }
+    .tut-steps-list {
+      display: flex; flex-direction: column; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .tut-step {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .tut-step-num {
+      width: 22px; height: 22px; flex-shrink: 0;
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: #fff;
+      margin-top: 2px;
+    }
+    .tut-step-fields { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .tut-step-title-input, .tut-step-text-input {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      padding: 6px 10px;
+      color: #fff; font-family: inherit; outline: none;
+      transition: border-color 0.15s;
+    }
+    .tut-step-title-input { font-size: 13px; font-weight: 700; }
+    .tut-step-text-input { font-size: 12px; min-height: 50px; resize: vertical; line-height: 1.4; }
+    .tut-step-title-input:focus, .tut-step-text-input:focus { border-color: #7c3aed; }
+    .tut-step-remove {
+      width: 24px; height: 24px; flex-shrink: 0;
+      background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 6px;
+      color: #f87171; cursor: pointer; font-size: 13px; line-height: 1;
+      margin-top: 2px;
+    }
+    .tut-step-remove:hover { background: rgba(239,68,68,0.25); }
+    .tut-add-step {
+      width: 100%;
+      background: rgba(124,58,237,0.1);
+      border: 1px dashed rgba(124,58,237,0.4);
+      border-radius: 10px;
+      padding: 10px;
+      color: #a78bfa; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tut-add-step:hover { background: rgba(124,58,237,0.2); }
+    .tut-empty-hint {
+      font-size: 11px; color: rgba(255,255,255,0.35);
+      padding: 12px; text-align: center;
+      border: 1px dashed rgba(255,255,255,0.08);
+      border-radius: 10px; margin-bottom: 10px;
+    }
+    .tut-ftr {
+      padding: 14px 22px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      display: flex; gap: 10px; justify-content: flex-end;
+    }
+    .tut-btn-cancel, .tut-btn-apply {
+      padding: 8px 18px; border-radius: 9px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .tut-btn-cancel {
+      background: transparent;
+      border-color: rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.6);
+    }
+    .tut-btn-cancel:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+    .tut-btn-apply {
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      color: #fff; border: none;
+    }
+    .tut-btn-apply:hover { opacity: 0.9; }
+
+    /* ── CONFIRM DIALOG ── */
+    .confirm-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); z-index: 260;
+      align-items: center; justify-content: center;
+    }
+    .confirm-overlay.show { display: flex; }
+    .confirm-box {
+      background: #12121f; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px; padding: 22px 24px;
+      width: 320px; text-align: center;
+    }
+    .confirm-box h3 { font-size: 15px; margin-bottom: 6px; }
+    .confirm-box p { font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 18px; line-height: 1.45; }
+    .confirm-actions { display: flex; gap: 10px; }
+    .confirm-actions button {
+      flex: 1; padding: 9px; border-radius: 9px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-confirm-cancel {
+      background: transparent; border-color: rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.6);
+    }
+    .btn-confirm-delete {
+      background: linear-gradient(135deg,#dc2626,#991b1b);
+      color: #fff; border: none;
+    }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #1e1e2e; border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 10px 20px;
+      font-size: 13px; font-weight: 600; color: #fff;
+      opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 999;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    .toast.success { border-color: rgba(34,197,94,0.4); color: #86efac; }
+    .toast.error   { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+    /* ── LOGIN OVERLAY ── */
+    .login-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7); z-index: 200;
+      align-items: center; justify-content: center;
+    }
+    .login-overlay.show { display: flex; }
+    .login-box {
+      background: #12121f; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px; padding: 32px; text-align: center; width: 300px;
+    }
+    .login-box h2 { font-size: 20px; font-weight: 800; margin-bottom: 16px; }
+    .login-input {
+      width: 100%; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; padding: 10px 14px;
+      color: #fff; font-size: 14px; outline: none;
+      margin-bottom: 12px;
+    }
+    .login-input:focus { border-color: #7c3aed; }
+    .btn-login {
+      width: 100%; padding: 10px; border: none;
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border-radius: 10px; color: #fff; font-size: 14px;
+      font-weight: 700; cursor: pointer;
+    }
+    .login-err { color: #f87171; font-size: 12px; margin-top: 8px; display: none; }
+  </style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a class="topbar-back" href="/ui-settings">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    UI Settings
+  </a>
+  <div class="topbar-title">🖼️ Card Image Editor</div>
+  <span class="topbar-status" id="statusText">Loading...</span>
+  <button class="btn-save" id="btnSave" disabled onclick="saveAll()">Save Changes</button>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+  <div class="section-label">
+    Feature Cards
+    <span class="section-hint">— Cover: gambar seleksi · Tutorial: gambar/video overlay</span>
+  </div>
+  <div class="card-grid" id="featureGrid"></div>
+
+
+</div>
+
+<!-- TUTORIAL EDITOR MODAL -->
+<div class="tut-overlay" id="tutOverlay">
+  <div class="tut-box">
+    <div class="tut-hdr">
+      <div class="tut-hdr-title">📋 Edit Tutorial <span class="tut-hdr-name" id="tutHdrName"></span></div>
+      <button class="tut-close" onclick="closeTutorialEditor()">✕</button>
+    </div>
+    <div class="tut-body">
+      <div class="tut-field-lbl">Eyebrow / Badge</div>
+      <input class="tut-eyebrow-input" id="tutEyebrowInput" placeholder="Mode Foto" maxlength="40">
+
+      <div class="tut-field-lbl">Cara Kerja — Steps</div>
+      <div class="tut-steps-list" id="tutStepsList"></div>
+      <button class="tut-add-step" onclick="addTutorialStep()">+ Tambah Step</button>
+    </div>
+    <div class="tut-ftr">
+      <button class="tut-btn-cancel" onclick="closeTutorialEditor()">Batal</button>
+      <button class="tut-btn-apply" onclick="applyTutorialEditor()">Terapkan</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <h3>Hapus card?</h3>
+    <p id="confirmMsg">Card ini akan dihapus dari daftar mode.</p>
+    <div class="confirm-actions">
+      <button class="btn-confirm-cancel" onclick="closeConfirm()">Batal</button>
+      <button class="btn-confirm-delete" id="btnConfirmDelete">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div style="font-size:36px;margin-bottom:12px;">🔐</div>
+    <h2>Admin Login</h2>
+    <input class="login-input" type="password" id="loginPassword" placeholder="Password"
+           onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn-login" onclick="doLogin()">Login</button>
+    <div class="login-err" id="loginErr">Incorrect password</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  var cfg = {};
+  var authToken = null;
+  var dirty = false;
+  var pendingUploadCardId = null;
+  var pendingUploadSlot   = null;
+
+  window.addEventListener('DOMContentLoaded', function() {
+    tryGetToken();
+    loadConfig();
+  });
+
+  function tryGetToken() {
+    try {
+      var direct = sessionStorage.getItem('pb_admin_token');
+      if (direct) { authToken = direct; return; }
+      var creds = sessionStorage.getItem('credentials');
+      if (creds) {
+        var p = JSON.parse(creds);
+        if (p && p.access_token) { authToken = p.access_token; return; }
+      }
+    } catch(e) {}
+  }
+
+  /* ── LOAD CONFIG ── */
+  async function loadConfig() {
+    try {
+      var res = await fetch('/api/config');
+      cfg = await res.json();
+      var features   = (cfg.xendit && cfg.xendit.features) || [];
+      renderFeatureCards(features);
+      document.getElementById('statusText').textContent = 'Ready';
+      document.getElementById('btnSave').disabled = false;
+    } catch(e) {
+      document.getElementById('statusText').textContent = 'Failed to load';
+    }
+  }
+
+  /* ── RENDER ── */
+  function renderFeatureCards(features) {
+    var grid = document.getElementById('featureGrid');
+    grid.innerHTML = '';
+    features.forEach(function(f) {
+      grid.appendChild(makeCard(f));
+    });
+    grid.appendChild(makeAddTile());
+  }
+
+  function makeAddTile() {
+    var tile = document.createElement('div');
+    tile.className = 'add-card-tile';
+    tile.onclick = addNewFeature;
+    var plus = document.createElement('div');
+    plus.className = 'add-card-tile-plus';
+    plus.textContent = '+';
+    var lbl = document.createElement('div');
+    lbl.className = 'add-card-tile-lbl';
+    lbl.textContent = 'Tambah Card';
+    tile.appendChild(plus);
+    tile.appendChild(lbl);
+    return tile;
+  }
+
+  /* ── CARD = editable name+desc + two slots (cover + tutorial) + actions + toggle ── */
+  function makeCard(f) {
+    var cardId    = 'xendit:' + f.id;
+    var coverPath = f.card_bg_image || '';
+    var mediaSrc  = f.learn_media_path || '';
+    var enabled   = f.enabled !== false;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'edit-card';
+
+    /* Name row: icon emoji + name input */
+    var nameRow = document.createElement('div');
+    nameRow.className = 'card-name-row';
+
+    var iconInp = document.createElement('input');
+    iconInp.className = 'icon-input';
+    iconInp.type = 'text';
+    iconInp.value = f.icon || '📷';
+    iconInp.maxLength = 4;
+    iconInp.title = 'Icon emoji';
+    iconInp.oninput = function() { f.icon = iconInp.value; markDirty(); };
+    nameRow.appendChild(iconInp);
+
+    var nameInp = document.createElement('input');
+    nameInp.className = 'name-input';
+    nameInp.type = 'text';
+    nameInp.value = f.name || '';
+    nameInp.placeholder = 'Nama mode';
+    nameInp.oninput = function() { f.name = nameInp.value; markDirty(); };
+    nameRow.appendChild(nameInp);
+    wrap.appendChild(nameRow);
+
+    /* Two media slots */
+    var dual = document.createElement('div');
+    dual.className = 'dual-slots';
+    dual.appendChild(makeSlot('cover', cardId, coverPath, '🖼️', 'image/*'));
+    dual.appendChild(makeSlot('media', cardId, mediaSrc,  '🎬', 'image/*,video/*'));
+    wrap.appendChild(dual);
+
+    /* Description */
+    var descInp = document.createElement('textarea');
+    descInp.className = 'desc-input';
+    descInp.value = f.description || '';
+    descInp.placeholder = 'Deskripsi singkat (tampil di kartu & tutorial)';
+    descInp.rows = 2;
+    descInp.oninput = function() { f.description = descInp.value; markDirty(); };
+    wrap.appendChild(descInp);
+
+    /* Action buttons: edit tutorial + delete */
+    var actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    var btnTut = document.createElement('button');
+    btnTut.className = 'btn-action';
+    btnTut.textContent = '📋 Edit Tutorial';
+    btnTut.onclick = (function(fid){ return function(){ openTutorialEditor(fid); }; })(f.id);
+    actions.appendChild(btnTut);
+
+    var btnDel = document.createElement('button');
+    btnDel.className = 'btn-action danger';
+    btnDel.textContent = '× Hapus';
+    btnDel.onclick = (function(fid, fname){ return function(){ confirmDeleteFeature(fid, fname); }; })(f.id, f.name || f.id);
+    actions.appendChild(btnDel);
+    wrap.appendChild(actions);
+
+    /* Enable toggle */
+    wrap.appendChild(makeEnabledToggle(cardId, enabled));
+
+    return wrap;
+  }
+
+  function makeEnabledToggle(cardId, enabled) {
+    var safeId = cardId.replace(/[^a-z0-9]/gi, '-');
+    var row = document.createElement('div');
+    row.className = 'card-enabled-row';
+
+    var lbl = document.createElement('span');
+    lbl.className = 'toggle-label';
+    lbl.textContent = 'Tampilkan di Select';
+    row.appendChild(lbl);
+
+    var sw = document.createElement('label');
+    sw.className = 'toggle-switch';
+
+    var chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = enabled;
+    chk.id = 'enabled-' + safeId;
+    chk.onchange = (function(cid, c) {
+      return function() {
+        var featureId = cid.slice(7);
+        var f = ((cfg.xendit && cfg.xendit.features) || []).find(function(x){ return x.id === featureId; });
+        if (f) f.enabled = c.checked;
+        markDirty();
+      };
+    })(cardId, chk);
+
+    var track = document.createElement('span');
+    track.className = 'toggle-track';
+
+    var thumb = document.createElement('span');
+    thumb.className = 'toggle-thumb';
+
+    sw.appendChild(chk);
+    sw.appendChild(track);
+    sw.appendChild(thumb);
+    row.appendChild(sw);
+
+    return row;
+  }
+
+  /* ── SLOT = label + hero square + clear button ── */
+  function makeSlot(slotType, cardId, currentPath, fallbackEmoji, acceptTypes) {
+    var safeId = slotType + '-' + cardId.replace(/[^a-z0-9]/gi, '-');
+    var ext    = currentPath ? (currentPath.split('.').pop() || '').toLowerCase() : '';
+    var isVid  = ['mp4','webm','mov','ogg'].indexOf(ext) !== -1;
+
+    var col = document.createElement('div');
+    col.className = 'slot-col';
+
+    var lbl = document.createElement('div');
+    lbl.className = 'slot-lbl';
+    lbl.textContent = slotType === 'cover' ? 'Cover' : 'Tutorial';
+    col.appendChild(lbl);
+
+    /* hero */
+    var hero = document.createElement('div');
+    hero.className = 'card-hero';
+    hero.onclick = (function(st, cid){ return function(){ triggerUpload(st, cid); }; })(slotType, cardId);
+
+    /* img */
+    var imgEl = document.createElement('img');
+    imgEl.className = 'card-hero-img';
+    imgEl.id = 'img-' + safeId;
+    imgEl.style.display = (currentPath && !isVid) ? 'block' : 'none';
+    if (currentPath && !isVid) imgEl.src = '/' + currentPath;
+    imgEl.onerror = function() { imgEl.style.display = 'none'; document.getElementById('def-'+safeId).style.display='flex'; };
+    hero.appendChild(imgEl);
+
+    /* video */
+    var vidEl = document.createElement('video');
+    vidEl.className = 'card-hero-img';
+    vidEl.id = 'vid-' + safeId;
+    vidEl.autoplay = true; vidEl.loop = true; vidEl.muted = true;
+    vidEl.setAttribute('playsinline', '');
+    vidEl.style.display = (currentPath && isVid) ? 'block' : 'none';
+    if (currentPath && isVid) vidEl.src = '/' + currentPath;
+    hero.appendChild(vidEl);
+
+    /* default emoji */
+    var defEl = document.createElement('div');
+    defEl.className = 'card-hero-default';
+    defEl.id = 'def-' + safeId;
+    defEl.textContent = fallbackEmoji;
+    defEl.style.display = currentPath ? 'none' : 'flex';
+    hero.appendChild(defEl);
+
+    /* hover overlay */
+    var ovl = document.createElement('div');
+    ovl.className = 'card-hero-overlay';
+    ovl.innerHTML = '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+      + '<span>' + (slotType === 'cover' ? 'Upload cover' : 'Upload media') + '</span>';
+    hero.appendChild(ovl);
+
+    /* file input */
+    var fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = acceptTypes;
+    fileInput.style.display = 'none';
+    fileInput.id = 'file-' + safeId;
+    fileInput.onchange = (function(st, cid, inp){ return function(){ uploadMedia(st, cid, inp); }; })(slotType, cardId, fileInput);
+    hero.appendChild(fileInput);
+
+    col.appendChild(hero);
+
+    /* clear */
+    var clearBtn = document.createElement('button');
+    clearBtn.className = 'btn-clear';
+    clearBtn.textContent = '× Hapus';
+    clearBtn.disabled = !currentPath;
+    clearBtn.id = 'clear-' + safeId;
+    clearBtn.onclick = (function(st, cid){ return function(){ clearSlot(st, cid); }; })(slotType, cardId);
+    col.appendChild(clearBtn);
+
+    return col;
+  }
+
+  /* ── ADD / DELETE CARD ── */
+  function ensureFeaturesArray() {
+    if (!cfg.xendit) cfg.xendit = {};
+    if (!Array.isArray(cfg.xendit.features)) cfg.xendit.features = [];
+    return cfg.xendit.features;
+  }
+
+  function generateUniqueId(features) {
+    var existing = {};
+    features.forEach(function(f){ existing[f.id] = true; });
+    var i = 1;
+    while (existing['mode_' + i]) i++;
+    return 'mode_' + i;
+  }
+
+  function addNewFeature() {
+    var features = ensureFeaturesArray();
+    var newId = generateUniqueId(features);
+    features.push({
+      id: newId,
+      name: 'Mode Baru',
+      price: 10000,
+      icon: '📷',
+      description: '',
+      duration_minutes: 0,
+      learn_page: '',
+      duration_unit_minutes: 0,
+      enabled: true,
+      card_bg_image: '',
+      learn_media_path: '',
+      tutorial_eyebrow: '',
+      tutorial_steps: [],
+    });
+    renderFeatureCards(features);
+    markDirty();
+    showToast('Card baru ditambahkan — edit nama & simpan', 'success');
+  }
+
+  var pendingDeleteId = null;
+  function confirmDeleteFeature(featureId, featureName) {
+    pendingDeleteId = featureId;
+    document.getElementById('confirmMsg').textContent =
+      'Card "' + (featureName || featureId) + '" akan dihapus dari daftar mode.';
+    var btn = document.getElementById('btnConfirmDelete');
+    btn.onclick = function() { doDeleteFeature(); };
+    document.getElementById('confirmOverlay').classList.add('show');
+  }
+  function closeConfirm() {
+    pendingDeleteId = null;
+    document.getElementById('confirmOverlay').classList.remove('show');
+  }
+  function doDeleteFeature() {
+    if (!pendingDeleteId) return closeConfirm();
+    var features = ensureFeaturesArray();
+    cfg.xendit.features = features.filter(function(x){ return x.id !== pendingDeleteId; });
+    closeConfirm();
+    renderFeatureCards(cfg.xendit.features);
+    markDirty();
+    showToast('Card dihapus — jangan lupa simpan', 'success');
+  }
+
+  /* ── TUTORIAL EDITOR MODAL ── */
+  var tutEditingId = null;
+  var tutDraftSteps = [];
+
+  function findFeature(featureId) {
+    var features = (cfg.xendit && cfg.xendit.features) || [];
+    return features.find(function(x){ return x.id === featureId; });
+  }
+
+  function openTutorialEditor(featureId) {
+    var f = findFeature(featureId);
+    if (!f) return;
+    tutEditingId = featureId;
+    tutDraftSteps = (Array.isArray(f.tutorial_steps) ? f.tutorial_steps : [])
+      .map(function(s){ return { title: s.title || '', text: s.text || '' }; });
+    document.getElementById('tutHdrName').textContent = '— ' + (f.name || f.id);
+    document.getElementById('tutEyebrowInput').value = f.tutorial_eyebrow || '';
+    renderTutorialSteps();
+    document.getElementById('tutOverlay').classList.add('show');
+  }
+
+  function closeTutorialEditor() {
+    tutEditingId = null;
+    tutDraftSteps = [];
+    document.getElementById('tutOverlay').classList.remove('show');
+  }
+
+  function renderTutorialSteps() {
+    var list = document.getElementById('tutStepsList');
+    list.innerHTML = '';
+    if (!tutDraftSteps.length) {
+      var hint = document.createElement('div');
+      hint.className = 'tut-empty-hint';
+      hint.textContent = 'Belum ada step custom. Saat dikosongkan, sistem pakai step default berdasarkan id mode.';
+      list.appendChild(hint);
+      return;
+    }
+    tutDraftSteps.forEach(function(step, idx) {
+      var row = document.createElement('div');
+      row.className = 'tut-step';
+
+      var num = document.createElement('div');
+      num.className = 'tut-step-num';
+      num.textContent = String(idx + 1);
+      row.appendChild(num);
+
+      var fields = document.createElement('div');
+      fields.className = 'tut-step-fields';
+
+      var ti = document.createElement('input');
+      ti.className = 'tut-step-title-input';
+      ti.type = 'text';
+      ti.value = step.title;
+      ti.placeholder = 'Judul step (mis. "Pilih gaya & pose")';
+      ti.oninput = function() { tutDraftSteps[idx].title = ti.value; };
+      fields.appendChild(ti);
+
+      var tx = document.createElement('textarea');
+      tx.className = 'tut-step-text-input';
+      tx.value = step.text;
+      tx.placeholder = 'Deskripsi step…';
+      tx.oninput = function() { tutDraftSteps[idx].text = tx.value; };
+      fields.appendChild(tx);
+
+      row.appendChild(fields);
+
+      var rm = document.createElement('button');
+      rm.className = 'tut-step-remove';
+      rm.textContent = '✕';
+      rm.title = 'Hapus step';
+      rm.onclick = function() {
+        tutDraftSteps.splice(idx, 1);
+        renderTutorialSteps();
+      };
+      row.appendChild(rm);
+
+      list.appendChild(row);
+    });
+  }
+
+  function addTutorialStep() {
+    tutDraftSteps.push({ title: '', text: '' });
+    renderTutorialSteps();
+    var list = document.getElementById('tutStepsList');
+    var inputs = list.querySelectorAll('.tut-step-title-input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }
+
+  function applyTutorialEditor() {
+    if (!tutEditingId) return closeTutorialEditor();
+    var f = findFeature(tutEditingId);
+    if (f) {
+      f.tutorial_eyebrow = document.getElementById('tutEyebrowInput').value || '';
+      f.tutorial_steps = tutDraftSteps
+        .map(function(s){ return { title: (s.title || '').trim(), text: (s.text || '').trim() }; })
+        .filter(function(s){ return s.title || s.text; });
+      markDirty();
+      showToast('Tutorial diperbarui — jangan lupa simpan', 'success');
+    }
+    closeTutorialEditor();
+  }
+
+  /* ── UPLOAD ── */
+  function triggerUpload(slotType, cardId) {
+    if (!authToken) {
+      pendingUploadSlot   = slotType;
+      pendingUploadCardId = cardId;
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      return;
+    }
+    var safeId = slotType + '-' + cardId.replace(/[^a-z0-9]/gi, '-');
+    document.getElementById('file-' + safeId).click();
+  }
+
+  async function uploadMedia(slotType, cardId, input) {
+    if (!input.files || !input.files[0]) return;
+    var file = input.files[0];
+    showToast('Uploading...', '');
+    var fd = new FormData();
+    fd.append('upload_target_folder', 'userdata/frames');
+    fd.append('uploaded_files', file);
+    try {
+      var res = await fetch('/api/admin/files/file/upload', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + authToken },
+        body: fd,
+      });
+      if (res.status === 401) { authToken = null; showToast('Session expired, login ulang', 'error'); return; }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var filePath = 'userdata/frames/' + file.name;
+      setSlotMedia(slotType, cardId, filePath);
+      markDirty();
+      showToast('Uploaded: ' + file.name, 'success');
+    } catch(e) {
+      showToast('Upload gagal: ' + e.message, 'error');
+    }
+    input.value = '';
+  }
+
+  function setSlotMedia(slotType, cardId, filePath) {
+    var safeId = slotType + '-' + cardId.replace(/[^a-z0-9]/gi, '-');
+    var imgEl  = document.getElementById('img-'   + safeId);
+    var vidEl  = document.getElementById('vid-'   + safeId);
+    var defEl  = document.getElementById('def-'   + safeId);
+    var clrBtn = document.getElementById('clear-' + safeId);
+
+    if (imgEl) { imgEl.src = ''; imgEl.style.display = 'none'; }
+    if (vidEl) { vidEl.src = ''; vidEl.style.display = 'none'; }
+
+    if (filePath) {
+      var ext   = (filePath.split('.').pop() || '').toLowerCase();
+      var isVid = ['mp4','webm','mov','ogg'].indexOf(ext) !== -1;
+      if (isVid && vidEl) { vidEl.src = '/' + filePath; vidEl.style.display = 'block'; }
+      else if (!isVid && imgEl) { imgEl.src = '/' + filePath; imgEl.style.display = 'block'; }
+      if (defEl) defEl.style.display = 'none';
+    } else {
+      if (defEl) defEl.style.display = 'flex';
+    }
+    if (clrBtn) clrBtn.disabled = !filePath;
+    applySlotToCfg(slotType, cardId, filePath);
+  }
+
+  function clearSlot(slotType, cardId) {
+    setSlotMedia(slotType, cardId, '');
+    markDirty();
+  }
+
+  function applySlotToCfg(slotType, cardId, path) {
+    if (!cardId.startsWith('xendit:')) return;
+    var featureId = cardId.slice(7);
+    var f = ((cfg.xendit && cfg.xendit.features) || []).find(function(x){ return x.id === featureId; });
+    if (f) {
+      if (slotType === 'cover') f.card_bg_image   = path;
+      else                      f.learn_media_path = path;
+    }
+  }
+
+  /* ── SAVE ── */
+  async function saveAll() {
+    if (!authToken) {
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      return;
+    }
+    await doSave();
+  }
+
+  async function doSave() {
+    var btn = document.getElementById('btnSave');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      var payload = { xendit: cfg.xendit || {}, uisettings: cfg.uisettings || {} };
+      var res = await fetch('/api/admin/config/app', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) { authToken = null; document.getElementById('loginOverlay').classList.add('show'); return; }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      dirty = false;
+      showToast('Saved!', 'success');
+    } catch(e) {
+      showToast('Save gagal: ' + e.message, 'error');
+    }
+    btn.disabled = false; btn.textContent = 'Save Changes';
+  }
+
+  /* ── LOGIN ── */
+  async function doLogin() {
+    var pass = document.getElementById('loginPassword').value;
+    var err  = document.getElementById('loginErr');
+    err.style.display = 'none';
+    try {
+      var fd = new FormData();
+      fd.append('username', 'admin');
+      fd.append('password', pass);
+      var res = await fetch('/api/admin/auth/token', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error();
+      var data = await res.json();
+      authToken = data.access_token;
+      sessionStorage.setItem('pb_admin_token', authToken);
+      document.getElementById('loginOverlay').classList.remove('show');
+      document.getElementById('loginPassword').value = '';
+      if (pendingUploadCardId) {
+        var st = pendingUploadSlot;
+        var id = pendingUploadCardId;
+        pendingUploadSlot = null; pendingUploadCardId = null;
+        triggerUpload(st, id);
+      } else {
+        await doSave();
+      }
+    } catch(e) {
+      err.style.display = 'block';
+    }
+  }
+
+  function markDirty() {
+    dirty = true;
+    document.getElementById('statusText').textContent = 'Unsaved changes';
+  }
+
+  var _toastTimer;
+  function showToast(msg, type) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (type ? ' ' + type : '');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function(){ el.className = 'toast'; }, 2800);
+  }
+</script>
+</body>
+</html>

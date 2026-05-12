@@ -52,6 +52,7 @@ class Mediaitem(Base):
 
     pipeline_config: Mapped[dict[str, Any]] = mapped_column(JSON)  # json config of pipeline
     show_in_gallery: Mapped[bool] = mapped_column(Boolean, default=True)
+    session_token: Mapped[str | None] = mapped_column(String, nullable=True, default=None, index=True)
 
     def __repr__(self) -> str:
         return f"id: {self.id}, media_type: {self.media_type.value}, {self.unprocessed}"

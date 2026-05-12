@@ -15,6 +15,10 @@ class GroupCommon(BaseModel):
 
     model_config = ConfigDict(title="Common Config")
 
+    admin_password_enabled: bool = Field(
+        default=True,
+        description="Require password to access the admin dashboard. Disable to allow open access without login.",
+    )
     admin_password: SecretStr = Field(
         default=SecretStr("0000"),
         description="Password to access the admin dashboard.",

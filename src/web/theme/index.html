@@ -8,267 +8,467 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      min-height: 100vh;
-      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      height: 100vh; overflow: hidden;
+      background: #0d0d1a;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       color: #fff;
-      padding: 24px 16px;
-      overflow-x: hidden;
+      display: flex;
     }
 
-    body::before, body::after {
-      content: '';
-      position: fixed;
-      border-radius: 50%;
-      filter: blur(80px);
-      opacity: 0.22;
-      pointer-events: none;
-      animation: drift 12s ease-in-out infinite alternate;
-    }
-    body::before { width:500px;height:500px;background:#7c3aed;top:-150px;left:-150px; }
-    body::after  { width:400px;height:400px;background:#2563eb;bottom:-100px;right:-100px;animation-delay:-6s; }
-    @keyframes drift { from{transform:translate(0,0) scale(1)} to{transform:translate(40px,30px) scale(1.1)} }
-
-    .card {
-      position: relative;
-      background: rgba(255,255,255,0.06);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 28px;
-      padding: 44px 40px 40px;
-      max-width: 780px;
-      width: 100%;
-      text-align: center;
-      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    /* ── LEFT PANEL ─────────────────────────────── */
+    .panel-left {
+      width: 440px; flex-shrink: 0;
+      background: #111126;
+      border-right: 1px solid rgba(255,255,255,0.07);
+      display: flex; flex-direction: column;
+      height: 100vh;
     }
 
-    .logo { font-size: 46px; margin-bottom: 12px; display: block; }
-    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
-    .subtitle { color: rgba(255,255,255,0.5); font-size: 14px; margin-bottom: 32px; }
-
-    /* Layout grid */
-    .layouts {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 14px;
-      margin-bottom: 28px;
+    .panel-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
     }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: rgba(255,255,255,0.4); font-size: 13px;
+      cursor: pointer; border: none; background: none;
+      padding: 0; margin-bottom: 12px;
+      transition: color 0.15s;
+    }
+    .back-btn:hover { color: #fff; }
+    .back-btn svg { width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+    .panel-title { font-size: 20px; font-weight: 800; margin-bottom: 2px; }
+    .panel-sub { font-size: 12px; color: rgba(255,255,255,0.35); }
 
-    .layout-btn {
+    /* Group filter chips */
+    .group-bar {
+      padding: 12px 20px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      flex-shrink: 0;
+    }
+    .group-chips {
+      display: flex; gap: 7px; flex-wrap: wrap;
+    }
+    .g-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 13px; border-radius: 100px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      border: 1.5px solid rgba(255,255,255,0.12);
       background: rgba(255,255,255,0.05);
-      border: 2px solid rgba(255,255,255,0.1);
-      border-radius: 18px;
-      padding: 18px 12px 14px;
+      color: rgba(255,255,255,0.5);
+      transition: all 0.15s; user-select: none;
+    }
+    .g-chip:hover { border-color: rgba(124,58,237,0.5); color: #fff; }
+    .g-chip.active {
+      background: rgba(124,58,237,0.22);
+      border-color: rgba(124,58,237,0.7);
+      color: #c4b5fd;
+    }
+
+    /* Layout grid (scrollable) */
+    .layout-scroll {
+      flex: 1; overflow-y: auto; padding: 14px 16px 20px;
+      scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent;
+    }
+    .layout-scroll::-webkit-scrollbar { width: 5px; }
+    .layout-scroll::-webkit-scrollbar-track { background: transparent; }
+    .layout-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+    .group-section { margin-bottom: 20px; }
+    .group-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: rgba(255,255,255,0.3);
+      margin-bottom: 10px; padding-left: 2px;
+    }
+    .layout-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+
+    .layout-card {
+      background: rgba(255,255,255,0.04);
+      border: 2px solid rgba(255,255,255,0.08);
+      border-radius: 14px; overflow: hidden;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, transform 0.1s, box-shadow 0.15s;
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
       position: relative;
     }
-    .layout-btn:hover {
-      border-color: rgba(124,58,237,0.6);
-      background: rgba(124,58,237,0.1);
-      box-shadow: 0 4px 24px rgba(124,58,237,0.2);
+    .layout-card:hover {
+      border-color: rgba(124,58,237,0.5);
+      background: rgba(124,58,237,0.07);
     }
-    .layout-btn.selected {
+    .layout-card.active {
       border-color: #7c3aed;
-      background: rgba(124,58,237,0.18);
-      box-shadow: 0 4px 32px rgba(124,58,237,0.35);
+      background: rgba(124,58,237,0.14);
+      box-shadow: 0 0 0 1px rgba(124,58,237,0.4);
     }
-    .layout-btn:active { transform: scale(0.97); }
+    .layout-card:active { transform: scale(0.97); }
 
-    .layout-preview {
-      width: 100%;
-      aspect-ratio: 1;
-      max-width: 110px;
-    }
-
-    .layout-name {
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .layout-count {
-      font-size: 11px;
-      color: rgba(255,255,255,0.45);
-    }
-
-    .selected-badge {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      width: 20px;
-      height: 20px;
+    .card-check {
+      position: absolute; top: 7px; right: 7px;
+      width: 20px; height: 20px; border-radius: 50%;
       background: #7c3aed;
-      border-radius: 50%;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
+      display: none; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; z-index: 2;
     }
-    .layout-btn.selected .selected-badge { display: flex; }
+    .layout-card.active .card-check { display: flex; }
 
-    /* Skeleton loading */
-    .skeleton {
-      background: rgba(255,255,255,0.07);
-      border: 2px solid rgba(255,255,255,0.08);
-      border-radius: 18px;
-      height: 180px;
+    .card-thumb {
+      width: 100%; aspect-ratio: 1;
+      overflow: hidden;
+    }
+    .card-thumb svg { width: 100%; height: 100%; display: block; }
+
+    .card-info { padding: 8px 10px 10px; }
+    .card-name {
+      font-size: 12px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .card-count { font-size: 10px; color: rgba(255,255,255,0.35); }
+
+    /* Skeleton */
+    .skeleton-card {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.06);
+      border-radius: 14px; height: 160px;
       animation: pulse 1.5s ease-in-out infinite;
     }
-    @keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+    @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:0.8} }
 
-    /* CTA */
-    .btn-cta {
-      width: 100%;
-      padding: 17px;
-      border: none;
-      border-radius: 14px;
-      font-size: 17px;
-      font-weight: 800;
-      cursor: pointer;
-      background: linear-gradient(135deg, #7c3aed, #2563eb);
-      color: #fff;
+    /* Empty state */
+    .empty-msg {
+      text-align: center; padding: 40px 20px;
+      color: rgba(255,255,255,0.3); font-size: 13px;
+    }
+
+    /* ── RIGHT PANEL ─────────────────────────────── */
+    .panel-right {
+      flex: 1; display: flex; flex-direction: column;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 50%, #0d1a2e 100%);
+      position: relative; overflow: hidden;
+    }
+    .panel-right::before, .panel-right::after {
+      content: ''; position: absolute; border-radius: 50%;
+      filter: blur(80px); opacity: 0.18; pointer-events: none;
+    }
+    .panel-right::before { width:400px;height:400px;background:#7c3aed;top:-100px;right:-100px; }
+    .panel-right::after  { width:300px;height:300px;background:#2563eb;bottom:-80px;left:-80px; }
+
+    .preview-area {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 40px; position: relative; z-index: 1;
+    }
+
+    .preview-box {
+      width: 100%; max-width: 420px;
+      aspect-ratio: 1; position: relative;
+      border-radius: 16px; overflow: hidden;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .preview-box svg { width: 100%; height: 100%; display: block; }
+
+    .preview-placeholder {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px;
+      color: rgba(255,255,255,0.18);
+    }
+    .preview-placeholder svg { width: 56px; height: 56px; opacity: 0.4; }
+    .preview-placeholder span { font-size: 12px; letter-spacing: 0.5px; }
+
+    .preview-caption {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(transparent, rgba(0,0,0,0.7));
+      padding: 24px 16px 10px;
+      font-size: 12px; color: rgba(255,255,255,0.5); text-align: center;
+    }
+
+    /* Bottom bar */
+    .right-footer {
+      padding: 20px 28px 28px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-shrink: 0; position: relative; z-index: 1;
+      background: rgba(13,13,26,0.7);
+      backdrop-filter: blur(12px);
+    }
+    .selected-info { min-width: 0; }
+    .selected-label { font-size: 10px; color: rgba(255,255,255,0.35); margin-bottom: 2px; }
+    .selected-name {
+      font-size: 16px; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .btn-continue {
+      flex-shrink: 0; padding: 14px 28px;
+      border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #2563eb); color: #fff;
+      box-shadow: 0 4px 24px rgba(124,58,237,0.4);
       transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s;
-      box-shadow: 0 6px 32px rgba(124,58,237,0.35);
+      white-space: nowrap;
     }
-    .btn-cta:hover:not(:disabled) { opacity: 0.92; box-shadow: 0 8px 40px rgba(124,58,237,0.5); }
-    .btn-cta:active:not(:disabled) { transform: scale(0.98); }
-    .btn-cta:disabled { opacity: 0.35; cursor: default; }
-
-    .back-link {
-      display: inline-block;
-      margin-top: 16px;
-      color: rgba(255,255,255,0.35);
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .back-link:hover { color: rgba(255,255,255,0.6); }
+    .btn-continue:hover:not(:disabled) { opacity: 0.9; box-shadow: 0 6px 32px rgba(124,58,237,0.55); }
+    .btn-continue:active:not(:disabled) { transform: scale(0.97); }
+    .btn-continue:disabled { opacity: 0.3; cursor: default; box-shadow: none; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <span class="logo">🎨</span>
-    <h1>Pilih Layout Foto</h1>
-    <p class="subtitle">Pilih susunan foto yang Anda inginkan</p>
 
-    <div class="layouts" id="layoutsGrid">
-      <div class="skeleton"></div>
-      <div class="skeleton"></div>
-      <div class="skeleton"></div>
-      <div class="skeleton"></div>
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+    <div class="panel-header">
+      <button class="back-btn" onclick="history.back()">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        Kembali
+      </button>
+      <div class="panel-title">Pilih Layout</div>
+      <div class="panel-sub">Klik untuk preview, lanjutkan untuk mulai</div>
     </div>
 
-    <button class="btn-cta" id="btnStart" disabled onclick="startSession()">
-      Mulai Foto &rarr;
-    </button>
+    <div class="group-bar" id="groupBar" style="display:none">
+      <div class="group-chips" id="groupChips"></div>
+    </div>
 
-    <br>
-    <a class="back-link" onclick="history.back()">&larr; Kembali</a>
+    <div class="layout-scroll" id="layoutScroll">
+      <!-- skeleton -->
+      <div class="layout-grid" id="skeletons">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+    <div class="preview-area">
+      <div class="preview-box" id="previewBox">
+        <div class="preview-placeholder" id="previewPlaceholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>Pilih layout untuk preview</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-footer">
+      <div class="selected-info">
+        <div class="selected-label">Layout dipilih</div>
+        <div class="selected-name" id="selectedName">—</div>
+      </div>
+      <button class="btn-continue" id="btnContinue" disabled onclick="startSession()">
+        Lanjutkan &rsaquo;
+      </button>
+    </div>
   </div>
 
   <script>
-    var selectedIndex = null;
-
-    // SVG layout previews based on merge_definition slots
-    function makePreviewSvg(slots, canvasW, canvasH) {
-      var vw = 100, vh = 100;
-      var scale = Math.min(vw / canvasW, vh / canvasH);
-      var rects = slots.map(function(s) {
-        var x = (s.pos_x * scale).toFixed(1);
-        var y = (s.pos_y * scale).toFixed(1);
-        var w = (s.width * scale).toFixed(1);
-        var h = (s.height * scale).toFixed(1);
-        var isPredefined = !!s.predefined_image;
-        var fill = isPredefined ? 'rgba(255,255,255,0.08)' : 'rgba(124,58,237,0.35)';
-        var stroke = isPredefined ? 'rgba(255,255,255,0.15)' : 'rgba(167,139,250,0.8)';
-        return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/>';
-      }).join('');
-
-      return '<svg viewBox="0 0 ' + (canvasW*scale).toFixed(1) + ' ' + (canvasH*scale).toFixed(1) + '" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;border-radius:8px;background:rgba(0,0,0,0.3)">' + rects + '</svg>';
+    /* ── SVG HELPERS (same as group-manager) ── */
+    var SLOT_COLORS = [
+      {fill:'rgba(239,68,68,0.3)',  stroke:'#ef4444'},
+      {fill:'rgba(234,179,8,0.3)',  stroke:'#eab308'},
+      {fill:'rgba(34,197,94,0.3)',  stroke:'#22c55e'},
+      {fill:'rgba(59,130,246,0.3)', stroke:'#3b82f6'},
+      {fill:'rgba(168,85,247,0.3)', stroke:'#a855f7'},
+      {fill:'rgba(249,115,22,0.3)', stroke:'#f97316'},
+      {fill:'rgba(20,184,166,0.3)', stroke:'#14b8a6'},
+      {fill:'rgba(236,72,153,0.3)', stroke:'#ec4899'},
+    ];
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs) {
+      var el = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach(function(k){ el.setAttribute(k, attrs[k]); });
+      return el;
     }
+    function buildSvg(item) {
+      var cw = item.canvas_width || 3;
+      var ch = item.canvas_height || 4;
+      var slots = item.slots || [];
+      var sw = Math.max(cw, ch) / 120;
+      var rx = Math.max(cw, ch) / 150;
 
-    function countCaptures(mergeDefinition) {
-      return mergeDefinition.filter(function(s) { return !s.predefined_image; }).length;
-    }
+      var svg = svgEl('svg', {viewBox:'0 0 '+cw+' '+ch, 'preserveAspectRatio':'xMidYMid meet'});
+      svg.appendChild(svgEl('rect', {x:0, y:0, width:cw, height:ch, fill:item.bg_color||'#1a1a2e'}));
 
-    async function loadLayouts() {
-      try {
-        var res = await fetch('/api/config');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        var cfg = await res.json();
-
-        var collageActions = (cfg.actions && cfg.actions.collage) ? cfg.actions.collage : [];
-        var grid = document.getElementById('layoutsGrid');
-        grid.innerHTML = '';
-
-        if (collageActions.length === 0) {
-          // No collage actions defined, go straight to photobooth
-          startWithIndex(null);
+      var photoNum = 0;
+      slots.forEach(function(s) {
+        if (s.predefined_image) {
+          svg.appendChild(svgEl('rect', {x:s.pos_x, y:s.pos_y, width:s.width, height:s.height,
+            fill:'rgba(255,255,255,0.07)', stroke:'rgba(255,255,255,0.15)', 'stroke-width':sw, rx:rx}));
           return;
         }
+        photoNum++;
+        var col = SLOT_COLORS[(photoNum-1) % SLOT_COLORS.length];
+        svg.appendChild(svgEl('rect', {x:s.pos_x, y:s.pos_y, width:s.width, height:s.height,
+          fill:col.fill, stroke:col.stroke, 'stroke-width':sw, rx:rx}));
+        var txt = svgEl('text', {
+          x: s.pos_x + s.width/2, y: s.pos_y + s.height/2,
+          'text-anchor':'middle', 'dominant-baseline':'central',
+          fill:col.stroke, 'font-size':Math.min(s.width, s.height)*0.28,
+          'font-weight':'800', 'font-family':'system-ui,sans-serif'
+        });
+        txt.textContent = photoNum;
+        svg.appendChild(txt);
+      });
 
-        collageActions.forEach(function(action, idx) {
-          var proc = action.processing || {};
-          var merge = proc.merge_definition || [];
-          var cw = proc.canvas_width || 1920;
-          var ch = proc.canvas_height || 1080;
-          var captureCount = countCaptures(merge);
+      if (photoNum === 0) {
+        var ph = svgEl('text', {x:cw/2, y:ch/2, 'text-anchor':'middle', 'dominant-baseline':'central',
+          fill:'rgba(255,255,255,0.18)', 'font-size':Math.min(cw,ch)*0.18, 'font-family':'system-ui,sans-serif'});
+        ph.textContent = '📷';
+        svg.appendChild(ph);
+      }
+      if (item.frame_url) {
+        svg.appendChild(svgEl('image', {href:item.frame_url, x:0, y:0, width:cw, height:ch, preserveAspectRatio:'none'}));
+      }
+      return svg;
+    }
 
-          var frameUrl = '';
-          if (proc.canvas_img_front_file) {
-            frameUrl = '/userdata/' + proc.canvas_img_front_file.replace(/^userdata[/\\\\]/, '').replace(/\\/g, '/');
-          }
-          var frameOverlay = frameUrl
-            ? '<img src="' + escHtml(frameUrl) + '" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;border-radius:8px;pointer-events:none" />'
-            : '';
+    /* ── STATE ── */
+    var allLayouts = [];
+    var selectedIdx = null;
+    var activeGroup = '';  // '' = Semua
 
-          var btn = document.createElement('div');
-          btn.className = 'layout-btn';
-          btn.innerHTML =
-            '<div class="selected-badge">✓</div>' +
-            '<div class="layout-preview" style="position:relative">' + makePreviewSvg(merge, cw, ch) + frameOverlay + '</div>' +
-            '<div class="layout-name">' + escHtml(action.name || ('Layout ' + (idx+1))) + '</div>' +
-            '<div class="layout-count">' + captureCount + ' foto</div>';
+    /* ── LOAD ── */
+    async function loadLayouts() {
+      try {
+        var res = await fetch('/api/booth/group-assignments');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        allLayouts = (data.collage || []);
 
-          btn.addEventListener('click', function() { selectLayout(idx, btn); });
-          grid.appendChild(btn);
+        if (allLayouts.length === 0) { startWithIndex(null); return; }
+
+        // Build group chips
+        var groups = [];
+        allLayouts.forEach(function(item) {
+          var g = (item.group || '').trim();
+          if (g && groups.indexOf(g) === -1) groups.push(g);
         });
 
-        // Auto-select first
-        var firstBtn = grid.querySelector('.layout-btn');
-        if (firstBtn) selectLayout(0, firstBtn);
+        var bar = document.getElementById('groupBar');
+        var chips = document.getElementById('groupChips');
+        if (groups.length > 0) {
+          bar.style.display = 'block';
+          chips.innerHTML = '';
+          var makeChip = function(label, val) {
+            var ch = document.createElement('div');
+            ch.className = 'g-chip' + (val === activeGroup ? ' active' : '');
+            ch.textContent = label;
+            ch.addEventListener('click', function() {
+              activeGroup = val;
+              document.querySelectorAll('.g-chip').forEach(function(c){ c.classList.remove('active'); });
+              ch.classList.add('active');
+              renderLayouts();
+            });
+            chips.appendChild(ch);
+          };
+          makeChip('Semua', '');
+          groups.forEach(function(g){ makeChip(g, g); });
+        }
+
+        renderLayouts();
+        // Auto-select first visible
+        var first = allLayouts.find(function(l){ return !activeGroup || (l.group||'').trim()===activeGroup; });
+        if (first) selectLayout(first.index);
 
       } catch(e) {
-        // Fallback: skip to photobooth
         startWithIndex(null);
       }
     }
 
-    function selectLayout(idx, el) {
-      selectedIndex = idx;
-      document.querySelectorAll('.layout-btn').forEach(function(b) { b.classList.remove('selected'); });
-      el.classList.add('selected');
-      document.getElementById('btnStart').disabled = false;
+    function renderLayouts() {
+      var scroll = document.getElementById('layoutScroll');
+      scroll.innerHTML = '';
+
+      var visible = allLayouts.filter(function(l){
+        return !activeGroup || (l.group||'').trim() === activeGroup;
+      });
+
+      if (visible.length === 0) {
+        scroll.innerHTML = '<div class="empty-msg">Tidak ada layout di grup ini.</div>';
+        return;
+      }
+
+      // Group by group name, preserving order
+      var grouped = {};
+      var groupOrder = [];
+      visible.forEach(function(item) {
+        var g = (item.group || '').trim() || '';
+        if (!grouped[g]) { grouped[g] = []; groupOrder.push(g); }
+        grouped[g].push(item);
+      });
+
+      groupOrder.forEach(function(g) {
+        var section = document.createElement('div');
+        section.className = 'group-section';
+
+        // Only show label if filtering "Semua" and there are multiple groups
+        if (!activeGroup && groupOrder.length > 1) {
+          var lbl = document.createElement('div');
+          lbl.className = 'group-label';
+          lbl.textContent = g || 'Tanpa Grup';
+          section.appendChild(lbl);
+        }
+
+        var grid = document.createElement('div');
+        grid.className = 'layout-grid';
+
+        grouped[g].forEach(function(item) {
+          var card = document.createElement('div');
+          card.className = 'layout-card' + (item.index === selectedIdx ? ' active' : '');
+          card.setAttribute('data-idx', item.index);
+
+          var check = document.createElement('div');
+          check.className = 'card-check'; check.textContent = '✓';
+          card.appendChild(check);
+
+          var thumb = document.createElement('div');
+          thumb.className = 'card-thumb';
+          thumb.appendChild(buildSvg(item));
+          card.appendChild(thumb);
+
+          var info = document.createElement('div');
+          info.className = 'card-info';
+          var photoCount = (item.slots||[]).filter(function(s){ return !s.predefined_image; }).length;
+          info.innerHTML = '<div class="card-name">' + escHtml(item.name||('Layout '+(item.index+1))) + '</div>'
+            + '<div class="card-count">' + photoCount + ' foto</div>';
+          card.appendChild(info);
+
+          card.addEventListener('click', function(){ selectLayout(item.index); });
+          grid.appendChild(card);
+        });
+
+        section.appendChild(grid);
+        scroll.appendChild(section);
+      });
+    }
+
+    function selectLayout(idx) {
+      selectedIdx = idx;
+      // Update card active states
+      document.querySelectorAll('.layout-card').forEach(function(c){
+        c.classList.toggle('active', parseInt(c.getAttribute('data-idx')) === idx);
+      });
+      // Show large preview
+      var item = allLayouts.find(function(l){ return l.index === idx; });
+      if (item) {
+        var box = document.getElementById('previewBox');
+        box.innerHTML = '';
+        var svg = buildSvg(item);
+        svg.style.width = '100%'; svg.style.height = '100%';
+        box.appendChild(svg);
+        document.getElementById('selectedName').textContent = item.name || ('Layout ' + (idx+1));
+      }
+      document.getElementById('btnContinue').disabled = false;
     }
 
     function startSession() {
-      startWithIndex(selectedIndex);
-    }
-
-    function startWithIndex(idx) {
-      // Store selected collage index in cookie for SPA auto-trigger
-      if (idx !== null && idx !== undefined) {
-        document.cookie = 'pb_layout=collage:' + idx + '; path=/; SameSite=Lax';
-      } else {
-        document.cookie = 'pb_layout=; path=/; max-age=0';
-      }
+      if (selectedIdx === null) return;
+      document.cookie = 'pb_layout=collage:' + selectedIdx + '; path=/; SameSite=Lax';
       window.location.replace('/');
     }
 

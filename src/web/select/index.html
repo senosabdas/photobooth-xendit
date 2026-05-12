@@ -78,8 +78,32 @@
     .feature-card:active { transform: scale(0.98); }
 
     .card-hero {
-      height: 110px; display: flex; align-items: center;
+      width: 100%; aspect-ratio: 1 / 1;
+      display: flex; align-items: center;
       justify-content: center; font-size: 52px; position: relative;
+      overflow: hidden; background: #0d0d1a;
+      flex-shrink: 0;
+    }
+    .card-hero-img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%; object-fit: cover;
+      border-radius: 0;
+    }
+
+    /* Layout strip inside card hero */
+    .layout-strip {
+      display: flex; gap: 6px; padding: 10px;
+      overflow-x: auto; width: 100%; height: 100%;
+      align-items: center; justify-content: center;
+      scrollbar-width: none; position: relative; z-index: 1;
+    }
+    .layout-strip::-webkit-scrollbar { display: none; }
+    .layout-strip svg {
+      height: 85%; width: auto; flex-shrink: 0;
+      border-radius: 6px; overflow: hidden;
+    }
+    .hero-empty-icon {
+      font-size: 52px; line-height: 1; position: relative; z-index: 1;
     }
     .badge-popular {
       position: absolute; top: 10px; right: 10px;
@@ -501,6 +525,118 @@
     .btn-bypass-learn:hover { background: rgba(255,165,0,0.15); }
     .btn-bypass-learn:disabled { opacity: 0.4; cursor: default; }
 
+    /* ── AI card styles ── */
+    .ai-hero-wrap {
+      width: 100%; aspect-ratio: 1/1; position: relative; overflow: hidden;
+      background: linear-gradient(135deg,#0a0a1f,#0d1a14,#0f0a1f);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ai-nodes {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .ai-node {
+      position: absolute; border-radius: 50%;
+      background: radial-gradient(circle, rgba(139,92,246,0.7) 0%, transparent 70%);
+      animation: aiPulse 2.5s ease-in-out infinite;
+    }
+    .ai-node:nth-child(1){width:40px;height:40px;left:15%;top:25%;animation-delay:0s;}
+    .ai-node:nth-child(2){width:28px;height:28px;left:38%;top:55%;animation-delay:0.4s;background:radial-gradient(circle,rgba(34,197,94,0.6) 0%,transparent 70%);}
+    .ai-node:nth-child(3){width:36px;height:36px;right:20%;top:20%;animation-delay:0.8s;background:radial-gradient(circle,rgba(96,165,250,0.6) 0%,transparent 70%);}
+    .ai-node:nth-child(4){width:22px;height:22px;left:58%;top:60%;animation-delay:1.2s;background:radial-gradient(circle,rgba(251,191,36,0.5) 0%,transparent 70%);}
+    .ai-node:nth-child(5){width:30px;height:30px;right:10%;bottom:15%;animation-delay:1.6s;background:radial-gradient(circle,rgba(244,114,182,0.5) 0%,transparent 70%);}
+    @keyframes aiPulse {
+      0%,100%{transform:scale(1);opacity:0.5;}
+      50%{transform:scale(1.4);opacity:1;}
+    }
+    .ai-center-icon {
+      position: relative; z-index: 2;
+      font-size: 46px; filter: drop-shadow(0 0 14px rgba(139,92,246,0.8));
+      animation: aiGlow 2s ease-in-out infinite alternate;
+    }
+    @keyframes aiGlow {
+      from{filter:drop-shadow(0 0 8px rgba(139,92,246,0.5));}
+      to  {filter:drop-shadow(0 0 22px rgba(96,165,250,0.9));}
+    }
+
+    /* ── AI Profile Overlay (on top of learn overlay) ── */
+    #aiProfileOverlay {
+      display: none; position: absolute; inset: 0; z-index: 10;
+      background: rgba(0,0,0,.75); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 20px;
+      animation: fadeIn 0.2s ease;
+    }
+    #aiProfileOverlay.open { display: flex; }
+    .ai-profile-box {
+      background: #0d0d1a; border: 1px solid rgba(139,92,246,0.3);
+      border-radius: 24px; padding: 28px 24px;
+      width: 100%; max-width: 540px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.7);
+    }
+    .ai-profile-title {
+      font-size: 18px; font-weight: 800; margin-bottom: 5px;
+      background: linear-gradient(135deg,#c4b5fd,#60a5fa);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .ai-profile-sub {
+      font-size: 12px; color: rgba(255,255,255,.4); margin-bottom: 18px;
+    }
+    .ai-profile-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+    .ai-profile-card {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; border-radius: 14px;
+      border: 1.5px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .ai-profile-card:hover { border-color: rgba(139,92,246,.5); background: rgba(139,92,246,.08); }
+    .ai-profile-card.selected { border-color: #7c3aed; background: rgba(124,58,237,.14); }
+    .ai-profile-icon { font-size: 28px; flex-shrink: 0; }
+    .ai-profile-info { flex: 1; }
+    .ai-profile-name { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+    .ai-profile-desc { font-size: 11px; color: rgba(255,255,255,.4); line-height: 1.4; }
+    .ai-profile-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px;
+      background: rgba(139,92,246,.2); color: #a78bfa; flex-shrink:0;
+    }
+    .ai-profile-badge.green { background: rgba(34,197,94,.15); color: #4ade80; }
+    .ai-profile-badge.coming { background: rgba(255,255,255,.05); color: rgba(255,255,255,.3); }
+    .ai-profile-actions { display: flex; gap: 8px; }
+    .btn-ai-back {
+      flex: 0 0 auto; padding: 12px 18px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.15); background: none;
+      color: rgba(255,255,255,.5); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: color .15s, border-color .15s;
+    }
+    .btn-ai-back:hover { color: #fff; border-color: rgba(255,255,255,.35); }
+    .btn-ai-start {
+      flex: 1; padding: 13px; border-radius: 12px; border: none;
+      background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 18px rgba(124,58,237,.4);
+      transition: opacity .15s;
+    }
+    .btn-ai-start:hover { opacity: .9; }
+
+    /* ── AI learn visual ── */
+    .ai-flow-wrap {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+    }
+    .ai-flow-box {
+      width: clamp(58px,9vw,72px); text-align: center;
+    }
+    .ai-flow-icon {
+      width: clamp(46px,7vw,58px); height: clamp(46px,7vw,58px);
+      border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font-size: clamp(20px,3vw,26px); margin: 0 auto 5px;
+    }
+    .ai-flow-lbl { font-size: 10px; color: rgba(255,255,255,.4); }
+    .ai-flow-arr { font-size: 18px; color: rgba(139,92,246,.6); }
+    .ai-model-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; justify-content: center; }
+    .ai-model-tag {
+      font-size: 9px; font-weight: 700; padding: 3px 9px; border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.12); color: rgba(255,255,255,.45);
+    }
+
     /* ── Flipbook 3D mini visual ── */
     .fb-3d-mini { width: 100px; height: 124px; position: relative; }
     .fb-pm {
@@ -562,6 +698,30 @@
       border-radius: 9px; font-size: 11px; color: rgba(255,255,255,0.6);
     }
     .holo-fact-mini span { font-size: 14px; flex-shrink: 0; }
+
+    /* ── Learn overlay: configurable media slot ── */
+    .learn-media-slot {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      border-radius: 16px; overflow: hidden;
+      background: rgba(0,0,0,0.12);
+      border: 1.5px solid rgba(255,255,255,0.07);
+    }
+    .learn-media-slot img, .learn-media-slot video {
+      width: 100%; height: 100%; object-fit: contain; display: block;
+    }
+    /* visual col stretches to fill grid row when media is shown */
+    .learn-visual-col.has-media {
+      align-items: stretch;
+      justify-content: flex-start;
+      align-self: stretch;
+      padding: 16px 16px 16px 0;
+      gap: 0;
+    }
+    @media (max-width: 640px), (orientation: portrait) {
+      .learn-visual-col.has-media { height: 46vw; flex: none; align-self: auto; padding: 0 0 16px; }
+    }
   </style>
 </head>
 <body>
@@ -671,6 +831,21 @@
   <!-- ══════════════════════════════════════════
        FULL-SCREEN LEARN OVERLAY
   ══════════════════════════════════════════ -->
+  <!-- ── AI Profile Picker (shown over learn overlay) ── -->
+  <div id="aiProfileOverlay" style="position:fixed;z-index:260;">
+    <div class="ai-profile-box">
+      <div class="ai-profile-title">✨ Pilih AI Profile</div>
+      <div class="ai-profile-sub">Setiap profile punya model & pengaturan berbeda. Pilih sesuai kebutuhanmu.</div>
+      <div class="ai-profile-list" id="aiProfileList">
+        <!-- Rendered by JS -->
+      </div>
+      <div class="ai-profile-actions">
+        <button class="btn-ai-back" onclick="closeAiProfileOverlay()">← Kembali</button>
+        <button class="btn-ai-start" id="btnAiStart" onclick="startAiSession()">🚀 Mulai →</button>
+      </div>
+    </div>
+  </div>
+
   <div id="learnOverlay">
     <div class="learn-blob learn-blob1" id="learnBlob1"></div>
     <div class="learn-blob learn-blob2" id="learnBlob2"></div>
@@ -730,16 +905,119 @@
       'linear-gradient(135deg,#831843,#1e1b4b)',
     ];
     function fmt(p) { return 'Rp\u00a0' + Number(p).toLocaleString('id-ID'); }
+
+    /* \u2500\u2500 LAYOUT SVG HELPERS (same as group-manager) \u2500\u2500 */
+    var _collageOpts = [];
+    var SLOT_COLORS = [
+      {fill:'rgba(239,68,68,0.3)',  stroke:'#ef4444'},
+      {fill:'rgba(234,179,8,0.3)',  stroke:'#eab308'},
+      {fill:'rgba(34,197,94,0.3)',  stroke:'#22c55e'},
+      {fill:'rgba(59,130,246,0.3)', stroke:'#3b82f6'},
+      {fill:'rgba(168,85,247,0.3)', stroke:'#a855f7'},
+      {fill:'rgba(249,115,22,0.3)', stroke:'#f97316'},
+      {fill:'rgba(20,184,166,0.3)', stroke:'#14b8a6'},
+      {fill:'rgba(236,72,153,0.3)', stroke:'#ec4899'},
+    ];
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs) {
+      var el = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach(function(k){ el.setAttribute(k, attrs[k]); });
+      return el;
+    }
+    function buildLayoutSvg(item) {
+      var cw = item.canvas_width || 3;
+      var ch = item.canvas_height || 4;
+      var slots = item.slots || [];
+      var sw = Math.max(cw, ch) / 120;
+      var rx = Math.max(cw, ch) / 150;
+      var svg = svgEl('svg', {viewBox:'0 0 '+cw+' '+ch, 'preserveAspectRatio':'xMidYMid meet'});
+      svg.appendChild(svgEl('rect', {x:0, y:0, width:cw, height:ch, fill:item.bg_color||'#1a1a2e'}));
+      var photoNum = 0;
+      slots.forEach(function(s) {
+        if (s.predefined_image) {
+          svg.appendChild(svgEl('rect', {x:s.pos_x, y:s.pos_y, width:s.width, height:s.height,
+            fill:'rgba(255,255,255,0.07)', stroke:'rgba(255,255,255,0.15)', 'stroke-width':sw, rx:rx}));
+          return;
+        }
+        photoNum++;
+        var col = SLOT_COLORS[(photoNum-1) % SLOT_COLORS.length];
+        svg.appendChild(svgEl('rect', {x:s.pos_x, y:s.pos_y, width:s.width, height:s.height,
+          fill:col.fill, stroke:col.stroke, 'stroke-width':sw, rx:rx}));
+        var txt = svgEl('text', {
+          x: s.pos_x + s.width/2, y: s.pos_y + s.height/2,
+          'text-anchor':'middle', 'dominant-baseline':'central',
+          fill:col.stroke, 'font-size':Math.min(s.width, s.height)*0.28,
+          'font-weight':'800', 'font-family':'system-ui,sans-serif'
+        });
+        txt.textContent = photoNum;
+        svg.appendChild(txt);
+      });
+      if (photoNum === 0) {
+        var ph = svgEl('text', {x:cw/2, y:ch/2, 'text-anchor':'middle', 'dominant-baseline':'central',
+          fill:'rgba(255,255,255,0.18)', 'font-size':Math.min(cw,ch)*0.18, 'font-family':'system-ui,sans-serif'});
+        ph.textContent = '\ud83d\udcf7';
+        svg.appendChild(ph);
+      }
+      if (item.frame_url) {
+        svg.appendChild(svgEl('image', {href:item.frame_url, x:0, y:0, width:cw, height:ch, preserveAspectRatio:'none'}));
+      }
+      return svg;
+    }
+    function buildHero(customBgPath, gradientFallback, emojiFallback, isPopular, badgeHtml) {
+      var heroDiv = document.createElement('div');
+      heroDiv.className = 'card-hero';
+      if (gradientFallback) heroDiv.style.background = gradientFallback;
+
+      if (customBgPath) {
+        var img = document.createElement('img');
+        img.className = 'card-hero-img';
+        img.src = '/' + customBgPath;
+        img.onerror = function() { img.style.display = 'none'; };
+        heroDiv.appendChild(img);
+      } else if (_collageOpts.length > 0) {
+        var strip = document.createElement('div');
+        strip.className = 'layout-strip';
+        _collageOpts.forEach(function(item) { strip.appendChild(buildLayoutSvg(item)); });
+        heroDiv.appendChild(strip);
+      } else if (emojiFallback) {
+        var icon = document.createElement('span');
+        icon.className = 'hero-empty-icon';
+        icon.textContent = emojiFallback;
+        heroDiv.appendChild(icon);
+      }
+
+      if (isPopular) {
+        var badge = document.createElement('div');
+        badge.className = 'badge-popular';
+        badge.textContent = '\u2728 Terpopuler';
+        heroDiv.appendChild(badge);
+      }
+      if (badgeHtml) {
+        var b2 = document.createElement('div');
+        b2.className = 'badge-popular';
+        b2.innerHTML = badgeHtml;
+        heroDiv.appendChild(b2);
+      }
+      return heroDiv;
+    }
     function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
     /* ── LOAD CONFIG ── */
     async function loadFeatures() {
       try {
-        var res = await fetch('/api/config');
+        var [res, colRes] = await Promise.all([
+          fetch('/api/config'),
+          fetch('/api/booth/capture-options/collage'),
+        ]);
         if (!res.ok) throw new Error();
         var cfg = await res.json();
+        if (colRes.ok) { _collageOpts = await colRes.json(); }
         var xen = cfg.xendit || {};
+        var uiSettings = cfg.uisettings || {};
         features       = xen.features || [];
+        /* Sync configurable media into fixed learnData entries */
+        if (uiSettings.flipbook_learn_media) learnData.flipbook.mediaSrc = uiSettings.flipbook_learn_media;
+        if (uiSettings.ai_learn_media)       learnData.ai.mediaSrc       = uiSettings.ai_learn_media;
         globalAmount   = xen.invoice_amount || 10000;
         globalDuration = xen.session_duration_minutes || 30;
         devBypass      = !!xen.dev_bypass_payment;
@@ -753,7 +1031,9 @@
         var grid = document.getElementById('featureGrid');
         grid.innerHTML = '';
 
-        if (features.length === 0) { window.location.replace('/gate'); return; }
+        /* Only show cards that are enabled */
+        var visibleFeatures = features.filter(function(f) { return f.enabled !== false; });
+        if (visibleFeatures.length === 0) { window.location.replace('/gate'); return; }
 
         // Global per-time-unit pricing (from payment_unit_minutes / payment_unit_price config)
         var cfgUnitMins  = xen.payment_unit_minutes || 0;
@@ -778,51 +1058,28 @@
         document.getElementById('payBar').style.display    = 'block';
 
         /* Render cards */
-        features.forEach(function(f, idx) {
+        visibleFeatures.forEach(function(f, idx) {
           var colorBg   = heroColors[idx % heroColors.length];
-          var isPopular = features.length >= 2 && idx === 1;
+          var isPopular = visibleFeatures.length >= 2 && idx === 1;
 
           var card = document.createElement('button');
           card.className = 'feature-card';
           card.setAttribute('data-feature-id', f.id || '');
           card.onclick = function() { openTutorial(f, colorBg); };
 
-          var hero = '<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:52px;position:relative;background:' + colorBg + '">'
-            + (f.icon || '📷')
-            + (isPopular ? '<div class="badge-popular">✨ Terpopuler</div>' : '')
-            + '</div>';
+          card.appendChild(buildHero(f.card_bg_image || '', colorBg, f.icon || '📷', isPopular, null));
 
-          var tag = '<div class="card-tag">✦ Lihat Contoh</div>';
-
-          card.innerHTML = hero
-            + '<div class="card-body">'
-            + tag
+          // Card body (no SVG inside, safe to use innerHTML)
+          var body = document.createElement('div');
+          body.className = 'card-body';
+          body.innerHTML = '<div class="card-tag">✶ Lihat Contoh</div>'
             + '<div class="card-name">' + escHtml(f.name || '') + '</div>'
             + (f.description ? '<div class="card-desc">' + escHtml(f.description) + '</div>' : '')
-            + '<div class="card-footer">'
-            + '<span class="btn-info">Lihat tutorial →</span>'
-            + '</div></div>';
+            + '<div class="card-footer"><span class="btn-info">Lihat tutorial →</span></div>';
+          card.appendChild(body);
 
           grid.appendChild(card);
         });
-
-        /* ── Hardcoded Flipbook card — always shown, links to /flipbook_learn ── */
-        var fbCard = document.createElement('button');
-        fbCard.className = 'feature-card';
-        fbCard.onclick = function() { openLearnOverlay('flipbook', null); };
-        fbCard.innerHTML =
-          '<div style="height:110px;display:flex;align-items:center;justify-content:center;font-size:52px;'
-          + 'position:relative;background:linear-gradient(135deg,#1e1b4b,#312e81)">'
-          + '📖'
-          + '<div class="badge-popular" style="background:linear-gradient(135deg,#7c3aed,#2563eb);">📚 Print</div>'
-          + '</div>'
-          + '<div class="card-body">'
-          + '<div class="card-tag">✦ Produk Eksklusif</div>'
-          + '<div class="card-name">Print Flipbook</div>'
-          + '<div class="card-desc">Ubah foto strip jadi buku flipbook mini yang bisa diflip! Kenangan bergerak di ujung jari.</div>'
-          + '<div class="card-footer"><span class="btn-info">Lihat selengkapnya →</span></div>'
-          + '</div>';
-        grid.appendChild(fbCard);
 
       } catch(e) {
         window.location.replace('/gate');
@@ -881,70 +1138,58 @@
       gif:   { type: 'grid', photos: ['🤸','💃','🏃','🥳'], caption: 'Animasi GIF' },
     };
 
-    function openTutorial(f, colorBg) {
+    /* Build a learnData-compatible object for any xendit feature */
+    function buildXenditLearnData(f) {
       var id = (f.id || '').toLowerCase();
-
-      /* Hologram & Flipbook get the full-screen learn overlay */
-      if (id === 'hologram' || id.indexOf('hologram') !== -1) {
-        openLearnOverlay('hologram', f);
-        return;
-      }
-      if (id === 'flipbook' || id.indexOf('flipbook') !== -1) {
-        openLearnOverlay('flipbook', f);
-        return;
-      }
-
-      /* Icon */
-      document.getElementById('tutIconWrap').style.background = colorBg;
-      document.getElementById('tutIconEmoji').textContent = f.icon || '📷';
-
-      /* Title + desc */
-      document.getElementById('tutEyebrow').textContent = 'Mode Foto';
-      document.getElementById('tutTitle').textContent   = f.name || 'Mode';
-      document.getElementById('tutDesc').textContent    = f.description || 'Pilih mode ini untuk pengalaman foto yang unik dan menyenangkan.';
-
-      /* Layout preview */
-      var layout = layoutByType[id] || { type: 'strip', photos: ['📷','📷','📷','📷'], caption: 'Mode foto' };
-      var preview = document.getElementById('tutLayoutPreview');
-      preview.className = 'layout-preview ' + layout.type + '-layout';
-      preview.innerHTML = '';
-      layout.photos.forEach(function(emoji) {
-        var div = document.createElement('div');
-        var cls = 'lp-photo ';
-        if (layout.type === 'strip')  cls += 'tall';
-        else if (layout.type === 'grid')  cls += 'small';
-        else if (layout.type === 'single') cls += 'big';
-        else cls += 'wide';
-        div.className = cls;
-        div.textContent = emoji;
-        preview.appendChild(div);
-      });
-      document.getElementById('tutCaption').textContent = layout.caption || '';
-
-      /* Steps */
-      var steps = tutorialStepsByType[id] || defaultSteps;
-      var stepsEl = document.getElementById('tutSteps');
-      stepsEl.innerHTML = '';
-      steps.forEach(function(s, i) {
-        var div = document.createElement('div');
-        div.className = 'tut-step';
-        div.innerHTML = '<div class="tut-step-n">' + (i+1) + '</div>'
-          + '<div class="tut-step-body">'
-          + '<div class="tut-step-title">' + escHtml(s.title) + '</div>'
-          + '<div class="tut-step-text">' + escHtml(s.text) + '</div>'
-          + '</div>';
-        stepsEl.appendChild(div);
-      });
-
-      document.getElementById('tutOverlay').classList.add('open');
+      var customSteps = Array.isArray(f.tutorial_steps) ? f.tutorial_steps.filter(function(s){ return s && (s.title || s.text); }) : [];
+      var rawSteps = customSteps.length ? customSteps : (tutorialStepsByType[id] || defaultSteps);
+      return {
+        blobColor1: '#3b0764', blobColor2: '#1e3a8a',
+        bg: 'linear-gradient(135deg,#0d0d1a 0%,#1a1030 50%,#0d1a2e 100%)',
+        accentColor: '#a78bfa',
+        accentBg: 'rgba(124,58,237,0.12)',
+        accentBorder: 'rgba(124,58,237,0.35)',
+        stepGrad: 'linear-gradient(135deg,#7c3aed,#2563eb)',
+        continueBg: 'linear-gradient(135deg,#7c3aed,#2563eb)',
+        continueShadow: '0 6px 28px rgba(124,58,237,0.45)',
+        icon: f.icon || '📷',
+        eyebrow: f.tutorial_eyebrow || 'Mode Foto',
+        titleHtml: escHtml(f.name || 'Mode'),
+        sub: f.description || '',
+        mediaSrc: f.learn_media_path || '',
+        visualHtml: '<div style="font-size:clamp(60px,12vw,90px);display:flex;align-items:center;justify-content:center;height:100%;opacity:0.45;">' + (f.icon || '📷') + '</div>',
+        steps: rawSteps.map(function(s) { return { icon: '📸', title: s.title, text: s.text }; }),
+        continueLabel: 'Lanjut ke Pembayaran →',
+        continueAction: 'pay',
+      };
     }
 
-    document.getElementById('tutClose').onclick = function() {
-      document.getElementById('tutOverlay').classList.remove('open');
-    };
-    document.getElementById('tutOverlay').onclick = function(e) {
-      if (e.target === this) this.classList.remove('open');
-    };
+    /* Apply per-feature config overrides on top of any base learnData */
+    function applyFeatureOverrides(d, f) {
+      if (f.learn_media_path) d.mediaSrc = f.learn_media_path;
+      if (f.tutorial_eyebrow) d.eyebrow = f.tutorial_eyebrow;
+      var custom = Array.isArray(f.tutorial_steps)
+        ? f.tutorial_steps.filter(function(s){ return s && (s.title || s.text); })
+        : [];
+      if (custom.length) {
+        d.steps = custom.map(function(s){ return { icon: '📸', title: s.title, text: s.text }; });
+      }
+      return d;
+    }
+
+    /* All feature cards use the full-screen learn overlay */
+    function openTutorial(f, colorBg) {
+      var id = (f.id || '').toLowerCase();
+      if (id === 'hologram' || id.indexOf('hologram') !== -1) {
+        var d = Object.assign({}, learnData['hologram']);
+        openLearnOverlay(applyFeatureOverrides(d, f), f); return;
+      }
+      if (id === 'flipbook' || id.indexOf('flipbook') !== -1) {
+        var d = Object.assign({}, learnData['flipbook']);
+        openLearnOverlay(applyFeatureOverrides(d, f), f); return;
+      }
+      openLearnOverlay(buildXenditLearnData(f), f);
+    }
 
     /* ── PAYMENT MODAL ── */
     function openPayModal() {
@@ -1084,6 +1329,7 @@
     ══════════════════════════════════════════ */
     var learnCurrentType    = '';
     var learnCurrentFeature = null;
+    var learnCurrentData    = null;
 
     var learnData = {
       flipbook: {
@@ -1114,6 +1360,37 @@
         continueLabel: 'Lanjut ke Pembayaran →',
         continueAction: 'navigate',
         navigateTo: '/flipbook_learn',
+      },
+      ai: {
+        blobColor1: '#4c1d95', blobColor2: '#0e4429',
+        bg: 'linear-gradient(135deg,#06000f 0%,#0d0a1e 50%,#000f0a 100%)',
+        accentColor: '#c4b5fd',
+        accentBg: 'rgba(139,92,246,0.15)', accentBorder: 'rgba(139,92,246,0.4)',
+        stepGrad: 'linear-gradient(135deg,#7c3aed,#059669)',
+        continueBg: 'linear-gradient(135deg,#7c3aed,#2563eb)',
+        continueShadow: '0 6px 28px rgba(124,58,237,0.45)',
+        icon: '🤖',
+        eyebrow: 'Powered by AI',
+        titleHtml: '<span style="background:linear-gradient(135deg,#c4b5fd,#6ee7b7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">AI</span> Generator',
+        sub: 'Hasilkan gambar, efek, atau video dari fotomu menggunakan model AI canggih. Pilih profile dan biarkan AI bekerja.',
+        visualHtml: '<div class="ai-flow-wrap">'
+          + '<div class="ai-flow-box"><div class="ai-flow-icon" style="background:rgba(59,130,246,0.15);border:1.5px solid rgba(59,130,246,0.3)">📷</div><div class="ai-flow-lbl">Input Foto</div></div>'
+          + '<div class="ai-flow-arr">→</div>'
+          + '<div class="ai-flow-box"><div class="ai-flow-icon" style="background:rgba(139,92,246,0.2);border:1.5px solid rgba(139,92,246,0.4);animation:aiGlow 2s ease-in-out infinite alternate">🤖</div><div class="ai-flow-lbl">AI Model</div></div>'
+          + '<div class="ai-flow-arr">→</div>'
+          + '<div class="ai-flow-box"><div class="ai-flow-icon" style="background:rgba(16,185,129,0.15);border:1.5px solid rgba(16,185,129,0.3)">✨</div><div class="ai-flow-lbl">Output</div></div>'
+          + '</div>'
+          + '<div class="ai-model-tags">'
+          + '<div class="ai-model-tag">Replicate</div><div class="ai-model-tag">Fal.ai</div><div class="ai-model-tag">OpenAI</div><div class="ai-model-tag">ComfyUI</div>'
+          + '</div>'
+          + '<div class="learn-visual-caption" style="margin-top:10px">Foto → AI processing → Hasil kreatif</div>',
+        steps: [
+          { icon:'🎨', title:'Pilih AI Profile',   text:'Setiap profile punya tipe & model berbeda — image generator, style transfer, image-to-video.' },
+          { icon:'📸', title:'Ambil atau Upload Foto', text:'Foto dari kamera photobooth akan jadi input untuk model AI yang dipilih.' },
+          { icon:'✨', title:'AI Generate',         text:'Model AI memproses foto dan menghasilkan gambar atau video yang unik. Unduh hasilnya!' },
+        ],
+        continueLabel: 'Lanjut ke Pembayaran →',
+        continueAction: 'pay',
       },
       hologram: {
         blobColor1: '#065f46', blobColor2: '#0369a1',
@@ -1148,11 +1425,12 @@
       },
     };
 
-    function openLearnOverlay(type, feature) {
-      var d = learnData[type];
+    function openLearnOverlay(typeOrData, feature) {
+      var d = (typeOrData && typeof typeOrData === 'object') ? typeOrData : learnData[typeOrData];
       if (!d) return;
-      learnCurrentType    = type;
+      learnCurrentType    = (typeof typeOrData === 'string') ? typeOrData : '';
       learnCurrentFeature = feature;
+      learnCurrentData    = d;
 
       var overlay = document.getElementById('learnOverlay');
       overlay.style.background = d.bg;
@@ -1169,7 +1447,35 @@
 
       document.getElementById('learnMainTitle').innerHTML  = d.titleHtml;
       document.getElementById('learnMainSub').textContent  = d.sub;
-      document.getElementById('learnVisualCol').innerHTML  = d.visualHtml;
+
+      /* Left visual col — custom media or fallback visualHtml */
+      var visualCol = document.getElementById('learnVisualCol');
+      if (d.mediaSrc) {
+        var ext = (d.mediaSrc.split('.').pop() || '').toLowerCase();
+        var isVid = ['mp4','webm','mov','ogg'].indexOf(ext) !== -1;
+        var slot = document.createElement('div');
+        slot.className = 'learn-media-slot';
+        var mediaEl;
+        if (isVid) {
+          mediaEl = document.createElement('video');
+          mediaEl.src = '/' + d.mediaSrc;
+          mediaEl.autoplay = true; mediaEl.loop = true; mediaEl.muted = true;
+          mediaEl.setAttribute('playsinline', '');
+        } else {
+          mediaEl = document.createElement('img');
+          mediaEl.src = '/' + d.mediaSrc;
+          var _fallback = d.visualHtml || '';
+          var _vc = visualCol;
+          mediaEl.onerror = function() { _vc.classList.remove('has-media'); _vc.innerHTML = _fallback; };
+        }
+        slot.appendChild(mediaEl);
+        visualCol.classList.add('has-media');
+        visualCol.innerHTML = '';
+        visualCol.appendChild(slot);
+      } else {
+        visualCol.classList.remove('has-media');
+        visualCol.innerHTML = d.visualHtml || '';
+      }
 
       var stepsEl = document.getElementById('learnStepsList');
       stepsEl.innerHTML = '';
@@ -1203,7 +1509,7 @@
     document.getElementById('learnBackBtn').onclick = closeLearnOverlay;
 
     document.getElementById('btnContinueLearn').onclick = function() {
-      var d = learnData[learnCurrentType];
+      var d = learnCurrentData;
       if (!d) return;
       if (d.continueAction === 'navigate') {
         var url = d.navigateTo;
@@ -1211,11 +1517,109 @@
           url += '?feature_id=' + encodeURIComponent(learnCurrentFeature.id);
         }
         window.location.href = url;
+      } else if (d.continueAction === 'ai-profile') {
+        openAiProfileOverlay();
       } else {
         closeLearnOverlay();
         openPayModal();
       }
     };
+
+    /* ══ AI Profile Picker ══ */
+    var _selectedAiProfile = null;
+
+    function loadAiProfiles() {
+      try {
+        return JSON.parse(localStorage.getItem('pb_ai_profiles') || 'null') || _defaultAiProfiles();
+      } catch(e) { return _defaultAiProfiles(); }
+    }
+
+    function _defaultAiProfiles() {
+      return [
+        {
+          id: 'profile_1', name: 'Image Generator', enabled: true,
+          type: 'image_generator', provider: 'replicate',
+          model: 'black-forest-labs/flux-schnell',
+          prompt: 'a photobooth portrait of {subject}, cinematic lighting, 4k',
+          description: 'Buat gambar baru dari prompt + foto referensi.',
+        },
+        {
+          id: 'profile_2', name: 'Image to Video', enabled: false,
+          type: 'image_to_video', provider: 'replicate',
+          model: 'stability-ai/stable-video-diffusion',
+          prompt: '',
+          description: 'Ubah foto jadi video animasi singkat.',
+        },
+      ];
+    }
+
+    var _typeIcons = { image_generator: '🎨', image_to_video: '🎬', style_transfer: '🖌️', upscale: '🔍' };
+    var _typeBadge = { image_generator: 'Image Gen', image_to_video: 'Img→Video', style_transfer: 'Style', upscale: 'Upscale' };
+
+    function openAiProfileOverlay() {
+      var profiles = loadAiProfiles();
+      var list = document.getElementById('aiProfileList');
+      list.innerHTML = '';
+      _selectedAiProfile = null;
+
+      if (!profiles.length) {
+        list.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,.3);padding:20px;font-size:13px">Belum ada profile AI.<br>Tambahkan di Processing Settings → AI Features.</div>';
+      } else {
+        profiles.forEach(function(p) {
+          var card = document.createElement('div');
+          card.className = 'ai-profile-card' + (!p.enabled ? ' disabled' : '');
+          card.style.opacity = p.enabled ? '1' : '0.45';
+          card.style.cursor  = p.enabled ? 'pointer' : 'not-allowed';
+          var icon = _typeIcons[p.type] || '🤖';
+          var badgeTxt  = _typeBadge[p.type] || p.type;
+          var badgeCls  = p.enabled ? (p.type === 'image_generator' ? 'green' : '') : 'coming';
+          var statusTxt = p.enabled ? badgeTxt : 'Coming Soon';
+          card.innerHTML = '<div class="ai-profile-icon">' + icon + '</div>'
+            + '<div class="ai-profile-info">'
+            + '<div class="ai-profile-name">' + escHtml(p.name) + '</div>'
+            + '<div class="ai-profile-desc">' + escHtml(p.description || p.model) + '</div>'
+            + '</div>'
+            + '<div class="ai-profile-badge ' + badgeCls + '">' + statusTxt + '</div>';
+          if (p.enabled) {
+            card.onclick = function() {
+              document.querySelectorAll('.ai-profile-card').forEach(function(c){ c.classList.remove('selected'); });
+              card.classList.add('selected');
+              _selectedAiProfile = p;
+            };
+          }
+          list.appendChild(card);
+        });
+        // Auto-select first enabled
+        var firstEnabled = profiles.find(function(p){ return p.enabled; });
+        if (firstEnabled) {
+          _selectedAiProfile = firstEnabled;
+          list.querySelector('.ai-profile-card:not([style*="not-allowed"])').classList.add('selected');
+        }
+      }
+
+      document.getElementById('aiProfileOverlay').classList.add('open');
+    }
+
+    function closeAiProfileOverlay() {
+      document.getElementById('aiProfileOverlay').classList.remove('open');
+    }
+
+    function startAiSession() {
+      if (!_selectedAiProfile) {
+        document.getElementById('btnAiStart').textContent = '⚠️ Pilih profile dulu';
+        setTimeout(function(){ document.getElementById('btnAiStart').textContent = '🚀 Mulai →'; }, 1800);
+        return;
+      }
+      // Mockup: show coming soon
+      document.getElementById('btnAiStart').textContent = '⏳ Segera hadir…';
+      setTimeout(function(){
+        document.getElementById('btnAiStart').textContent = '🚀 Mulai →';
+        closeAiProfileOverlay();
+        closeLearnOverlay();
+        // TODO: navigate to AI capture page with selected profile
+        alert('🤖 AI Feature\n\nProfile: ' + _selectedAiProfile.name + '\nModel: ' + _selectedAiProfile.model + '\n\nFitur ini sedang dalam pengembangan. Segera hadir!');
+      }, 800);
+    }
 
     loadFeatures();
   </script>

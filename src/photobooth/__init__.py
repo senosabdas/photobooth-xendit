@@ -50,6 +50,7 @@ def _create_basic_folders():
     os.makedirs(PATH_UNPROCESSED, exist_ok=True)
     os.makedirs(PATH_PROCESSED, exist_ok=True)
     os.makedirs(USERDATA_PATH, exist_ok=True)
+    os.makedirs(os.path.join(USERDATA_PATH, "frames"), exist_ok=True)
     os.makedirs(LOG_PATH, exist_ok=True)
     os.makedirs(CONFIG_PATH, exist_ok=True)
     os.makedirs(TMP_PATH, exist_ok=True)

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>General Settings</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0a0a14;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+      display: flex; flex-direction: column;
+    }
+    body::before, body::after {
+      content:''; position:fixed; border-radius:50%; filter:blur(80px);
+      opacity:0.18; pointer-events:none; z-index:0;
+    }
+    body::before { width:500px; height:500px; background:#7c3aed; top:-150px; left:-150px; }
+    body::after  { width:400px; height:400px; background:#2563eb; bottom:-100px; right:-100px; }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      height: 54px; background: #0d0d1a;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display:flex; align-items:center; padding: 0 20px; gap: 14px;
+      position: sticky; top: 0; z-index: 100; flex-shrink: 0;
+    }
+    .topbar-back {
+      display:flex; align-items:center; gap:6px;
+      color: rgba(255,255,255,0.55); font-size:13px; text-decoration:none;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: all .15s;
+    }
+    .topbar-back:hover { color:#fff; border-color: rgba(255,255,255,0.25); }
+    .topbar-title { font-size: 15px; font-weight: 700; flex: 1; color: rgba(255,255,255,0.92); }
+    .topbar-status { font-size: 12px; color: rgba(255,255,255,0.4); }
+    .btn-save {
+      padding: 8px 22px; background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border:none; border-radius:10px; color:#fff;
+      font-size:13px; font-weight:700; cursor:pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-save:hover { opacity:.9; }
+    .btn-save:active { transform: scale(0.97); }
+    .btn-save:disabled { opacity:.4; cursor:default; }
+
+    /* ── MAIN ── */
+    .container {
+      max-width: 680px; width: 100%; margin: 0 auto;
+      padding: 32px 20px 60px;
+      position: relative; z-index: 1;
+    }
+
+    .section {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 28px 26px;
+      margin-bottom: 22px;
+      backdrop-filter: blur(12px);
+    }
+    .section-head {
+      display:flex; align-items:center; gap: 12px; margin-bottom: 22px;
+    }
+    .section-icon {
+      font-size: 20px;
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(124,58,237,0.25), rgba(37,99,235,0.25));
+      display:flex; align-items:center; justify-content:center;
+    }
+    .section-title { font-size: 16px; font-weight: 700; }
+    .section-sub  { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+
+    /* ── ROWS ── */
+    .field-row {
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      gap: 16px;
+    }
+    .field-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .field-label { font-size: 14px; font-weight: 600; }
+    .field-desc  { font-size: 12px; color: rgba(255,255,255,0.42); margin-top: 3px; line-height: 1.4; }
+
+    /* ── TOGGLE ── */
+    .toggle-wrap { position:relative; flex-shrink:0; }
+    .toggle-wrap input[type=checkbox] { opacity:0; width:0; height:0; position:absolute; }
+    .toggle-track {
+      display:block; width:48px; height:26px; border-radius:13px;
+      background: rgba(255,255,255,0.12);
+      cursor:pointer; transition:background .2s; position:relative;
+    }
+    .toggle-track::after {
+      content:''; position:absolute; top:3px; left:3px;
+      width:20px; height:20px; border-radius:50%;
+      background:#fff; transition:transform .2s, background .2s;
+      box-shadow: 0 1px 4px rgba(0,0,0,.4);
+    }
+    input:checked + .toggle-track { background: linear-gradient(135deg,#7c3aed,#2563eb); }
+    input:checked + .toggle-track::after { transform: translateX(22px); }
+
+    /* ── TEXT INPUT ── */
+    .text-input {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      color: #fff;
+      padding: 9px 13px;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .text-input:focus { border-color: #7c3aed; }
+    .text-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── SELECT ── */
+    .sel-input {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      color: #fff;
+      padding: 9px 13px;
+      font-size: 14px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+    .sel-input:focus { border-color: #7c3aed; }
+
+    /* ── WARNING BANNER ── */
+    .warn-banner {
+      background: rgba(245,158,11,0.12);
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 12px;
+      color: #fbbf24;
+      margin-top: 14px;
+      display: none;
+    }
+    .warn-banner.show { display:block; }
+
+    /* ── TOAST ── */
+    .toast {
+      position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px);
+      background:#1e293b; border:1px solid rgba(255,255,255,0.12);
+      border-radius:12px; padding:12px 22px;
+      font-size:14px; font-weight:600; color:#fff;
+      opacity:0; transition:opacity .25s, transform .25s;
+      z-index:9999; pointer-events:none; white-space:nowrap;
+    }
+    .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+    .toast.success { border-color:#22c55e; color:#86efac; }
+    .toast.error   { border-color:#ef4444; color:#fca5a5; }
+
+    /* ── LOGIN OVERLAY ── */
+    .login-overlay {
+      display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8);
+      backdrop-filter:blur(8px); z-index:5000;
+      align-items:center; justify-content:center;
+    }
+    .login-overlay.show { display:flex; }
+    .login-box {
+      background:#131320; border:1px solid rgba(255,255,255,0.12);
+      border-radius:20px; padding:36px 32px; width:340px;
+      display:flex; flex-direction:column; gap:16px;
+    }
+    .login-title { font-size:18px; font-weight:700; text-align:center; }
+    .login-sub   { font-size:13px; color:rgba(255,255,255,0.45); text-align:center; }
+    .login-input {
+      background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14);
+      border-radius:10px; color:#fff; padding:11px 14px; font-size:14px;
+      outline:none; transition:border-color .15s; width:100%;
+    }
+    .login-input:focus { border-color:#7c3aed; }
+    .login-actions { display:flex; gap:10px; }
+    .login-cancel {
+      flex:1; padding:10px; border-radius:10px; cursor:pointer;
+      background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); color:#fff;
+      font-size:14px; font-weight:600;
+    }
+    .login-submit {
+      flex:2; padding:10px; border-radius:10px; cursor:pointer;
+      background:linear-gradient(135deg,#7c3aed,#2563eb); border:none; color:#fff;
+      font-size:14px; font-weight:700;
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a class="topbar-back" href="/admin">&#8592; Admin</a>
+  <span class="topbar-title">General Settings</span>
+  <span class="topbar-status" id="statusText">Loading…</span>
+  <button class="btn-save" id="btnSave" onclick="saveConfig()" disabled>Save Changes</button>
+</div>
+
+<!-- MAIN -->
+<div class="container">
+
+  <!-- Admin Password -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-icon">🔐</div>
+      <div>
+        <div class="section-title">Admin Password</div>
+        <div class="section-sub">Proteksi halaman admin dengan password</div>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Enable Password Protection</div>
+        <div class="field-desc">Jika dimatikan, siapapun bisa akses admin tanpa login.</div>
+      </div>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="admin_password_enabled" onchange="onPasswordToggle()" />
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+
+    <div class="warn-banner" id="warnNoPassword">
+      Proteksi password dinonaktifkan. Admin dapat diakses tanpa login dari jaringan manapun.
+    </div>
+
+    <div id="passwordFields" style="margin-top:14px; display:flex; flex-direction:column; gap:14px;">
+      <div>
+        <div class="field-label" style="margin-bottom:8px;">Password Baru</div>
+        <input class="text-input" id="admin_password" type="password" placeholder="Masukkan password baru (kosongkan jika tidak ingin mengubah)" autocomplete="new-password" />
+      </div>
+      <div>
+        <div class="field-label" style="margin-bottom:8px;">Konfirmasi Password</div>
+        <input class="text-input" id="admin_password_confirm" type="password" placeholder="Ulangi password baru" autocomplete="new-password" />
+      </div>
+    </div>
+  </div>
+
+  <!-- System -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-icon">⚙️</div>
+      <div>
+        <div class="section-title">System</div>
+        <div class="section-sub">Log level dan pengaturan sistem</div>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Log Level</div>
+        <div class="field-desc">Verbositas log. DEBUG untuk troubleshooting, WARNING untuk produksi.</div>
+      </div>
+      <select class="sel-input" id="logging_level">
+        <option value="DEBUG">DEBUG</option>
+        <option value="INFO">INFO</option>
+        <option value="WARNING">WARNING</option>
+        <option value="ERROR">ERROR</option>
+      </select>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Move to Recycle on Delete</div>
+        <div class="field-desc">File yang dihapus dipindah ke folder recycle, bukan dihapus permanen.</div>
+      </div>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="users_delete_to_recycle_dir" />
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div class="login-title">Admin Login</div>
+    <div class="login-sub">Masukkan password untuk menyimpan pengaturan</div>
+    <input class="login-input" id="loginPassword" type="password" placeholder="Password admin"
+      onkeydown="if(event.key==='Enter')doLogin()" />
+    <div class="login-actions">
+      <button class="login-cancel" onclick="document.getElementById('loginOverlay').classList.remove('show')">Batal</button>
+      <button class="login-submit" onclick="doLogin()">Masuk</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var authToken = null;
+var cfg = {};
+
+function showToast(msg, type, dur) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (type || '');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(function(){ t.classList.remove('show'); }, dur || 3000);
+}
+
+function onPasswordToggle() {
+  var enabled = document.getElementById('admin_password_enabled').checked;
+  document.getElementById('passwordFields').style.display = enabled ? 'flex' : 'none';
+  document.getElementById('warnNoPassword').classList.toggle('show', !enabled);
+  markDirty();
+}
+
+function markDirty() {
+  document.getElementById('btnSave').style.boxShadow = '0 0 0 2px #7c3aed';
+}
+
+function applyConfig(data) {
+  cfg = data;
+  var c = data.common || {};
+
+  document.getElementById('admin_password_enabled').checked = c.admin_password_enabled !== false;
+  document.getElementById('logging_level').value = c.logging_level || 'DEBUG';
+  document.getElementById('users_delete_to_recycle_dir').checked = c.users_delete_to_recycle_dir !== false;
+
+  onPasswordToggle();
+  document.getElementById('admin_password_enabled').onchange = onPasswordToggle;
+
+  ['logging_level','users_delete_to_recycle_dir'].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el) el.addEventListener('change', markDirty);
+  });
+  document.getElementById('admin_password').addEventListener('input', markDirty);
+  document.getElementById('admin_password_confirm').addEventListener('input', markDirty);
+}
+
+async function loadConfig() {
+  try {
+    var res = await fetch('/api/config');
+    var data = await res.json();
+    applyConfig(data);
+
+    // Try silent auth if password disabled
+    var passEnabled = (data.common || {}).admin_password_enabled !== false;
+    if (!passEnabled) {
+      authToken = '__bypass__';
+    } else {
+      tryGetToken();
+    }
+
+    document.getElementById('statusText').textContent = 'Ready';
+    document.getElementById('btnSave').disabled = false;
+  } catch(e) {
+    document.getElementById('statusText').textContent = 'Error loading';
+    console.error(e);
+  }
+}
+
+function tryGetToken() {
+  try {
+    var creds = localStorage.getItem('pb_admin_creds');
+    if (creds) { var p = JSON.parse(creds); if (p && p.access_token) authToken = p.access_token; }
+  } catch(e) {}
+}
+
+async function saveConfig() {
+  var btn = document.getElementById('btnSave');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  // Validate password if enabled
+  var passEnabled = document.getElementById('admin_password_enabled').checked;
+  var newPass = document.getElementById('admin_password').value.trim();
+  var confirmPass = document.getElementById('admin_password_confirm').value.trim();
+
+  if (passEnabled && newPass && newPass !== confirmPass) {
+    showToast('Password tidak cocok!', 'error');
+    btn.disabled = false; btn.textContent = 'Save Changes';
+    return;
+  }
+
+  if (!authToken || authToken === '__bypass__') {
+    if (passEnabled) {
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      btn.disabled = false; btn.textContent = 'Save Changes';
+      return;
+    }
+    // no auth needed — try without token
+    authToken = null;
+  }
+
+  await doSave(btn, passEnabled, newPass);
+}
+
+async function doSave(btn, passEnabled, newPass) {
+  try {
+    var payload = {
+      common: {
+        admin_password_enabled: passEnabled,
+        logging_level: document.getElementById('logging_level').value,
+        users_delete_to_recycle_dir: document.getElementById('users_delete_to_recycle_dir').checked,
+      }
+    };
+    if (passEnabled && newPass) {
+      payload.common.admin_password = newPass;
+    }
+
+    var headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+
+    var res = await fetch('/api/admin/config/app', {
+      method: 'PATCH',
+      headers: headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (res.status === 401) {
+      authToken = null;
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      btn.disabled = false; btn.textContent = 'Save Changes';
+      return;
+    }
+    if (!res.ok) { var err = await res.text(); throw new Error('HTTP ' + res.status + ': ' + err); }
+
+    btn.style.boxShadow = '';
+    document.getElementById('admin_password').value = '';
+    document.getElementById('admin_password_confirm').value = '';
+    document.getElementById('statusText').textContent = 'Saved';
+    showToast('Pengaturan disimpan. Restart app jika diperlukan.', 'success');
+    setTimeout(function(){ document.getElementById('statusText').textContent = 'Ready'; }, 3000);
+  } catch(e) {
+    showToast('Gagal menyimpan: ' + e.message, 'error');
+  }
+  btn.disabled = false; btn.textContent = 'Save Changes';
+}
+
+async function doLogin() {
+  var pw = document.getElementById('loginPassword').value;
+  try {
+    var fd = new FormData();
+    fd.append('username', 'admin');
+    fd.append('password', pw);
+    var res = await fetch('/api/admin/auth/token', { method:'POST', body:fd });
+    if (!res.ok) { showToast('Password salah', 'error'); return; }
+    var data = await res.json();
+    authToken = data.access_token;
+    try { localStorage.setItem('pb_admin_creds', JSON.stringify(data)); } catch(e){}
+    document.getElementById('loginOverlay').classList.remove('show');
+    document.getElementById('loginPassword').value = '';
+
+    var passEnabled = document.getElementById('admin_password_enabled').checked;
+    var newPass = document.getElementById('admin_password').value.trim();
+    await doSave(document.getElementById('btnSave'), passEnabled, newPass);
+  } catch(e) {
+    showToast('Login gagal: ' + e.message, 'error');
+  }
+}
+
+loadConfig();
+</script>
+</body>
+</html>

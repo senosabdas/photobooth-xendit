@@ -71,15 +71,23 @@ class Database:
             statement = select(func.count(Mediaitem.id))
             return session.scalars(statement).one()
 
-    def list_items(self, offset: int = 0, limit: int = 500) -> list[Mediaitem]:
+    def list_items(self, offset: int = 0, limit: int = 500, session_token: str | None = None) -> list[Mediaitem]:
         with Session(engine) as session:
+            query = select(Mediaitem).where(Mediaitem.show_in_gallery)
+            if session_token is not None:
+                query = query.where(Mediaitem.session_token == session_token)
             galleryitems = list(
+                session.scalars(query.order_by(Mediaitem.created_at.desc()).offset(offset).limit(limit)).all()
+            )
+            return galleryitems
+
+    def list_items_by_session(self, session_token: str) -> list[Mediaitem]:
+        with Session(engine) as session:
+            return list(
                 session.scalars(
-                    select(Mediaitem).where(Mediaitem.show_in_gallery).order_by(Mediaitem.created_at.desc()).offset(offset).limit(limit)
+                    select(Mediaitem).where(Mediaitem.session_token == session_token).order_by(Mediaitem.created_at.desc())
                 ).all()
             )
-
-            return galleryitems
 
     def get_item(self, item_id: UUID) -> Mediaitem:
         try:
@@ -278,6 +286,31 @@ class MediacollectionService(BaseService):
     def on_start_maintain(self):
         # remove outdated items from cache during startup.
         self.cache.on_start_maintain()
+        # remove DB rows whose underlying files are gone (manual deletion from source folder).
+        self._cleanup_orphan_files()
+
+    def _purge_orphan(self, item: Mediaitem):
+        """Delete DB row for an item whose files are already gone. Skips file ops."""
+        self.db.delete_item(item)
+        pluggy_pm.hook.collection_files_deleted(files=[item.processed, item.unprocessed])
+        sse_service.dispatch_event(SseEventDbRemove(mediaitem=MediaitemPublic.model_validate(item)))
+
+    def _cleanup_orphan_files(self) -> int:
+        """Remove DB rows for mediaitems whose processed/unprocessed file is missing on disk."""
+        with Session(engine) as session:
+            items = list(session.scalars(select(Mediaitem)).all())
+
+        deleted = 0
+        for item in items:
+            if not (item.processed.is_file() and item.unprocessed.is_file()):
+                try:
+                    self._purge_orphan(item)
+                    deleted += 1
+                except Exception as exc:
+                    logger.warning(f"failed to purge orphan mediaitem {item.id}: {exc}")
+        if deleted:
+            logger.info(f"_cleanup_orphan_files: removed {deleted} orphan mediaitems")
+        return deleted
 
     def add_item(self, item: Mediaitem):
         # check files are avail:
@@ -336,8 +369,41 @@ class MediacollectionService(BaseService):
     def count(self) -> int:
         return self.db.count()
 
-    def list_items(self, offset: int = 0, limit: int = 500) -> list[Mediaitem]:
-        return self.db.list_items(offset, limit)
+    def list_items(self, offset: int = 0, limit: int = 500, session_token: str | None = None) -> list[Mediaitem]:
+        items = self.db.list_items(offset, limit, session_token=session_token)
+        valid: list[Mediaitem] = []
+        for item in items:
+            if item.processed.is_file() and item.unprocessed.is_file():
+                valid.append(item)
+            else:
+                try:
+                    self._purge_orphan(item)
+                    logger.info(f"purged orphan mediaitem {item.id} (files missing on disk)")
+                except Exception as exc:
+                    logger.warning(f"failed to purge orphan mediaitem {item.id}: {exc}")
+        return valid
+
+    def list_items_by_session(self, session_token: str) -> list[Mediaitem]:
+        return self.db.list_items_by_session(session_token)
+
+    def cleanup_inactive_sessions(self, active_tokens: set[str]) -> int:
+        """Delete all mediaitems whose session_token is set but not in active_tokens.
+        Items with session_token=NULL (admin/legacy) are kept."""
+        with Session(engine) as session:
+            stmt = select(Mediaitem).where(Mediaitem.session_token.is_not(None))
+            items = list(session.scalars(stmt).all())
+
+        to_delete = [it for it in items if it.session_token not in active_tokens]
+        deleted = 0
+        for it in to_delete:
+            try:
+                self.delete_item(it)
+                deleted += 1
+            except Exception as exc:
+                logger.warning(f"failed to delete inactive session item {it.id}: {exc}")
+        if deleted:
+            logger.info(f"cleanup_inactive_sessions: deleted {deleted} mediaitems from expired sessions")
+        return deleted
 
     def get_item(self, item_id: UUID, check_representing_files_raise: bool = True) -> Mediaitem:
         assert isinstance(item_id, UUID), "item_id must be UUID type!"

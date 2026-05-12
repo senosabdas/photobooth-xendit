@@ -55,6 +55,14 @@ class GroupMisc(BaseModel):
         default=False,
         description="Event Mode — bypass all Xendit payment requirements. Users go directly to the photobooth without paying. After each photo session, the screen automatically returns to the capture menu.",
     )
+    event_name: str = Field(
+        default="",
+        description=(
+            "Display name of the current event (e.g. 'Wedding Bima & Intan'). Used by Event Mode to "
+            "auto-derive a per-event output folder (slugified into output_base_path). Leave empty to "
+            "keep the default media/ folder."
+        ),
+    )
     event_mode_return_delay_seconds: int = Field(
         default=15,
         ge=5,

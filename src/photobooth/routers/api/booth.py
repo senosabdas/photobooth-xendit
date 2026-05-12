@@ -41,6 +41,7 @@ def get_capture_options(action_type: str):
         slots = []
         canvas_width = 0
         canvas_height = 0
+        bg_color = None
 
         if action_type == "image":
             if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
@@ -48,6 +49,8 @@ def get_capture_options(action_type: str):
                 if rel.startswith("userdata/"):
                     rel = rel[len("userdata/"):]
                 frame_url = f"/userdata/{rel}"
+            if cfg.processing.fill_background_enable:
+                bg_color = cfg.processing.fill_background_color.as_hex()
 
         elif action_type == "collage":
             if cfg.processing.canvas_img_front_enable and cfg.processing.canvas_img_front_file:
@@ -55,6 +58,8 @@ def get_capture_options(action_type: str):
                 if rel.startswith("userdata/"):
                     rel = rel[len("userdata/"):]
                 frame_url = f"/userdata/{rel}"
+            if cfg.processing.canvas_fill_background_enable:
+                bg_color = cfg.processing.canvas_fill_background_color.as_hex()
             num_captures = sum(1 for m in cfg.processing.merge_definition if not m.predefined_image)
             slots = [
                 {
@@ -74,6 +79,7 @@ def get_capture_options(action_type: str):
             "name": cfg.trigger.ui_trigger.title or cfg.name or f"Option {i + 1}",
             "group": cfg.trigger.ui_trigger.group or "",
             "frame_url": frame_url,
+            "bg_color": bg_color,
             "num_captures": num_captures,
             "slots": slots,
             "canvas_width": canvas_width,
@@ -95,12 +101,16 @@ def _capture_options_with_frames(action_type: str) -> list[dict]:
         canvas_height = 0
         slots = []
 
+        bg_color = None
+
         if action_type == "image":
             if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
                 rel = str(cfg.processing.img_frame_file).replace("\\", "/")
                 if rel.startswith("userdata/"):
                     rel = rel[len("userdata/"):]
                 frame_url = f"/userdata/{rel}"
+            if cfg.processing.fill_background_enable:
+                bg_color = cfg.processing.fill_background_color.as_hex()
             # single image: portrait 3:4, one full-canvas photo slot
             slots = [{"pos_x": 0, "pos_y": 0, "width": 3, "height": 4, "predefined_image": False}]
             canvas_width = 3
@@ -112,6 +122,8 @@ def _capture_options_with_frames(action_type: str) -> list[dict]:
                 if rel.startswith("userdata/"):
                     rel = rel[len("userdata/"):]
                 frame_url = f"/userdata/{rel}"
+            if cfg.processing.canvas_fill_background_enable:
+                bg_color = cfg.processing.canvas_fill_background_color.as_hex()
             canvas_width = cfg.processing.canvas_width or 1920
             canvas_height = cfg.processing.canvas_height or 1080
             slots = [
@@ -130,6 +142,7 @@ def _capture_options_with_frames(action_type: str) -> list[dict]:
             "name": cfg.trigger.ui_trigger.title or cfg.name or f"Option {i + 1}",
             "group": cfg.trigger.ui_trigger.group or "",
             "frame_url": frame_url,
+            "bg_color": bg_color,
             "canvas_width": canvas_width,
             "canvas_height": canvas_height,
             "slots": slots,
@@ -144,6 +157,31 @@ def get_group_assignments():
         "image": _capture_options_with_frames("image"),
         "collage": _capture_options_with_frames("collage"),
     })
+
+
+@booth_router.delete("/layout/{action_type}/{index}")
+async def delete_layout(action_type: str, index: int):
+    """Deletes a capture action by index and persists config."""
+    from ...appconfig import appconfig
+    from ...container import container
+
+    if action_type not in ("image", "collage"):
+        raise HTTPException(status_code=400, detail="Invalid action type")
+
+    current: dict = appconfig.get_current(secrets_is_allowed=True)
+    action_list = current.get("actions", {}).get(action_type, [])
+
+    if not (0 <= index < len(action_list)):
+        raise HTTPException(status_code=404, detail="Layout not found")
+
+    action_list.pop(index)
+
+    try:
+        container.config_service.validate_and_set_current_and_persist("app", current)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return JSONResponse(content={"ok": True})
 
 
 @booth_router.patch("/group-assignments")

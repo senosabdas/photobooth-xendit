@@ -107,6 +107,7 @@ class JobModelLiveMode(JobModelBase[LiveModeConfigurationSet]):
             processed=Path(PATH_PROCESSED, original_filenamepath),
             captured_original=captured_original,
             pipeline_config=self._configuration_set.processing.model_dump(mode="json"),
+            session_token=self._session_token,
         )
 
         process_livemode_video(captured_original, mediaitem, layout_info=self._layout_info)

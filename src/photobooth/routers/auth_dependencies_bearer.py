@@ -34,7 +34,7 @@ class UserInDB(User):
     password: str
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/admin/auth/token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/admin/auth/token", auto_error=False)
 
 
 def verify_password(plain_password: str, password: str):
@@ -75,12 +75,17 @@ def create_access_token(data: dict, expires_delta: timedelta):
     return encoded_jwt
 
 
-async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]):
+async def get_current_user(token: Annotated[str | None, Depends(oauth2_scheme)]):
+    if not appconfig.common.admin_password_enabled:
+        return User(username="admin", full_name="Admin")
+
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    if not token:
+        raise credentials_exception
     try:
         payload = jwt.decode(token, appconfig.misc.secret_key, algorithms=[ALGORITHM])
         username = payload.get("sub")

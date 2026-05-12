@@ -3,6 +3,13 @@
 from pydantic import BaseModel, Field
 
 
+class TutorialStep(BaseModel):
+    """A single step shown in the 'Lihat tutorial' overlay."""
+
+    title: str = Field(default="", description="Short step title, e.g. 'Pilih gaya & pose'.")
+    text: str = Field(default="", description="Body text describing the step.")
+
+
 class PaymentFeature(BaseModel):
     """A selectable duration/package on the duration selection page."""
 
@@ -24,6 +31,26 @@ class PaymentFeature(BaseModel):
         default=0,
         ge=0,
         description="If > 0, enables per-unit pricing. Users select how many units to buy. Price = price × quantity. Duration = duration_unit_minutes × quantity. E.g. set to 2 for per-2-minute pricing.",
+    )
+    enabled: bool = Field(
+        default=True,
+        description="If False, this card is hidden on the selection screen.",
+    )
+    card_bg_image: str = Field(
+        default="",
+        description="Custom background image path for this feature card on the selection screen (e.g. userdata/frames/my-card.jpg).",
+    )
+    learn_media_path: str = Field(
+        default="",
+        description="Image or video path shown in the left panel of the learn/tutorial overlay for this feature (e.g. userdata/frames/demo.mp4).",
+    )
+    tutorial_eyebrow: str = Field(
+        default="",
+        description="Optional badge text shown above the title in the tutorial overlay (e.g. 'Mode Foto'). Empty = use default.",
+    )
+    tutorial_steps: list[TutorialStep] = Field(
+        default=[],
+        description="Custom 'Cara Kerja' steps shown after clicking 'Lihat tutorial'. Empty list = fall back to built-in defaults for this feature id.",
     )
 
 

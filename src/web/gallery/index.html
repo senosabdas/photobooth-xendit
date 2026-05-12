@@ -103,6 +103,10 @@
       color: #fff;
       font-weight: 700;
     }
+    .consent-group { flex: 0 0 auto; }
+    .filter-btn.consent.active {
+      background: linear-gradient(135deg, #34d399, #10b981);
+    }
 
     .sort-select {
       background: rgba(255,255,255,0.06);
@@ -138,7 +142,7 @@
     .card-thumb {
       width: 100%;
       aspect-ratio: 1;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
       background: rgba(255,255,255,0.03);
     }
@@ -190,12 +194,69 @@
       position: absolute;
       top: 8px;
       right: 8px;
-      background: rgba(0,0,0,0.65);
+      background: rgba(0,0,0,0.7);
       backdrop-filter: blur(6px);
       border-radius: 6px;
-      padding: 3px 6px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .card-share-badge.ok { background: rgba(52,211,153,0.85); color: #06281b; }
+    .card-share-badge.no { background: rgba(0,0,0,0.65); color: rgba(255,255,255,0.55); }
+
+    /* ── Metadata panel inside lightbox ── */
+    .meta-panel {
+      max-width: 100%;
+      width: min(100%, 640px);
+      margin: 14px auto 0;
+      background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      text-align: left;
+    }
+    .meta-row {
+      display: flex;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .meta-row:last-child { border-bottom: none; }
+    .meta-k {
+      flex: 0 0 130px;
+      color: rgba(255,255,255,0.45);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    .meta-v { flex: 1; color: rgba(255,255,255,0.92); word-break: break-all; }
+    .meta-v.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: rgba(255,255,255,0.75); }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
       font-size: 11px;
-      title: "Consent: share";
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .pill.ok { background: rgba(52,211,153,0.18); color: #34d399; border: 1px solid rgba(52,211,153,0.4); }
+    .pill.no { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.12); }
+
+    .admin-pill {
+      display: inline-block;
+      margin-left: 10px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(251,191,36,0.18);
+      border: 1px solid rgba(251,191,36,0.45);
+      color: #fbbf24;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      vertical-align: middle;
     }
 
     .card-info {
@@ -306,16 +367,17 @@
     .lb-media {
       flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      overflow: hidden;
+      overflow-y: auto;
       background: #000;
       min-height: 200px;
     }
     .lb-media img, .lb-media video {
       max-width: 100%;
-      max-height: 65vh;
+      max-height: 60vh;
       object-fit: contain;
+      flex-shrink: 0;
     }
 
     .lb-footer {
@@ -490,6 +552,140 @@
       flex: 1; padding: 12px; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
       background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.6); font-size: 14px; cursor: pointer;
     }
+
+    /* ── Session actions ── */
+    .session-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .email-all-btn {
+      padding: 8px 12px;
+      border: 1px solid rgba(124,58,237,0.5);
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #a78bfa;
+      background: rgba(124,58,237,0.12);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .email-all-btn:hover { background: rgba(124,58,237,0.25); }
+
+    /* ── Share QR modal ── */
+    .share-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 850;
+      background: rgba(0,0,0,0.85);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .share-overlay.active { display: flex; }
+    .share-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+    }
+    .share-box h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .share-box p { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 16px; line-height: 1.5; }
+    .share-qr-wrap {
+      background: #fff;
+      padding: 12px;
+      border-radius: 14px;
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+    .share-qr-wrap img { display: block; width: 220px; height: 220px; }
+    .share-link-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      align-items: stretch;
+    }
+    .share-link-text {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.7);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+    }
+    .btn-copy-link {
+      padding: 9px 14px;
+      border: 1px solid rgba(124,58,237,0.5);
+      border-radius: 10px;
+      background: rgba(124,58,237,0.18);
+      color: #a78bfa;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-copy-link.copied { background: rgba(52,211,153,0.18); color: #34d399; border-color: rgba(52,211,153,0.5); }
+    .share-meta { font-size: 12px; color: rgba(255,255,255,0.4); margin-bottom: 14px; }
+    .btn-close-share {
+      width: 100%; padding: 11px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.6); font-size: 14px; cursor: pointer;
+    }
+    .share-loading { padding: 40px 0; color: rgba(255,255,255,0.5); font-size: 14px; }
+    .share-error { color: #f87171; padding: 20px 0; font-size: 13px; }
+
+    /* ── Email modal ── */
+    .email-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 800;
+      background: rgba(0,0,0,0.85);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .email-overlay.active { display: flex; }
+    .email-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+    }
+    .email-box h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .email-box p { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 20px; line-height: 1.5; }
+    .email-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 14px;
+      box-sizing: border-box;
+    }
+    .email-input:focus { outline: none; border-color: rgba(124,58,237,0.6); }
+    .email-status { font-size: 13px; min-height: 20px; margin-bottom: 12px; }
+    .email-status.ok { color: #34d399; }
+    .email-status.err { color: #f87171; }
+    .btn-send-email {
+      width: 100%; padding: 13px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff;
+      font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 10px;
+    }
+    .btn-send-email:disabled { opacity: 0.5; cursor: default; }
+    .btn-close-email {
+      width: 100%; padding: 11px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+      background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.5); font-size: 14px; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -500,21 +696,33 @@
     <div class="header-title">
       📷 Galeri
       <span class="header-count" id="totalCount"></span>
+      <span class="admin-pill" id="adminPill" style="display:none">ADMIN MODE</span>
+    </div>
+    <div class="session-actions" id="sessionActions" style="display:none">
+      <button class="email-all-btn" id="shareAllBtn" onclick="openShareModal()">🔗 Share</button>
+      <button class="email-all-btn" id="emailAllBtn" onclick="openEmailModal()">📧 Email</button>
     </div>
   </div>
 
   <!-- Toolbar -->
   <div class="toolbar">
-    <div class="filter-group">
+    <div class="filter-group" aria-label="Filter tipe">
       <button class="filter-btn active" data-type="all" onclick="setFilter('all',this)">Semua</button>
       <button class="filter-btn" data-type="image" onclick="setFilter('image',this)">📷 Foto</button>
       <button class="filter-btn" data-type="collage" onclick="setFilter('collage',this)">🗃️ Kolase</button>
       <button class="filter-btn" data-type="animation" onclick="setFilter('animation',this)">🎞️ Animasi</button>
       <button class="filter-btn" data-type="video" onclick="setFilter('video',this)">🎬 Video</button>
     </div>
+    <div class="filter-group consent-group" aria-label="Filter konsen">
+      <button class="filter-btn consent active" data-consent="all" onclick="setConsentFilter('all',this)">Konsen: Semua</button>
+      <button class="filter-btn consent" data-consent="consent" onclick="setConsentFilter('consent',this)">✓ Konsen</button>
+      <button class="filter-btn consent" data-consent="noconsent" onclick="setConsentFilter('noconsent',this)">⊘ Tanpa Konsen</button>
+    </div>
     <select class="sort-select" id="sortSel" onchange="setSort(this.value)">
       <option value="desc">⬇ Terbaru</option>
       <option value="asc">⬆ Terlama</option>
+      <option value="consent_first">✓ Konsen dulu</option>
+      <option value="noconsent_first">⊘ Tanpa konsen dulu</option>
     </select>
   </div>
 
@@ -580,13 +788,47 @@
     </div>
   </div>
 
+  <!-- Email All Modal -->
+  <div class="email-overlay" id="emailOverlay" onclick="onEmailBg(event)">
+    <div class="email-box">
+      <h3>📧 Kirim Semua Foto</h3>
+      <p>Masukkan email kamu. Sistem akan mengirimkan link untuk download semua foto &amp; video sesi ini dalam satu file ZIP.</p>
+      <input class="email-input" id="emailInput" type="email" placeholder="email@kamu.com" />
+      <div class="email-status" id="emailStatus"></div>
+      <button class="btn-send-email" id="btnSendEmail" onclick="sendSessionEmail()">Kirim Link Download</button>
+      <button class="btn-close-email" onclick="closeEmailModal()">Tutup</button>
+    </div>
+  </div>
+
+  <!-- Share QR Modal -->
+  <div class="share-overlay" id="shareOverlay" onclick="onShareBg(event)">
+    <div class="share-box">
+      <h3>🔗 Share Semua Foto</h3>
+      <p id="shareDesc">Scan QR di bawah dengan HP kamu untuk download semua foto sesi ini sebagai ZIP.</p>
+      <div id="shareContent">
+        <div class="share-loading">⏳ Menyiapkan link…</div>
+      </div>
+      <button class="btn-close-share" onclick="closeShareModal()">Tutup</button>
+    </div>
+  </div>
+
   <script>
     var PAGE_SIZE = 24;
     var _offset = 0;
     var _filter = 'all';
+    var _consentFilter = 'all';
     var _sort = 'desc';
     var _allItems = [];
     var _hasMore = false;
+    var _sessionToken = null;
+
+    /* Only static images are printable, AND only when print payment is enabled. */
+    var _PRINTABLE_TYPES = { image: 1, collage: 1 };
+    function isPrintable(item) {
+      if (!_cfg.print_payment_enabled) return false;
+      var type = (item.media_type || item.type || '').toLowerCase();
+      return !!_PRINTABLE_TYPES[type];
+    }
 
     var _lbItem = null;
     var _printItem = null;
@@ -597,7 +839,59 @@
 
     var _cfg = { print_payment_enabled: false, print_price_per_copy: 5000 };
 
+    function getSessionToken() {
+      var match = document.cookie.match(/(?:^|;\s*)pb_session=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : null;
+    }
+
+    function isAdminMode() {
+      return new URLSearchParams(location.search).get('admin') === '1';
+    }
+
+    /* Jakarta time helpers — Asia/Jakarta = UTC+7 */
+    var _jktDateTimeFmt = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    });
+    var _jktDateFmt = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit', month: 'short', year: 'numeric',
+    });
+    var _jktTimeFmt = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit', minute: '2-digit',
+      hour12: false,
+    });
+    function fmtJktFull(iso) {
+      if (!iso) return '—';
+      try { return _jktDateTimeFmt.format(new Date(iso)) + ' WIB'; }
+      catch(e) { return String(iso); }
+    }
+    function fmtJktShort(iso) {
+      if (!iso) return '—';
+      try { return _jktDateFmt.format(new Date(iso)) + ' · ' + _jktTimeFmt.format(new Date(iso)); }
+      catch(e) { return String(iso); }
+    }
+    function escapeHtml(s){
+      return String(s||'').replace(/[&<>"']/g, function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+      });
+    }
+    function getFilename(item){
+      return (item.unprocessed || item.processed || '').toString().replace(/\\/g, '/').split('/').pop();
+    }
+    function hasConsent(item){
+      return getFilename(item).toLowerCase().startsWith('share_');
+    }
+
     async function init() {
+      _sessionToken = isAdminMode() ? null : getSessionToken();
+      if (isAdminMode()) {
+        document.getElementById('adminPill').style.display = '';
+      }
+
       try {
         var r = await fetch('/api/config');
         if (r.ok) {
@@ -608,6 +902,11 @@
           }
         }
       } catch(e) {}
+
+      if (_sessionToken) {
+        document.getElementById('sessionActions').style.display = '';
+      }
+
       await loadItems(true);
     }
 
@@ -622,7 +921,16 @@
 
       try {
         var url = '/api/mediacollection/?offset=' + _offset + '&limit=' + PAGE_SIZE;
+        if (_sessionToken) url += '&session_token=' + encodeURIComponent(_sessionToken);
+        if (isAdminMode()) url += '&admin=1';
         var r = await fetch(url);
+        if (r.status === 401) {
+          document.getElementById('grid').innerHTML =
+            '<div class="state-msg"><div class="icon">⏰</div><div class="label">Sesi telah berakhir</div><div class="sub">Foto sesi kamu tidak lagi tersedia. Terima kasih sudah berkunjung!</div></div>';
+          document.getElementById('loadMoreWrap').style.display = 'none';
+          document.getElementById('sessionActions').style.display = 'none';
+          return;
+        }
         if (!r.ok) throw new Error(r.statusText);
         var data = await r.json();
 
@@ -631,15 +939,8 @@
         _hasMore = items.length === PAGE_SIZE;
         _offset += items.length;
 
-        // sort client-side
-        items.sort(function(a, b) {
-          var da = new Date(a.created_at || 0).getTime();
-          var db = new Date(b.created_at || 0).getTime();
-          return _sort === 'asc' ? da - db : db - da;
-        });
-
         _allItems = reset ? items : _allItems.concat(items);
-        renderGrid();
+        renderGrid();  /* sorting now happens inside renderGrid */
       } catch(e) {
         document.getElementById('grid').innerHTML =
           '<div class="state-msg"><div class="icon">⚠️</div><div class="label">Gagal memuat galeri</div><div class="sub">' + e.message + '</div></div>';
@@ -647,8 +948,26 @@
     }
 
     function renderGrid() {
-      var filtered = _filter === 'all' ? _allItems : _allItems.filter(function(it) {
-        return (it.media_type || it.type || '').toLowerCase() === _filter;
+      var filtered = _allItems.filter(function(it) {
+        var type = (it.media_type || it.type || '').toLowerCase();
+        if (_filter !== 'all' && type !== _filter) return false;
+        if (_consentFilter === 'consent' && !hasConsent(it)) return false;
+        if (_consentFilter === 'noconsent' && hasConsent(it)) return false;
+        return true;
+      });
+
+      // Apply sorting
+      filtered.sort(function(a, b) {
+        if (_sort === 'consent_first' || _sort === 'noconsent_first') {
+          var ca = hasConsent(a) ? 1 : 0;
+          var cb = hasConsent(b) ? 1 : 0;
+          if (ca !== cb) return _sort === 'consent_first' ? cb - ca : ca - cb;
+          // tie-breaker: newest first
+          return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+        }
+        var da = new Date(a.created_at || 0).getTime();
+        var db = new Date(b.created_at || 0).getTime();
+        return _sort === 'asc' ? da - db : db - da;
       });
 
       document.getElementById('totalCount').textContent = filtered.length ? '(' + filtered.length + ')' : '';
@@ -664,22 +983,26 @@
         var type = (item.media_type || item.type || 'image').toLowerCase();
         var id = item.id;
         var thumbUrl = '/media/thumbnail/' + id;
-        var dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString('id-ID', {day:'2-digit',month:'short',year:'numeric'}) : '';
-        var fname = (item.unprocessed || item.processed || '').toString().replace(/\\/g, '/').split('/').pop();
-        var isShare = fname.startsWith('share_');
-        var shareBadge = isShare ? '<div class="card-share-badge" title="Setuju dibagikan">📢</div>' : '';
+        var dateStr = fmtJktShort(item.created_at);
+        var consent = hasConsent(item);
+        var consentBadge = consent
+          ? '<div class="card-share-badge ok" title="Setuju izin penggunaan">✓ Konsen</div>'
+          : '<div class="card-share-badge no" title="Belum/tidak ada izin">⊘ Tanpa Konsen</div>';
 
         var playIcon = (type === 'animation' || type === 'video') ? '<div class="card-play-icon"></div>' : '';
+        var printBtn = isPrintable(item)
+          ? '<button class="card-action-btn" title="Cetak" onclick="event.stopPropagation();openPrint(\'' + id + '\')">🖨</button>'
+          : '';
         return '<div class="card" onclick="openLightbox(\'' + id + '\')">'
           + '<img class="card-thumb" src="' + thumbUrl + '" alt="" loading="lazy" onerror="this.style.opacity=0.2">'
           + playIcon
           + '<div class="card-badge ' + type + '">' + typeName(type) + '</div>'
-          + shareBadge
+          + consentBadge
           + '<div class="card-info">'
-          +   '<div class="card-date">' + dateStr + '</div>'
+          +   '<div class="card-date" title="Waktu sesi diambil (Asia/Jakarta)">' + dateStr + ' WIB</div>'
           +   '<div class="card-actions">'
           +     '<button class="card-action-btn" title="Unduh" onclick="event.stopPropagation();downloadItem(\'' + id + '\')" >⬇</button>'
-          +     '<button class="card-action-btn" title="Cetak" onclick="event.stopPropagation();openPrint(\'' + id + '\')">🖨</button>'
+          +     printBtn
           +   '</div>'
           + '</div>'
           + '</div>';
@@ -695,7 +1018,15 @@
 
     function setFilter(type, btn) {
       _filter = type;
-      document.querySelectorAll('.filter-btn').forEach(function(b){ b.classList.remove('active'); });
+      // Only deactivate type-filter buttons (not consent buttons)
+      document.querySelectorAll('.filter-btn:not(.consent)').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderGrid();
+    }
+
+    function setConsentFilter(val, btn) {
+      _consentFilter = val;
+      document.querySelectorAll('.filter-btn.consent').forEach(function(b){ b.classList.remove('active'); });
       btn.classList.add('active');
       renderGrid();
     }
@@ -726,15 +1057,36 @@
         mediaEl = '<img src="' + mediaUrl + '" alt="" style="max-width:100%;max-height:65vh;object-fit:contain">';
       }
 
-      document.getElementById('lbMedia').innerHTML = mediaEl;
-      var lbFname = (item.unprocessed || item.processed || '').toString().replace(/\\/g, '/').split('/').pop().replace(/^share_/, '') || id;
+      var fname = getFilename(item);
+      var lbFname = fname.replace(/^share_/, '') || id;
+      var consent = hasConsent(item);
+      var sessTok = item.session_token ? (item.session_token.slice(0, 12) + '…') : '—';
+      var sessTokFull = item.session_token || '';
+
+      document.getElementById('lbMedia').innerHTML =
+        mediaEl
+        + '<div class="meta-panel">'
+        +   '<div class="meta-row"><div class="meta-k">ID</div><div class="meta-v mono">' + escapeHtml(id) + '</div></div>'
+        +   '<div class="meta-row"><div class="meta-k">Tipe</div><div class="meta-v">' + escapeHtml(typeName(type)) + '</div></div>'
+        +   '<div class="meta-row"><div class="meta-k">Diambil</div><div class="meta-v">' + escapeHtml(fmtJktFull(item.created_at)) + '</div></div>'
+        +   '<div class="meta-row"><div class="meta-k">Diupdate</div><div class="meta-v">' + escapeHtml(fmtJktFull(item.updated_at)) + '</div></div>'
+        +   '<div class="meta-row"><div class="meta-k">Konsen Penggunaan</div><div class="meta-v">'
+        +     (consent ? '<span class="pill ok">✓ Setuju dibagikan</span>' : '<span class="pill no">⊘ Tanpa konsen</span>')
+        +   '</div></div>'
+        +   '<div class="meta-row"><div class="meta-k">Session Token</div><div class="meta-v mono" title="' + escapeHtml(sessTokFull) + '">' + escapeHtml(sessTok) + '</div></div>'
+        +   '<div class="meta-row"><div class="meta-k">File</div><div class="meta-v mono">' + escapeHtml(fname) + '</div></div>'
+        + '</div>';
+
       document.getElementById('lbTitle').textContent = typeName(type) + ' — ' + lbFname;
 
-      // Footer buttons
+      // Footer buttons (hide print for non-printable types)
       var footer = document.getElementById('lbFooter');
+      var printLb = isPrintable(item)
+        ? '<button class="lb-btn primary" onclick="openPrint(\'' + id + '\')">🖨 Cetak</button>'
+        : '';
       footer.innerHTML =
         '<button class="lb-btn secondary" onclick="downloadItem(\'' + id + '\')">⬇ Unduh</button>'
-        + '<button class="lb-btn primary" onclick="openPrint(\'' + id + '\')">🖨 Cetak</button>'
+        + printLb
         + '<button class="lb-btn secondary" onclick="shareItem(\'' + id + '\')">📤 Bagikan</button>'
         + '<button class="lb-btn danger" onclick="askDelete(\'' + id + '\')">🗑 Hapus</button>';
 
@@ -780,32 +1132,20 @@
       document.getElementById('btnPay').style.display = '';
       document.getElementById('btnPayCancel').textContent = 'Batal';
 
-      var showQty = _cfg.print_payment_enabled;
-      document.getElementById('payQtyRow').style.display = showQty ? 'flex' : 'none';
+      document.getElementById('payQtyRow').style.display = 'flex';
       updatePrintQtyDisplay();
 
-      if (!_cfg.print_payment_enabled) {
-        document.getElementById('payTitle').textContent = 'Cetak Foto';
-        document.getElementById('paySub').textContent = 'Tekan tombol di bawah untuk mencetak.';
-        document.getElementById('payPriceBig').textContent = '';
-        document.getElementById('btnPay').textContent = '🖨 Cetak Sekarang';
-      } else {
-        document.getElementById('payTitle').textContent = 'Bayar untuk Mencetak';
-        document.getElementById('paySub').textContent = 'Scan QRIS untuk melanjutkan pencetakan.';
-        document.getElementById('btnPay').textContent = '💳 Tampilkan QR';
-      }
+      document.getElementById('payTitle').textContent = 'Bayar untuk Mencetak';
+      document.getElementById('paySub').textContent = 'Scan QRIS untuk melanjutkan pencetakan.';
+      document.getElementById('btnPay').textContent = '💳 Tampilkan QR';
 
       document.getElementById('payOverlay').classList.add('active');
     }
 
     function updatePrintQtyDisplay() {
       document.getElementById('qtyVal').textContent = _printQty;
-      if (_cfg.print_payment_enabled) {
-        var total = _cfg.print_price_per_copy * _printQty;
-        document.getElementById('payPriceBig').textContent = 'Rp ' + total.toLocaleString('id-ID');
-      } else {
-        document.getElementById('payPriceBig').textContent = _printQty + ' lembar';
-      }
+      var total = _cfg.print_price_per_copy * _printQty;
+      document.getElementById('payPriceBig').textContent = 'Rp ' + total.toLocaleString('id-ID');
     }
 
     function changeQty(delta) {
@@ -816,25 +1156,6 @@
     async function startPrintPayment() {
       if (!_printItem) return;
       var id = _printItem.id;
-
-      if (!_cfg.print_payment_enabled) {
-        // direct print via share action index 0
-        document.getElementById('btnPay').disabled = true;
-        document.getElementById('payStatus').textContent = 'Memulai cetak…';
-        try {
-          var pr = await fetch('/api/share/actions/' + id + '/0', { method: 'POST' });
-          if (!pr.ok && pr.status !== 200) throw new Error('HTTP ' + pr.status);
-          document.getElementById('payStatus').textContent = '✅ Berhasil dikirim ke printer!';
-          document.getElementById('payStatus').className = 'pay-status paid';
-          document.getElementById('btnPay').style.display = 'none';
-          document.getElementById('btnPayCancel').textContent = 'Tutup';
-        } catch(e) {
-          document.getElementById('payStatus').textContent = '⚠️ Gagal: ' + e.message;
-          document.getElementById('payStatus').className = 'pay-status error';
-          document.getElementById('btnPay').disabled = false;
-        }
-        return;
-      }
 
       // QRIS payment
       document.getElementById('btnPay').disabled = true;
@@ -905,11 +1226,151 @@
       _deleteItem = null;
     }
 
+    // ── Email all ──
+    function openEmailModal() {
+      document.getElementById('emailInput').value = '';
+      document.getElementById('emailStatus').textContent = '';
+      document.getElementById('emailStatus').className = 'email-status';
+      document.getElementById('btnSendEmail').disabled = false;
+      document.getElementById('btnSendEmail').textContent = 'Kirim Link Download';
+      document.getElementById('emailOverlay').classList.add('active');
+      setTimeout(function(){ document.getElementById('emailInput').focus(); }, 100);
+    }
+
+    function closeEmailModal() {
+      document.getElementById('emailOverlay').classList.remove('active');
+    }
+
+    function onEmailBg(e) {
+      if (e.target === document.getElementById('emailOverlay')) closeEmailModal();
+    }
+
+    async function sendSessionEmail() {
+      var email = document.getElementById('emailInput').value.trim();
+      if (!email || !email.includes('@')) {
+        document.getElementById('emailStatus').textContent = 'Masukkan alamat email yang valid.';
+        document.getElementById('emailStatus').className = 'email-status err';
+        return;
+      }
+      if (!_sessionToken) {
+        document.getElementById('emailStatus').textContent = 'Sesi tidak ditemukan.';
+        document.getElementById('emailStatus').className = 'email-status err';
+        return;
+      }
+
+      document.getElementById('btnSendEmail').disabled = true;
+      document.getElementById('btnSendEmail').textContent = 'Mengirim…';
+      document.getElementById('emailStatus').textContent = '';
+      document.getElementById('emailStatus').className = 'email-status';
+
+      try {
+        var r = await fetch('/api/session-gallery/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_token: _sessionToken, email: email }),
+        });
+        if (r.status === 401) {
+          document.getElementById('emailStatus').textContent = 'Sesi telah berakhir.';
+          document.getElementById('emailStatus').className = 'email-status err';
+        } else if (!r.ok) {
+          var err = await r.json().catch(function(){ return { detail: r.statusText }; });
+          document.getElementById('emailStatus').textContent = 'Gagal: ' + (err.detail || r.statusText);
+          document.getElementById('emailStatus').className = 'email-status err';
+        } else {
+          document.getElementById('emailStatus').textContent = '✅ Link download sudah dikirim ke ' + email;
+          document.getElementById('emailStatus').className = 'email-status ok';
+          document.getElementById('btnSendEmail').textContent = 'Terkirim!';
+        }
+      } catch(e) {
+        document.getElementById('emailStatus').textContent = 'Error: ' + e.message;
+        document.getElementById('emailStatus').className = 'email-status err';
+        document.getElementById('btnSendEmail').disabled = false;
+        document.getElementById('btnSendEmail').textContent = 'Kirim Link Download';
+      }
+    }
+
+    // ── Share QR (download link) ──
+    async function openShareModal() {
+      if (!_sessionToken) return;
+      document.getElementById('shareContent').innerHTML =
+        '<div class="share-loading">⏳ Menyiapkan link…</div>';
+      document.getElementById('shareOverlay').classList.add('active');
+
+      try {
+        var r = await fetch('/api/session-gallery/share-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_token: _sessionToken }),
+        });
+        if (r.status === 401) {
+          document.getElementById('shareContent').innerHTML =
+            '<div class="share-error">Sesi telah berakhir.</div>';
+          return;
+        }
+        if (!r.ok) {
+          var err = await r.json().catch(function(){ return { detail: r.statusText }; });
+          document.getElementById('shareContent').innerHTML =
+            '<div class="share-error">Gagal: ' + (err.detail || r.statusText) + '</div>';
+          return;
+        }
+        var data = await r.json();
+        document.getElementById('shareContent').innerHTML =
+          '<div class="share-qr-wrap"><img src="' + data.qr_image + '" alt="QR"></div>'
+          + '<div class="share-meta">' + data.item_count + ' file siap di-download</div>'
+          + '<div class="share-link-row">'
+          +   '<div class="share-link-text" id="shareLinkText">' + data.download_url + '</div>'
+          +   '<button class="btn-copy-link" id="btnCopyLink" onclick="copyShareLink(\'' + data.download_url + '\')">Salin</button>'
+          + '</div>';
+      } catch(e) {
+        document.getElementById('shareContent').innerHTML =
+          '<div class="share-error">Error: ' + e.message + '</div>';
+      }
+    }
+
+    function closeShareModal() {
+      document.getElementById('shareOverlay').classList.remove('active');
+    }
+
+    function onShareBg(e) {
+      if (e.target === document.getElementById('shareOverlay')) closeShareModal();
+    }
+
+    function copyShareLink(url) {
+      var btn = document.getElementById('btnCopyLink');
+      var done = function() {
+        btn.textContent = '✓ Tersalin';
+        btn.classList.add('copied');
+        setTimeout(function(){
+          btn.textContent = 'Salin';
+          btn.classList.remove('copied');
+        }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(function(){
+          fallbackCopy(url); done();
+        });
+      } else {
+        fallbackCopy(url); done();
+      }
+    }
+
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch(e) {}
+      document.body.removeChild(ta);
+    }
+
     // ── Keyboard shortcuts ──
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') {
         closeLightbox();
         closePayModal();
+        closeEmailModal();
+        closeShareModal();
         document.getElementById('confirmOverlay').classList.remove('active');
       }
     });

@@ -73,6 +73,7 @@ class JobModelVideo(JobModelBase[VideoConfigurationSet]):
             processed=Path(PATH_PROCESSED, original_filenamepath),
             captured_original=captured_original,
             pipeline_config=self._configuration_set.processing.model_dump(mode="json"),
+            session_token=self._session_token,
         )
 
         # apply video pipeline:

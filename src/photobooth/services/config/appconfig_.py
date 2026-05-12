@@ -21,6 +21,7 @@ from .groups.printer import GroupPrinter
 from .groups.share import GroupShare, ShareConfigurationSet, ShareProcessing
 from .groups.uisettings import GroupUiSettings
 from .groups.email import GroupEmail
+from .groups.online_gallery import GroupOnlineGallery
 from .groups.r2 import GroupR2
 from .groups.xendit import GroupXendit
 from .models.trigger import GpioTrigger, KeyboardTrigger, Trigger, UiTrigger
@@ -59,6 +60,7 @@ class AppConfig(BaseConfig):
     xendit: GroupXendit = GroupXendit()
     r2: GroupR2 = GroupR2()
     email: GroupEmail = GroupEmail()
+    online_gallery: GroupOnlineGallery = GroupOnlineGallery()
 
     def migrate(self):
         """Apply config migrations for existing installs. Called once on startup."""

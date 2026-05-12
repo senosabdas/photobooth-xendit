@@ -41,3 +41,12 @@ def api_get_printers() -> list[str]:
 def api_get_rclone_remotes() -> list[str]:
     remotes = [f"{r}:" for r in rclone_remotes()]
     return ["C:\\" if sys.platform == "win32" else "/"] + remotes
+
+
+@router.get("/event_folders")
+def api_get_event_folders() -> list[str]:
+    """List existing event folder slugs under ./media/events/."""
+    events_path = Path("./media/events").resolve()
+    if not events_path.exists() or not events_path.is_dir():
+        return []
+    return sorted([p.name for p in events_path.iterdir() if p.is_dir()])

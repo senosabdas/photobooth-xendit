@@ -224,6 +224,23 @@ class CollageProcessing(BaseModel):
         description="Text to overlay on final collage. Pos_x/Pos_y measure in pixel starting 0/0 at top-left in image. Font to use in text stages. File needs to be located in working directory/userdata/*",
     )
 
+    camera_slot_per_capture: list[int] = Field(
+        default=[],
+        description="Per-capture camera backend index. Index 0 = first capture, index 1 = second capture, etc. Example: [0, 1] means capture 1 uses backend 0 and capture 2 uses backend 1. Empty list means all captures use the default stills backend.",
+    )
+
+    printer_name: str = Field(
+        default="",
+        description="Per-layout printer override. Leave blank to use the global printer setting.",
+        json_schema_extra={"list_api": "/api/admin/enumerate/printers"},
+    )
+    print_copies: int = Field(
+        default=1,
+        ge=1,
+        le=99,
+        description="Number of copies to print for this layout.",
+    )
+
 
 class AnimationProcessing(BaseModel):
     """Configure stages how to process collage after capture."""
@@ -270,6 +287,10 @@ class VideoProcessing(BaseModel):
         ge=1,
         le=30,
         description="Video framerate (frames per second).",
+    )
+    flipbook_script_path: str | None = Field(
+        default=None,
+        description="Path to Python script for flipbook post-processing. Leave empty to skip. Example: C:/scripts/make_flipbook.py",
     )
 
 
@@ -551,6 +572,19 @@ class GroupActions(BaseModel):
                     ui_trigger=UiTrigger(title="Boomerang", icon="movie"),
                     gpio_trigger=GpioTrigger(pin="25"),
                     keyboard_trigger=KeyboardTrigger(keycode="v"),
+                ),
+            ),
+            VideoConfigurationSet(
+                jobcontrol=VideoJobControl(),
+                processing=VideoProcessing(
+                    video_duration=5,
+                    boomerang=False,
+                    video_framerate=25,
+                ),
+                trigger=Trigger(
+                    ui_trigger=UiTrigger(title="Flipbook", icon="photo_album"),
+                    gpio_trigger=GpioTrigger(pin="25"),
+                    keyboard_trigger=KeyboardTrigger(keycode="f"),
                 ),
             ),
         ],

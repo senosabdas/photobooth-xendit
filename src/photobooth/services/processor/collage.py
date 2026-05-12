@@ -45,7 +45,15 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
 
         self._acquisition_service.signalbackend_configure_optimized_for_hq_capture()
 
-        captureset = CaptureSet([Capture(self._acquisition_service.wait_for_still_file())])
+        camera_slots = self._configuration_set.processing.camera_slot_per_capture
+        if camera_slots and self.captures_taken < len(camera_slots):
+            backend_index = camera_slots[self.captures_taken]
+            logger.info(f"dual-cam: capture {self.captures_taken + 1} using backend index {backend_index}")
+            still_file = self._acquisition_service.wait_for_still_file_from_index(backend_index)
+        else:
+            still_file = self._acquisition_service.wait_for_still_file()
+
+        captureset = CaptureSet([Capture(still_file)])
 
         # add to tmp collection
         # update model so it knows the latest number of captures and the machine can react accordingly if finished
@@ -107,6 +115,7 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
             id=uuid4(),
             job_identifier=self._job_identifier,
             media_type=self._media_type,
+            session_token=self._session_token,
             unprocessed=Path(PATH_UNPROCESSED, original_filenamepath),
             processed=Path(PATH_PROCESSED, original_filenamepath),
             pipeline_config=self._configuration_set.processing.model_dump(mode="json"),

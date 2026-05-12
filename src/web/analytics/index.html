@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics — Photobooth Admin</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 0 1.5rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header a {
+      color: #64748b;
+      text-decoration: none;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: color .15s;
+    }
+    header a:hover { color: #e2e8f0; }
+    header a svg { width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+    header h1 { font-size: 15px; font-weight: 700; }
+    header .sep { color: #334155; }
+    header .spacer { flex: 1; }
+    header .refresh-btn {
+      background: #334155;
+      border: none;
+      border-radius: 8px;
+      color: #e2e8f0;
+      padding: 6px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    header .refresh-btn:hover { background: #475569; }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* ── Auth overlay ───────────────────────────────────────── */
+    #authOverlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.75);
+      display: flex; align-items: center; justify-content: center; z-index: 999;
+    }
+    .auth-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 14px;
+      padding: 2rem; width: 340px;
+    }
+    .auth-card h2 { font-size: 16px; margin-bottom: 1.25rem; }
+    .auth-card input {
+      width: 100%; background: #0f172a; border: 1px solid #334155;
+      border-radius: 8px; color: #e2e8f0; padding: 9px 12px;
+      font-size: 14px; margin-bottom: .75rem;
+    }
+    .auth-card input:focus { outline: none; border-color: #6366f1; }
+    .auth-card button {
+      width: 100%; background: #6366f1; border: none; border-radius: 8px;
+      color: #fff; padding: 10px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: background .15s;
+    }
+    .auth-card button:hover { background: #4f46e5; }
+    #authError { color: #f87171; font-size: 12px; margin-top: .5rem; }
+
+    /* ── Stat Cards ─────────────────────────────────────────── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+    }
+    .stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: .5rem;
+    }
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+      color: #e2e8f0;
+    }
+    .stat-value.green  { color: #4ade80; }
+    .stat-value.yellow { color: #facc15; }
+    .stat-value.blue   { color: #60a5fa; }
+    .stat-value.purple { color: #c084fc; }
+    .stat-sub {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: .4rem;
+    }
+
+    /* ── Section Card ───────────────────────────────────────── */
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 1.25rem;
+    }
+
+    /* ── Bar Chart ──────────────────────────────────────────── */
+    .chart-wrap { overflow-x: auto; }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 120px;
+      padding-bottom: 20px;
+      position: relative;
+    }
+    .bar-chart::after {
+      content: '';
+      position: absolute;
+      bottom: 20px; left: 0; right: 0;
+      border-bottom: 1px solid #334155;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      min-width: 36px;
+    }
+    .bar-col .bar {
+      width: 100%;
+      min-height: 2px;
+      border-radius: 4px 4px 0 0;
+      background: #6366f1;
+      transition: background .15s;
+    }
+    .bar-col .bar:hover { background: #818cf8; }
+    .bar-col .bar-label {
+      font-size: 10px;
+      color: #64748b;
+      white-space: nowrap;
+      transform: rotate(-40deg);
+      transform-origin: top center;
+      margin-top: 2px;
+      height: 18px;
+    }
+    .bar-col .bar-val {
+      font-size: 9px;
+      color: #94a3b8;
+    }
+
+    /* ── Table ──────────────────────────────────────────────── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      color: #64748b;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      padding: 0 .75rem .75rem;
+      text-align: left;
+      border-bottom: 1px solid #334155;
+    }
+    td {
+      padding: .65rem .75rem;
+      border-bottom: 1px solid #1e3555;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-green  { background: rgba(74,222,128,.15); color: #4ade80; }
+    .badge-red    { background: rgba(248,113,113,.15); color: #f87171; }
+    .badge-yellow { background: rgba(250,204,21,.15);  color: #facc15; }
+    .badge-gray   { background: rgba(100,116,139,.15); color: #64748b; }
+
+    /* ── Frame rank grid ─────────────────────────────────────── */
+    .frame-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: .75rem;
+    }
+    .frame-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 1rem .75rem;
+      text-align: center;
+    }
+    .frame-card .frame-thumb {
+      width: 60px;
+      height: 42px;
+      background: #1a1a2e;
+      border-radius: 6px;
+      margin: 0 auto .6rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    .frame-card .frame-dims {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: .25rem;
+    }
+    .frame-card .frame-count {
+      font-size: 20px;
+      font-weight: 800;
+      color: #6366f1;
+    }
+    .frame-card .frame-rank {
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    /* ── Misc ───────────────────────────────────────────────── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 680px) { .two-col { grid-template-columns: 1fr; } }
+
+    .empty { color: #475569; font-size: 13px; text-align: center; padding: 2rem 0; }
+
+    #loadingMsg { text-align: center; color: #64748b; padding: 4rem; font-size: 14px; }
+    #content { display: none; }
+  </style>
+</head>
+<body>
+
+<!-- ── Auth overlay ──────────────────────────────────────────── -->
+<div id="authOverlay">
+  <div class="auth-card">
+    <h2>🔐 Admin Login</h2>
+    <input id="authUser" type="text" placeholder="Username" value="admin" />
+    <input id="authPass" type="password" placeholder="Password" />
+    <button onclick="doLogin()">Masuk</button>
+    <div id="authError"></div>
+  </div>
+</div>
+
+<header>
+  <a href="/admin" title="Kembali ke Admin">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    Admin
+  </a>
+  <span class="sep">›</span>
+  <h1>Analytics</h1>
+  <span class="spacer"></span>
+  <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+</header>
+
+<main>
+  <div id="loadingMsg">Memuat data…</div>
+  <div id="content">
+
+    <!-- ── Stat cards ────────────────────────────────────────── -->
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Pendapatan</div>
+        <div class="stat-value green" id="statRevenue">—</div>
+        <div class="stat-sub" id="statOrders">— transaksi sukses</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Rata-rata per Order</div>
+        <div class="stat-value blue" id="statAvg">—</div>
+        <div class="stat-sub" id="statPending">— pending</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Foto</div>
+        <div class="stat-value purple" id="statCaptures">—</div>
+        <div class="stat-sub" id="statCaptureBreak">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Kolase Terpopuler</div>
+        <div class="stat-value yellow" id="statTopFrame">—</div>
+        <div class="stat-sub" id="statTopFrameSub">—</div>
+      </div>
+    </div>
+
+    <!-- ── Revenue chart + frame popularity ─────────────────── -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Pendapatan 14 Hari Terakhir</div>
+        <div class="chart-wrap">
+          <div class="bar-chart" id="revenueChart"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Capture per Tipe</div>
+        <div id="captureTypeChart" class="bar-chart" style="height:120px;padding-bottom:20px;"></div>
+      </div>
+    </div>
+
+    <!-- ── Popular frames ────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-title">Frame Kolase Terpopuler</div>
+      <div class="frame-grid" id="frameGrid"></div>
+    </div>
+
+    <!-- ── Vouchers + Usage stats ────────────────────────────── -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Penggunaan Voucher</div>
+        <table id="voucherTable">
+          <thead><tr>
+            <th>Kode</th><th>Diskon</th><th>Dipakai</th><th>Status</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Statistik Aksi</div>
+        <table id="usageTable">
+          <thead><tr>
+            <th>Aksi</th><th>Jumlah</th><th>Terakhir</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- #content -->
+</main>
+
+<script>
+var TOKEN = sessionStorage.getItem('pb_admin_token') || '';
+
+function doLogin() {
+  var u = document.getElementById('authUser').value.trim();
+  var p = document.getElementById('authPass').value;
+  document.getElementById('authError').textContent = '';
+  fetch('/api/admin/auth/token', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'username=' + encodeURIComponent(u) + '&password=' + encodeURIComponent(p)
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (d.access_token) {
+      TOKEN = d.access_token;
+      sessionStorage.setItem('pb_admin_token', TOKEN);
+      document.getElementById('authOverlay').style.display = 'none';
+      loadData();
+    } else {
+      document.getElementById('authError').textContent = 'Login gagal — cek username/password.';
+    }
+  }).catch(function(){
+    document.getElementById('authError').textContent = 'Tidak bisa terhubung ke server.';
+  });
+}
+
+function loadData() {
+  document.getElementById('loadingMsg').style.display = 'block';
+  document.getElementById('content').style.display = 'none';
+  fetch('/api/admin/analytics/summary', {
+    headers: {'Authorization': 'Bearer ' + TOKEN}
+  }).then(function(r){
+    if (r.status === 401) {
+      document.getElementById('authOverlay').style.display = 'flex';
+      document.getElementById('loadingMsg').style.display = 'none';
+      return null;
+    }
+    return r.json();
+  }).then(function(data){
+    if (!data) return;
+    renderDashboard(data);
+  }).catch(function(e){
+    document.getElementById('loadingMsg').textContent = 'Gagal memuat: ' + e;
+  });
+}
+
+function fmt(n) {
+  return 'Rp ' + Number(n).toLocaleString('id-ID');
+}
+
+function renderDashboard(d) {
+  // ── Stat cards ────────────────────────────────────────────
+  document.getElementById('statRevenue').textContent = fmt(d.revenue.total);
+  document.getElementById('statOrders').textContent  = d.revenue.total_orders + ' transaksi sukses';
+  document.getElementById('statAvg').textContent     = fmt(d.revenue.avg_order_value);
+  document.getElementById('statPending').textContent = d.revenue.pending_orders + ' pending · ' + d.revenue.expired_orders + ' expired';
+  document.getElementById('statCaptures').textContent = d.captures.total.toLocaleString('id-ID');
+
+  var bt = d.captures.by_type;
+  var btParts = Object.entries(bt).map(function(e){ return e[1] + ' ' + e[0]; });
+  document.getElementById('statCaptureBreak').textContent = btParts.join(' · ') || '—';
+
+  if (d.popular_frames.length) {
+    var top = d.popular_frames[0];
+    document.getElementById('statTopFrame').textContent = top.count + '×';
+    document.getElementById('statTopFrameSub').textContent = top.canvas_width + '×' + top.canvas_height + 'px · ' + top.slots + ' slot';
+  }
+
+  // ── Revenue chart (14 days) ──────────────────────────────
+  renderBarChart('revenueChart', d.revenue.by_day, function(r){ return r.date.slice(5); }, function(r){ return r.amount; }, '#6366f1');
+
+  // ── Capture type chart ───────────────────────────────────
+  var typeData = Object.entries(d.captures.by_type).map(function(e){ return {label: e[0], val: e[1]}; });
+  renderBarChart('captureTypeChart', typeData, function(r){ return r.label; }, function(r){ return r.val; }, '#4ade80');
+
+  // ── Popular frames ───────────────────────────────────────
+  var fg = document.getElementById('frameGrid');
+  fg.innerHTML = '';
+  if (!d.popular_frames.length) {
+    fg.innerHTML = '<div class="empty">Belum ada data kolase</div>';
+  } else {
+    d.popular_frames.forEach(function(f, i) {
+      var card = document.createElement('div');
+      card.className = 'frame-card';
+      var ratio = (f.canvas_height > 0) ? f.canvas_width / f.canvas_height : 1;
+      var thumbW = Math.min(60, Math.round(42 * ratio));
+      var thumbH = 42;
+      if (ratio < 1) { thumbH = Math.min(42, Math.round(60 / ratio)); thumbW = 60; }
+      card.innerHTML =
+        '<div class="frame-thumb" title="' + f.canvas_width + '×' + f.canvas_height + '">' +
+          '<svg width="' + thumbW + '" height="' + thumbH + '" viewBox="0 0 ' + f.canvas_width + ' ' + f.canvas_height + '" style="border-radius:4px;overflow:hidden;">' +
+            '<rect width="' + f.canvas_width + '" height="' + f.canvas_height + '" fill="#1a1a2e"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="frame-dims">' + f.canvas_width + '×' + f.canvas_height + '</div>' +
+        '<div class="frame-dims">' + f.slots + ' slot</div>' +
+        '<div class="frame-count">' + f.count + '×</div>' +
+        '<div class="frame-rank">#' + (i + 1) + '</div>';
+      fg.appendChild(card);
+    });
+  }
+
+  // ── Voucher table ────────────────────────────────────────
+  var vtb = document.querySelector('#voucherTable tbody');
+  vtb.innerHTML = '';
+  if (!d.vouchers.length) {
+    vtb.innerHTML = '<tr><td colspan="4" class="empty">Belum ada voucher</td></tr>';
+  } else {
+    d.vouchers.forEach(function(v) {
+      var maxLbl = v.max_uses === 0 ? '∞' : v.max_uses;
+      var statusBadge = v.is_active
+        ? '<span class="badge badge-green">Aktif</span>'
+        : '<span class="badge badge-red">Nonaktif</span>';
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td style="font-family:monospace;font-weight:700">' + v.code + '</td>' +
+        '<td>' + fmt(v.discount_value) + '</td>' +
+        '<td>' + v.used_count + ' / ' + maxLbl + '</td>' +
+        '<td>' + statusBadge + '</td>';
+      vtb.appendChild(tr);
+    });
+  }
+
+  // ── Usage stats table ────────────────────────────────────
+  var utb = document.querySelector('#usageTable tbody');
+  utb.innerHTML = '';
+  if (!d.usage_stats.length) {
+    utb.innerHTML = '<tr><td colspan="3" class="empty">Belum ada data</td></tr>';
+  } else {
+    d.usage_stats.forEach(function(u) {
+      var lastUsed = u.last_used_at ? u.last_used_at.slice(0, 10) : '—';
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td style="font-family:monospace">' + u.action + '</td>' +
+        '<td style="font-weight:700">' + u.count.toLocaleString('id-ID') + '</td>' +
+        '<td style="color:#64748b;font-size:12px">' + lastUsed + '</td>';
+      utb.appendChild(tr);
+    });
+  }
+
+  document.getElementById('loadingMsg').style.display = 'none';
+  document.getElementById('content').style.display = 'block';
+}
+
+function renderBarChart(containerId, rows, labelFn, valueFn, color) {
+  var el = document.getElementById(containerId);
+  el.innerHTML = '';
+  if (!rows.length) {
+    el.innerHTML = '<div class="empty">Belum ada data</div>';
+    return;
+  }
+  var maxVal = Math.max.apply(null, rows.map(valueFn)) || 1;
+  rows.forEach(function(r) {
+    var pct = Math.max(2, Math.round((valueFn(r) / maxVal) * 96));
+    var col = document.createElement('div');
+    col.className = 'bar-col';
+    var barEl = document.createElement('div');
+    barEl.className = 'bar';
+    barEl.style.height = pct + 'px';
+    barEl.style.background = color;
+    barEl.title = labelFn(r) + ': ' + valueFn(r).toLocaleString('id-ID');
+    var lblEl = document.createElement('div');
+    lblEl.className = 'bar-label';
+    lblEl.textContent = labelFn(r);
+    col.appendChild(barEl);
+    col.appendChild(lblEl);
+    el.appendChild(col);
+  });
+}
+
+// ── Auto-login if token exists ───────────────────────────────
+(function init(){
+  if (TOKEN) {
+    document.getElementById('authOverlay').style.display = 'none';
+    loadData();
+  } else {
+    document.getElementById('loadingMsg').style.display = 'none';
+  }
+  document.getElementById('authPass').addEventListener('keydown', function(e){
+    if (e.key === 'Enter') doLogin();
+  });
+})();
+</script>
+</body>
+</html>

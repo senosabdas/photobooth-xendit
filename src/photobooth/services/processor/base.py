@@ -56,6 +56,7 @@ class JobModelBase(ABC, Generic[T]):
         self._acquisition_service: AcquisitionService = acquisition_service
 
         self._job_identifier: UUID = uuid4()
+        self._session_token: str | None = None
 
         # intermediate-data to reuse in different states
         self._capture_sets: list[CaptureSet] = list()
@@ -240,6 +241,7 @@ class JobModelBase(ABC, Generic[T]):
             captured_original=captured_original,
             pipeline_config=pipeline_config.model_dump(mode="json"),
             show_in_gallery=show_in_gallery,
+            session_token=self._session_token,
         )
 
         # TODO: get some clever way to scale AND cache?

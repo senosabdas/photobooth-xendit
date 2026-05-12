@@ -65,6 +65,7 @@ class SessionService:
         token = secrets.token_urlsafe(32)
         self._sessions[token] = time.time() + duration
         logger.info(f"Created session from payment {session_payment_id}, expires in {duration}s ({duration//60}min)")
+        self._cleanup_inactive_session_media()
         return token, duration
 
     # --- Extend session ---
@@ -125,6 +126,7 @@ class SessionService:
         token = secrets.token_urlsafe(32)
         self._sessions[token] = time.time() + duration
         logger.info(f"Created dev bypass session, expires in {duration}s ({duration // 60}min)")
+        self._cleanup_inactive_session_media()
         return token, duration
 
     # --- Session validation ---
@@ -155,6 +157,27 @@ class SessionService:
     def active_session_count(self) -> int:
         now = time.time()
         return sum(1 for exp in self._sessions.values() if now <= exp)
+
+    def get_active_token(self) -> Optional[str]:
+        """Return the first non-expired session token, or None."""
+        now = time.time()
+        for token, exp in list(self._sessions.items()):
+            if now <= exp:
+                return token
+        return None
+
+    def get_active_tokens(self) -> set[str]:
+        now = time.time()
+        return {t for t, exp in self._sessions.items() if now <= exp}
+
+    def _cleanup_inactive_session_media(self) -> None:
+        """Delete mediaitems from expired sessions. Called when a new session starts."""
+        try:
+            from ..container import container
+            if container.mediacollection_service.is_running():
+                container.mediacollection_service.cleanup_inactive_sessions(self.get_active_tokens())
+        except Exception as exc:
+            logger.warning(f"cleanup_inactive_session_media failed: {exc}")
 
 
 session_service = SessionService()

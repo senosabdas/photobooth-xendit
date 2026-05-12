@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Mode – Pengaturan</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0a0a14;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+      display: flex; flex-direction: column;
+    }
+    body::before, body::after {
+      content:''; position:fixed; border-radius:50%; filter:blur(80px);
+      opacity:0.2; pointer-events:none; z-index:0;
+    }
+    body::before { width:500px; height:500px; background:#7c3aed; top:-150px; left:-150px; }
+    body::after  { width:400px; height:400px; background:#2563eb; bottom:-100px; right:-100px; }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      height: 54px; background: #0d0d1a;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display:flex; align-items:center; padding: 0 20px; gap: 14px;
+      position: sticky; top: 0; z-index: 100; flex-shrink: 0;
+    }
+    .topbar-back {
+      display:flex; align-items:center; gap:6px;
+      color: rgba(255,255,255,0.55); font-size:13px; text-decoration:none;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: all .15s;
+    }
+    .topbar-back:hover { color:#fff; border-color: rgba(255,255,255,0.25); }
+    .topbar-title { font-size: 15px; font-weight: 700; flex: 1; color: rgba(255,255,255,0.92); }
+    .topbar-status { font-size: 12px; color: rgba(255,255,255,0.4); }
+    .btn-save {
+      padding: 8px 22px; background: linear-gradient(135deg,#7c3aed,#2563eb);
+      border:none; border-radius:10px; color:#fff;
+      font-size:13px; font-weight:700; cursor:pointer;
+      transition: opacity .15s, transform .1s, box-shadow .15s;
+    }
+    .btn-save:hover { opacity:.9; }
+    .btn-save:active { transform: scale(0.97); }
+    .btn-save:disabled { opacity:.4; cursor:default; }
+
+    /* ── MAIN ── */
+    .container {
+      max-width: 920px; width: 100%; margin: 0 auto;
+      padding: 32px 20px 60px;
+      position: relative; z-index: 1;
+    }
+    .section {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 28px 26px;
+      margin-bottom: 22px;
+      backdrop-filter: blur(12px);
+    }
+    .section-head {
+      display:flex; align-items:center; gap: 12px; margin-bottom: 18px;
+    }
+    .section-icon {
+      font-size: 22px;
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(124,58,237,0.25), rgba(37,99,235,0.25));
+      display:flex; align-items:center; justify-content:center;
+    }
+    .section-title { font-size: 17px; font-weight: 700; }
+    .section-sub  { font-size: 12px; color: rgba(255,255,255,0.42); margin-top: 2px; }
+    .section-body { display: flex; flex-direction: column; gap: 14px; }
+
+    /* ── MODE CARDS (radio) ── */
+    .mode-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;
+    }
+    @media (max-width: 760px) { .mode-grid { grid-template-columns: 1fr; } }
+    .mode-card {
+      position: relative;
+      background: rgba(0,0,0,0.28);
+      border: 1.5px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 20px 18px 18px;
+      cursor: pointer;
+      transition: all .18s;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .mode-card:hover {
+      border-color: rgba(124,58,237,0.45);
+      background: rgba(124,58,237,0.06);
+    }
+    .mode-card.selected {
+      border-color: #7c3aed;
+      background: linear-gradient(135deg, rgba(124,58,237,0.18), rgba(37,99,235,0.12));
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.18);
+    }
+    .mode-card-icon {
+      font-size: 28px; line-height: 1;
+    }
+    .mode-card-title { font-size: 15px; font-weight: 700; color:#fff; }
+    .mode-card-desc  { font-size: 12px; color: rgba(255,255,255,0.55); line-height: 1.5; }
+    .mode-card-badge {
+      position: absolute; top: 12px; right: 12px;
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.18);
+      background: transparent;
+      transition: all .15s;
+    }
+    .mode-card.selected .mode-card-badge {
+      border-color: #fff;
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      box-shadow: 0 0 0 4px rgba(124,58,237,0.25);
+    }
+    .mode-card.selected .mode-card-badge::after {
+      content: ''; position: absolute;
+      top: 4px; left: 4px;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    /* ── FIELDS ── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-label {
+      font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.7);
+      letter-spacing: 0.2px;
+    }
+    .field-hint { font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 2px; }
+    .input {
+      width: 100%; padding: 11px 14px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color:#fff; font-size: 14px; font-family: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .input:focus {
+      outline:none; border-color: rgba(124,58,237,0.6); background: rgba(0,0,0,0.45);
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
+
+    .price-input-wrap {
+      position: relative;
+    }
+    .price-prefix {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: rgba(255,255,255,0.4); font-size: 13px; pointer-events: none;
+      font-weight: 600;
+    }
+    .price-input { padding-left: 40px; }
+
+    /* ── TOGGLE ── */
+    .toggle-row {
+      display:flex; align-items:center; gap: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .toggle-row:hover { border-color: rgba(124,58,237,0.4); background: rgba(124,58,237,0.05); }
+    .toggle-icon { font-size: 20px; width: 28px; text-align:center; flex-shrink:0; }
+    .toggle-info { flex:1; }
+    .toggle-label { font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.9); }
+    .toggle-desc  { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+    .pill {
+      width: 40px; height: 22px; border-radius: 11px;
+      background: rgba(255,255,255,0.12);
+      position: relative; flex-shrink: 0;
+      transition: background .2s;
+    }
+    .pill::after {
+      content:''; position:absolute; top:2px; left:2px;
+      width:18px; height:18px; border-radius:50%;
+      background:#fff; transition: transform .2s;
+    }
+    .toggle-row.on .pill { background: linear-gradient(135deg,#7c3aed,#2563eb); }
+    .toggle-row.on .pill::after { transform: translateX(18px); }
+
+    /* ── INFO BANNER ── */
+    .info-banner {
+      display: flex; gap: 10px; align-items: flex-start;
+      background: rgba(96, 165, 250, 0.08);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px; color: rgba(255,255,255,0.75); line-height: 1.6;
+    }
+    .info-banner-icon { font-size: 16px; flex-shrink: 0; }
+    .info-banner code {
+      background: rgba(0,0,0,0.4); padding: 1px 6px; border-radius: 4px;
+      font-family: 'Cascadia Code', Consolas, monospace; font-size: 11px;
+      color: #c4b5fd;
+    }
+    .info-banner a { color: #93c5fd; text-decoration: underline; }
+    .info-banner.warn {
+      background: rgba(251, 191, 36, 0.08);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+    .info-banner.warn code { color: #fcd34d; }
+    .folder-preview {
+      margin-top: 6px;
+      padding: 8px 12px;
+      background: rgba(0,0,0,0.4);
+      border: 1px dashed rgba(124,58,237,0.35);
+      border-radius: 8px;
+      font-family: 'Cascadia Code', Consolas, monospace;
+      font-size: 11px;
+      color: #c4b5fd;
+      word-break: break-all;
+    }
+    .folder-preview-empty {
+      color: rgba(255,255,255,0.3);
+      font-style: italic;
+      border-style: dashed;
+      border-color: rgba(255,255,255,0.15);
+    }
+    select.input {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 36px;
+      cursor: pointer;
+    }
+    .new-event-row {
+      display: flex; gap: 8px; margin-top: 8px;
+    }
+    .new-event-row .input { flex: 1; }
+    .btn-cancel-new {
+      padding: 0 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      color: rgba(255,255,255,0.7);
+      font-size: 13px; cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-cancel-new:hover { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.4); color: #fca5a5; }
+
+    /* ── HIDDEN ── */
+    .hidden { display: none !important; }
+
+    /* ── LOGIN OVERLAY ── */
+    .login-overlay {
+      display: none; position:fixed; inset: 0; z-index: 999;
+      background: rgba(0,0,0,0.75); align-items:center; justify-content:center; padding: 24px;
+    }
+    .login-overlay.show { display: flex; }
+    .login-box {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 30px 28px; max-width: 380px; width: 100%;
+    }
+    .login-title { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+    .login-input {
+      width: 100%; padding: 12px 14px;
+      background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; color: #fff; font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .login-actions { display:flex; gap: 10px; }
+    .login-actions button { flex:1; padding: 11px; border-radius: 10px; font-size: 13px; font-weight: 700; border:none; cursor:pointer; }
+    .login-cancel { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+    .login-submit { background: linear-gradient(135deg,#7c3aed,#2563eb); color: #fff; }
+    .login-err { color: #f87171; font-size: 12px; margin-bottom: 10px; display: none; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #16162a; border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 22px; border-radius: 12px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      transition: transform .3s, opacity .3s;
+      opacity: 0; pointer-events: none; z-index: 1000;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.success { border-color: rgba(34,197,94,0.5); }
+    .toast.error   { border-color: rgba(248,113,113,0.5); }
+
+    /* ── CURRENT MODE BANNER ── */
+    .current-mode {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(124,58,237,0.12);
+      border: 1px solid rgba(124,58,237,0.4);
+      padding: 5px 12px; border-radius: 100px;
+      font-size: 11px; font-weight: 700; color: #c4b5fd;
+      letter-spacing: 0.3px; text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="topbar-back" href="/">← Kembali</a>
+    <div class="topbar-title">🎫 Event Mode &amp; Payment Settings</div>
+    <span class="topbar-status" id="statusText">Memuat...</span>
+    <button class="btn-save" id="btnSave" disabled onclick="saveConfig()">Simpan</button>
+  </div>
+
+  <div class="container">
+
+    <!-- ── MODE PICKER ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">🎯</div>
+        <div>
+          <div class="section-title">Pilih Mode Operasi Photobooth</div>
+          <div class="section-sub">Hanya satu mode yang boleh aktif. Pengaturan detail muncul di bawah sesuai pilihan.</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="mode-grid">
+          <div class="mode-card" data-mode="event" onclick="selectMode('event')">
+            <div class="mode-card-badge"></div>
+            <div class="mode-card-icon">🎉</div>
+            <div class="mode-card-title">Event (Free)</div>
+            <div class="mode-card-desc">Bypass semua pembayaran. User langsung pakai photobooth. Cocok untuk wedding, party, corporate event.</div>
+          </div>
+
+          <div class="mode-card" data-mode="duration" onclick="selectMode('duration')">
+            <div class="mode-card-badge"></div>
+            <div class="mode-card-icon">⏱️</div>
+            <div class="mode-card-title">Duration (Bayar di Awal + Per Print)</div>
+            <div class="mode-card-desc">User bayar QRIS di awal untuk akses durasi, lalu bayar QRIS lagi per copy saat print. Cocok untuk rental berbayar.</div>
+          </div>
+
+          <div class="mode-card" data-mode="per_print" onclick="selectMode('per_print')">
+            <div class="mode-card-badge"></div>
+            <div class="mode-card-icon">🖨️</div>
+            <div class="mode-card-title">Per Print (Bayar Saat Print)</div>
+            <div class="mode-card-desc">Akses bebas, durasi non-aktif. QR muncul hanya saat user pencet Print. Bayar per copy yang dicetak.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── EVENT FOLDER (universal — berlaku di semua mode) ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">📁</div>
+        <div>
+          <div class="section-title">Event Folder (Output Foto)</div>
+          <div class="section-sub">Berlaku di semua mode — kosongkan untuk pakai folder media/ default</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="field">
+          <label class="field-label">Pilih Event Folder</label>
+          <select class="input" id="event_picker" onchange="onEventPickerChange()">
+            <option value="">📁 (Default — media/)</option>
+            <option value="__new__">➕ Buat Event Baru...</option>
+          </select>
+          <div class="field-hint">Pilih folder event yang sudah ada, atau buat baru. Folder existing dideteksi dari <code style="color:#c4b5fd;background:rgba(0,0,0,0.4);padding:1px 6px;border-radius:4px;font-family:'Cascadia Code',Consolas,monospace;font-size:11px;">./media/events/</code>.</div>
+
+          <div id="newEventWrap" class="new-event-row" style="display:none;">
+            <input class="input" type="text" id="event_name_new" placeholder="Nama event baru (mis. Wedding Bima &amp; Intan)" oninput="updateFolderPreview()" />
+            <button type="button" class="btn-cancel-new" onclick="cancelNewEvent()">Batal</button>
+          </div>
+
+          <div class="folder-preview folder-preview-empty" id="folderPreview">(default — foto masuk ke media/)</div>
+        </div>
+
+        <div class="info-banner warn">
+          <span class="info-banner-icon">⚠️</span>
+          <div>
+            <strong>Restart program diperlukan</strong> setiap kali pilihan event diubah. <code>output_base_path</code>
+            di-resolve sekali saat startup — file existing tidak ter-migrasi otomatis ke folder baru.
+            Berlaku untuk Event Mode, Duration, &amp; Per Print.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── EVENT MODE SETTINGS ── -->
+    <div class="section hidden" id="section-event">
+      <div class="section-head">
+        <div class="section-icon">🎉</div>
+        <div>
+          <div class="section-title">Pengaturan Event Mode</div>
+          <div class="section-sub">Auto-return ke menu capture setelah session selesai</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="row2">
+          <div class="field">
+            <label class="field-label">Return Delay (detik)</label>
+            <input class="input" type="number" id="event_return_delay" min="5" max="120" />
+            <div class="field-hint">Lama tampil di result screen sebelum auto-balik ke menu (5–120 detik).</div>
+          </div>
+          <div class="field">
+            <label class="field-label">Idle Timeout (detik)</label>
+            <input class="input" type="number" id="event_idle_timeout" min="0" max="600" />
+            <div class="field-hint">Auto-reset bila tidak ada aktivitas (0 = nonaktifkan, max 600 detik).</div>
+          </div>
+        </div>
+
+        <div class="info-banner">
+          <span class="info-banner-icon">ℹ️</span>
+          <div>
+            Mode Event akan men-set <code>misc.event_mode = true</code> dan menonaktifkan <code>session_payment_enabled</code> &amp; <code>print_payment_enabled</code>.
+            Halaman gate &amp; QRIS payment akan dilewati otomatis.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DURATION MODE SETTINGS ── -->
+    <div class="section hidden" id="section-duration">
+      <div class="section-head">
+        <div class="section-icon">⏱️</div>
+        <div>
+          <div class="section-title">Pengaturan Duration Mode</div>
+          <div class="section-sub">User bayar QRIS untuk akses selama waktu tertentu</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="row2">
+          <div class="field">
+            <label class="field-label">Durasi Default Session (menit)</label>
+            <input class="input" type="number" id="dur_session_minutes" min="1" max="600" />
+            <div class="field-hint">Lama akses photobooth setelah pembayaran berhasil. Bisa di-override per paket di "Paket / Features".</div>
+          </div>
+          <div class="field">
+            <label class="field-label">Harga Default (IDR)</label>
+            <div class="price-input-wrap">
+              <span class="price-prefix">Rp</span>
+              <input class="input price-input" type="number" id="dur_invoice_amount" min="0" step="1000" />
+            </div>
+            <div class="field-hint">Harga fallback bila tidak pakai per-unit pricing dan tidak pilih paket.</div>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label class="field-label">Per-Unit Duration (menit)</label>
+            <input class="input" type="number" id="dur_unit_minutes" min="0" max="120" />
+            <div class="field-hint">Bila &gt; 0, user bisa pilih jumlah unit (e.g. 5 menit per Rp 5.000). 0 = pakai harga tetap.</div>
+          </div>
+          <div class="field">
+            <label class="field-label">Per-Unit Harga (IDR)</label>
+            <div class="price-input-wrap">
+              <span class="price-prefix">Rp</span>
+              <input class="input price-input" type="number" id="dur_unit_price" min="0" step="500" />
+            </div>
+            <div class="field-hint">Harga per unit waktu. Dipakai bersama Per-Unit Duration.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Harga per Copy Print (IDR)</label>
+          <div class="price-input-wrap">
+            <span class="price-prefix">Rp</span>
+            <input class="input price-input" type="number" id="dur_print_price_per_copy" min="0" step="500" />
+          </div>
+          <div class="field-hint">Duration mode = bayar dua kali: bayar durasi di awal, lalu bayar QRIS lagi per copy saat cetak.</div>
+        </div>
+
+        <div class="toggle-row" id="tr-dev-bypass" onclick="toggleDevBypass()">
+          <div class="toggle-icon">🛠️</div>
+          <div class="toggle-info">
+            <div class="toggle-label">Dev Bypass Payment</div>
+            <div class="toggle-desc">Skip QRIS, langsung kasih session — HANYA untuk testing. Matikan di production.</div>
+          </div>
+          <div class="pill"></div>
+        </div>
+
+        <div class="info-banner">
+          <span class="info-banner-icon">ℹ️</span>
+          <div>
+            Daftar paket detail (icon, deskripsi, durasi per paket, gambar card) di-edit di
+            <a href="/admin#/admin/config" target="_blank">Admin Panel → Xendit → features[]</a>.
+            Halaman ini hanya mengatur durasi global &amp; harga default.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ONLINE GALLERY (R2) — universal across all modes ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">☁️</div>
+        <div>
+          <div class="section-title">Online Gallery (R2 / QR Code Share)</div>
+          <div class="section-sub">Berlaku untuk semua mode — atur upload session ZIP ke Cloudflare R2</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="toggle-row" id="tr-r2-online" onclick="toggleR2Online()">
+          <div class="toggle-icon">☁️</div>
+          <div class="toggle-info">
+            <div class="toggle-label">Aktifkan Online Gallery (R2)</div>
+            <div class="toggle-desc">Foto/ZIP di-upload ke Cloudflare R2. QR code yang di-share user pakai link permanen — tetap bisa download walau photobooth dimatikan.</div>
+          </div>
+          <div class="pill"></div>
+        </div>
+
+        <div class="info-banner">
+          <span class="info-banner-icon">ℹ️</span>
+          <div>
+            R2 credentials &amp; bucket di-setup di <a href="/online-gallery" target="_blank">Online Gallery Settings</a>.
+            Toggle di sini hanya master switch on/off.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PER PRINT MODE SETTINGS ── -->
+    <div class="section hidden" id="section-per-print">
+      <div class="section-head">
+        <div class="section-icon">🖨️</div>
+        <div>
+          <div class="section-title">Pengaturan Per Print Mode</div>
+          <div class="section-sub">QR muncul hanya saat user pencet Print. Akses photobooth bebas (durasi non-aktif).</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="field">
+          <label class="field-label">Harga per Copy (IDR)</label>
+          <div class="price-input-wrap">
+            <span class="price-prefix">Rp</span>
+            <input class="input price-input" type="number" id="pp_price_per_copy" min="0" step="500" />
+          </div>
+          <div class="field-hint">Total = harga × jumlah copy. Misal 5.000 × 2 copy = Rp 10.000.</div>
+        </div>
+
+        <div class="info-banner">
+          <span class="info-banner-icon">ℹ️</span>
+          <div>
+            Mode Per Print: <code>session_payment_enabled = false</code> &amp; <code>print_payment_enabled = true</code>.
+            Pastikan Xendit secret key &amp; webhook sudah ter-setup di Admin Panel agar QRIS bisa generate.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- LOGIN OVERLAY -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <div class="login-title">🔒 Masukkan Password Admin</div>
+      <div class="login-err" id="loginErr">Password salah</div>
+      <input class="login-input" id="loginPassword" type="password" placeholder="Password admin" onkeydown="if(event.key==='Enter')doLogin()" />
+      <div class="login-actions">
+        <button class="login-cancel" onclick="document.getElementById('loginOverlay').classList.remove('show')">Batal</button>
+        <button class="login-submit" onclick="doLogin()">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  var cfg = { misc: {}, xendit: {}, online_gallery: {} };
+  var currentMode = 'event';
+  var dirty = false;
+  var authToken = null;
+  var initialEventName = '';
+  var initialOutputBase = '';
+  var eventFolders = [];
+
+  /* ── Slugify event name → safe folder slug ── */
+  function slugify(s) {
+    return String(s == null ? '' : s)
+      .toLowerCase().trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function eventFolderPath(slug) {
+    return slug ? './media/events/' + slug : '';
+  }
+
+  /* ── Read currently selected slug from picker (or from new-event input) ── */
+  function getSelectedSlug() {
+    var picker = document.getElementById('event_picker');
+    var val = picker.value;
+    if (val === '__new__') {
+      return slugify(document.getElementById('event_name_new').value);
+    }
+    return val; // empty string = default media/
+  }
+
+  function updateFolderPreview() {
+    var slug = getSelectedSlug();
+    var path = eventFolderPath(slug);
+    var el = document.getElementById('folderPreview');
+    if (path) {
+      el.textContent = path;
+      el.classList.remove('folder-preview-empty');
+    } else {
+      el.textContent = '(default — foto masuk ke media/)';
+      el.classList.add('folder-preview-empty');
+    }
+  }
+
+  /* ── Picker handlers ── */
+  function onEventPickerChange() {
+    var picker = document.getElementById('event_picker');
+    var wrap = document.getElementById('newEventWrap');
+    if (picker.value === '__new__') {
+      wrap.style.display = 'flex';
+      document.getElementById('event_name_new').focus();
+    } else {
+      wrap.style.display = 'none';
+      document.getElementById('event_name_new').value = '';
+    }
+    updateFolderPreview();
+    markDirty();
+  }
+
+  function cancelNewEvent() {
+    document.getElementById('event_picker').value = '';
+    document.getElementById('newEventWrap').style.display = 'none';
+    document.getElementById('event_name_new').value = '';
+    updateFolderPreview();
+    markDirty();
+  }
+
+  /* ── Populate picker with fetched folders + current selection ── */
+  function buildPicker(folders, currentSlug) {
+    var picker = document.getElementById('event_picker');
+    picker.innerHTML = '';
+    var optDefault = new Option('📁 (Default — media/)', '');
+    picker.add(optDefault);
+
+    folders.forEach(function(slug){
+      var opt = new Option('📂 ' + slug, slug);
+      picker.add(opt);
+    });
+
+    var optNew = new Option('➕ Buat Event Baru...', '__new__');
+    picker.add(optNew);
+
+    // Restore selection. If currentSlug not in folders list (e.g. config has stale slug), still select it.
+    if (currentSlug) {
+      if (folders.indexOf(currentSlug) === -1) {
+        // Add a stale entry so user can see what's stored in config
+        var staleOpt = new Option('⚠️ ' + currentSlug + ' (folder belum dibuat)', currentSlug);
+        picker.add(staleOpt);
+      }
+      picker.value = currentSlug;
+    } else {
+      picker.value = '';
+    }
+  }
+
+  /* ── Mode picker ── */
+  function selectMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-card').forEach(function(c){
+      c.classList.toggle('selected', c.getAttribute('data-mode') === mode);
+    });
+    document.getElementById('section-event').classList.toggle('hidden', mode !== 'event');
+    document.getElementById('section-duration').classList.toggle('hidden', mode !== 'duration');
+    document.getElementById('section-per-print').classList.toggle('hidden', mode !== 'per_print');
+    markDirty();
+  }
+
+  /* ── Detect current mode from existing config ── */
+  function detectMode() {
+    var m = cfg.misc || {};
+    var x = cfg.xendit || {};
+    if (m.event_mode) return 'event';
+    if (x.enabled && x.session_payment_enabled) return 'duration';
+    if (x.enabled && x.print_payment_enabled) return 'per_print';
+    return 'event';
+  }
+
+  /* ── Load ── */
+  async function loadConfig() {
+    try {
+      var res = await fetch('/api/config');
+      var data = await res.json();
+      cfg.misc = data.misc || {};
+      cfg.xendit = data.xendit || {};
+      cfg.online_gallery = data.online_gallery || {};
+
+      // Apply event fields
+      initialEventName = cfg.misc.event_name || '';
+      initialOutputBase = cfg.misc.output_base_path || '';
+
+      // Derive current slug from output_base_path (./media/events/<slug>)
+      var currentSlug = '';
+      if (initialOutputBase.indexOf('./media/events/') === 0) {
+        currentSlug = initialOutputBase.substring('./media/events/'.length).replace(/\/+$/, '');
+      }
+
+      // Fetch existing event folders (auth-required); fallback to empty list on failure
+      try {
+        if (!authToken) tryGetToken();
+        if (authToken) {
+          var fres = await fetch('/api/admin/enumerate/event_folders', {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          if (fres.ok) eventFolders = await fres.json();
+        }
+      } catch(e) { /* silent — picker just shows empty list */ }
+
+      buildPicker(eventFolders, currentSlug);
+      updateFolderPreview();
+
+      document.getElementById('event_return_delay').value = cfg.misc.event_mode_return_delay_seconds != null ? cfg.misc.event_mode_return_delay_seconds : 15;
+      document.getElementById('event_idle_timeout').value = cfg.misc.event_mode_idle_timeout_seconds != null ? cfg.misc.event_mode_idle_timeout_seconds : 60;
+
+      // Apply duration fields
+      document.getElementById('dur_session_minutes').value  = cfg.xendit.session_duration_minutes != null ? cfg.xendit.session_duration_minutes : 30;
+      document.getElementById('dur_invoice_amount').value   = cfg.xendit.invoice_amount != null ? cfg.xendit.invoice_amount : 10000;
+      document.getElementById('dur_unit_minutes').value     = cfg.xendit.payment_unit_minutes != null ? cfg.xendit.payment_unit_minutes : 0;
+      document.getElementById('dur_unit_price').value       = cfg.xendit.payment_unit_price != null ? cfg.xendit.payment_unit_price : 0;
+      applyDevBypassRow();
+
+      // Apply per-print fields (shared between Duration & Per Print modes — both write to xendit.print_price_per_copy)
+      var pricePerCopy = cfg.xendit.print_price_per_copy != null ? cfg.xendit.print_price_per_copy : 5000;
+      document.getElementById('pp_price_per_copy').value = pricePerCopy;
+      document.getElementById('dur_print_price_per_copy').value = pricePerCopy;
+
+      // Apply R2 online gallery toggle
+      applyR2OnlineRow();
+
+      // Detect & apply current mode
+      currentMode = detectMode();
+      document.querySelectorAll('.mode-card').forEach(function(c){
+        c.classList.toggle('selected', c.getAttribute('data-mode') === currentMode);
+      });
+      document.getElementById('section-event').classList.toggle('hidden', currentMode !== 'event');
+      document.getElementById('section-duration').classList.toggle('hidden', currentMode !== 'duration');
+      document.getElementById('section-per-print').classList.toggle('hidden', currentMode !== 'per_print');
+
+      document.getElementById('statusText').textContent = 'Mode aktif: ' + modeLabel(currentMode);
+      document.getElementById('btnSave').disabled = false;
+      tryGetToken();
+    } catch(e) {
+      document.getElementById('statusText').textContent = 'Gagal memuat';
+      showToast('Gagal memuat konfigurasi: ' + e.message, 'error');
+    }
+  }
+
+  function modeLabel(m) {
+    if (m === 'event') return 'Event (Free)';
+    if (m === 'duration') return 'Duration';
+    if (m === 'per_print') return 'Per Print';
+    return m;
+  }
+
+  function tryGetToken() {
+    try {
+      var creds = sessionStorage.getItem('credentials');
+      if (creds) {
+        var p = JSON.parse(creds);
+        if (p && p.access_token) authToken = p.access_token;
+      }
+    } catch(e) {}
+  }
+
+  /* ── Field bindings ── */
+  function bindFields() {
+    var fields = [
+      ['event_return_delay', 'misc', 'event_mode_return_delay_seconds', 'int'],
+      ['event_idle_timeout', 'misc', 'event_mode_idle_timeout_seconds', 'int'],
+      ['dur_session_minutes', 'xendit', 'session_duration_minutes', 'int'],
+      ['dur_invoice_amount',  'xendit', 'invoice_amount', 'int'],
+      ['dur_unit_minutes',    'xendit', 'payment_unit_minutes', 'int'],
+      ['dur_unit_price',      'xendit', 'payment_unit_price', 'int'],
+      ['pp_price_per_copy',     'xendit', 'print_price_per_copy', 'int'],
+      ['dur_print_price_per_copy', 'xendit', 'print_price_per_copy', 'int'],
+    ];
+    fields.forEach(function(t){
+      var el = document.getElementById(t[0]);
+      el.addEventListener('input', function(){
+        var v = parseInt(el.value);
+        if (isNaN(v)) v = 0;
+        cfg[t[1]][t[2]] = v;
+        markDirty();
+      });
+    });
+
+    // Picker handlers are wired inline (onchange/oninput) — nothing extra needed here.
+  }
+
+  /* ── R2 Online Gallery toggle ── */
+  function applyR2OnlineRow() {
+    var r = document.getElementById('tr-r2-online');
+    var on = !!cfg.online_gallery.enabled;
+    r.classList.toggle('on', on);
+    r.classList.toggle('off', !on);
+  }
+  function toggleR2Online() {
+    cfg.online_gallery.enabled = !cfg.online_gallery.enabled;
+    applyR2OnlineRow();
+    markDirty();
+  }
+
+  /* ── Dev bypass toggle ── */
+  function applyDevBypassRow() {
+    var r = document.getElementById('tr-dev-bypass');
+    var on = !!cfg.xendit.dev_bypass_payment;
+    r.classList.toggle('on', on);
+    r.classList.toggle('off', !on);
+  }
+  function toggleDevBypass() {
+    cfg.xendit.dev_bypass_payment = !cfg.xendit.dev_bypass_payment;
+    applyDevBypassRow();
+    markDirty();
+  }
+
+  /* ── Dirty state ── */
+  function markDirty() {
+    dirty = true;
+    document.getElementById('btnSave').style.boxShadow = '0 0 0 3px rgba(124,58,237,0.35)';
+    document.getElementById('statusText').textContent = 'Belum disimpan';
+  }
+
+  /* ── Save ── */
+  async function saveConfig() {
+    if (!authToken) {
+      document.getElementById('loginOverlay').classList.add('show');
+      document.getElementById('loginPassword').focus();
+      return;
+    }
+    await doSave();
+  }
+
+  function applyModeFlags() {
+    // Mutually exclusive: set 3 boolean flags based on selected mode.
+    // xendit.enabled is auto-turned-on for paid modes (otherwise gating in static.py would skip the gate).
+    if (currentMode === 'event') {
+      cfg.misc.event_mode = true;
+      cfg.xendit.session_payment_enabled = false;
+      cfg.xendit.print_payment_enabled = false;
+    } else if (currentMode === 'duration') {
+      cfg.misc.event_mode = false;
+      cfg.xendit.enabled = true;
+      cfg.xendit.session_payment_enabled = true;
+      // Duration mode juga aktifkan print payment — user bayar terpisah saat cetak.
+      cfg.xendit.print_payment_enabled = true;
+    } else if (currentMode === 'per_print') {
+      cfg.misc.event_mode = false;
+      cfg.xendit.enabled = true;
+      cfg.xendit.session_payment_enabled = false;
+      cfg.xendit.print_payment_enabled = true;
+    }
+
+    // Event folder is universal: pilihan picker → ./media/events/<slug>, default → '' (folder media/).
+    // Kalau user sudah set output_base_path manual ke path non-event-folder, jangan timpa.
+    var existing = cfg.misc.output_base_path || '';
+    var isEventFolder = existing.indexOf('./media/events/') === 0 || existing === '';
+    if (isEventFolder) {
+      var slug = getSelectedSlug();
+      cfg.misc.output_base_path = eventFolderPath(slug);
+
+      // Sinkronkan event_name (display name) sesuai pilihan:
+      // - Default (no slug) → kosong
+      // - Pilih existing folder → simpan slug saja sebagai display
+      // - Buat baru → simpan nama asli yang user input (lebih readable)
+      var picker = document.getElementById('event_picker');
+      if (!slug) {
+        cfg.misc.event_name = '';
+      } else if (picker.value === '__new__') {
+        cfg.misc.event_name = document.getElementById('event_name_new').value.trim();
+      } else {
+        cfg.misc.event_name = slug;
+      }
+    }
+  }
+
+  function needsRestart() {
+    // Restart needed when output_base_path effectively changes (event picked/created/removed).
+    var existing = initialOutputBase || '';
+    var isEventFolder = existing.indexOf('./media/events/') === 0 || existing === '';
+    var newPath = isEventFolder ? eventFolderPath(getSelectedSlug()) : existing;
+    return newPath !== existing;
+  }
+
+  async function doSave() {
+    var btn = document.getElementById('btnSave');
+    btn.disabled = true;
+    var orig = btn.textContent;
+    btn.textContent = 'Menyimpan...';
+    try {
+      // Apply mutually exclusive flags + derive output_base_path before merging
+      applyModeFlags();
+      var restartNeeded = needsRestart();
+
+      // Fetch full config first; the PATCH endpoint replaces (not merges) every
+      // top-level group, so we send the complete config to avoid wiping others.
+      var curRes = await fetch('/api/config');
+      if (!curRes.ok) throw new Error('Tidak bisa baca config saat ini');
+      var fullCfg = await curRes.json();
+
+      // Merge our edited groups onto the fresh full config
+      fullCfg.misc = Object.assign({}, fullCfg.misc || {}, cfg.misc);
+      fullCfg.xendit = Object.assign({}, fullCfg.xendit || {}, cfg.xendit);
+      fullCfg.online_gallery = Object.assign({}, fullCfg.online_gallery || {}, cfg.online_gallery);
+
+      var res = await fetch('/api/admin/config/app', {
+        method: 'PATCH',
+        headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify(fullCfg),
+      });
+      if (res.status === 401) {
+        authToken = null;
+        document.getElementById('loginOverlay').classList.add('show');
+        document.getElementById('loginPassword').focus();
+        btn.disabled = false; btn.textContent = orig;
+        return;
+      }
+      if (!res.ok) {
+        var t = await res.text();
+        throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 200));
+      }
+      dirty = false;
+      btn.style.boxShadow = '';
+
+      // Update baseline so subsequent saves don't keep flagging restart.
+      initialEventName = cfg.misc.event_name || '';
+      initialOutputBase = cfg.misc.output_base_path || '';
+
+      if (restartNeeded) {
+        document.getElementById('statusText').textContent = 'Tersimpan ✓ — RESTART diperlukan';
+        showToast('Tersimpan ✓ — Restart program sekarang agar folder event baru aktif', 'success');
+        alert(
+          'Pengaturan tersimpan.\n\n' +
+          'PENTING: Restart program photobooth sekarang.\n\n' +
+          'Folder output baru: ' + (cfg.misc.output_base_path || 'media/ (default)') + '\n\n' +
+          'Foto baru akan masuk ke folder ini setelah restart. ' +
+          'File event sebelumnya tetap di folder lama.'
+        );
+      } else {
+        document.getElementById('statusText').textContent = 'Tersimpan ✓ — Mode: ' + modeLabel(currentMode);
+        showToast('Pengaturan tersimpan — Mode: ' + modeLabel(currentMode), 'success');
+      }
+    } catch(e) {
+      showToast('Gagal simpan: ' + e.message, 'error');
+    }
+    btn.disabled = false; btn.textContent = orig;
+  }
+
+  /* ── Login ── */
+  async function doLogin() {
+    var pass = document.getElementById('loginPassword').value;
+    var err  = document.getElementById('loginErr');
+    err.style.display = 'none';
+    try {
+      var fd = new FormData();
+      fd.append('username', 'admin');
+      fd.append('password', pass);
+      var res = await fetch('/api/admin/auth/token', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error('bad');
+      var data = await res.json();
+      authToken = data.access_token;
+      document.getElementById('loginOverlay').classList.remove('show');
+      document.getElementById('loginPassword').value = '';
+      if (dirty) await doSave();
+    } catch(e) {
+      err.style.display = 'block';
+    }
+  }
+
+  /* ── Toast ── */
+  var _toastTimer = null;
+  function showToast(msg, type) {
+    var t = document.getElementById('toast');
+    t.textContent = (type === 'success' ? '✓ ' : type === 'error' ? '✕ ' : '') + msg;
+    t.className = 'toast show ' + (type || '');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3500);
+  }
+
+  /* ── Init ── */
+  bindFields();
+  loadConfig();
+</script>
+</body>
+</html>

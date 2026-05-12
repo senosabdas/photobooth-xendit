@@ -172,3 +172,54 @@ class GroupUiSettings(BaseModel):
         default=True,
         description="Show Live Video capture button(s) in the photobooth UI.",
     )
+
+    # ── Button icon / label customization ──────────────────────────────────────
+    action_icon_image: str = Field(default="📷", description="Icon/emoji for the Image capture button.")
+    action_label_image: str = Field(default="Image", description="Display name for the Image capture button.")
+
+    action_icon_collage: str = Field(default="🗂️", description="Icon/emoji for the Collage capture button.")
+    action_label_collage: str = Field(default="Collage", description="Display name for the Collage capture button.")
+
+    action_icon_animation: str = Field(default="🎞️", description="Icon/emoji for the Animation/GIF capture button.")
+    action_label_animation: str = Field(default="Animation", description="Display name for the Animation/GIF capture button.")
+
+    action_icon_video: str = Field(default="🎬", description="Icon/emoji for the Video capture button (Boomerang, Flipbook, etc.).")
+    action_label_video: str = Field(default="Video", description="Display name for the Video capture button.")
+
+    action_icon_multicamera: str = Field(default="👁️", description="Icon/emoji for the Wigglegram (multi-camera) capture button.")
+    action_label_multicamera: str = Field(default="Wigglegram", description="Display name for the Wigglegram capture button.")
+
+    action_icon_livemode: str = Field(default="📹", description="Icon/emoji for the Live Video capture button.")
+    action_label_livemode: str = Field(default="Live Video", description="Display name for the Live Video capture button.")
+
+    action_icon_ai: str = Field(default="🤖", description="Icon/emoji for the AI Generator capture button.")
+    action_label_ai: str = Field(default="AI", description="Display name for the AI Generator capture button.")
+
+    # ── Flipbook button ─────────────────────────────────────────────────────────
+    show_action_flipbook: bool = Field(default=True, description="Show Flipbook capture button in the photobooth UI.")
+    action_icon_flipbook: str = Field(default="📖", description="Icon/emoji for the Flipbook capture button.")
+    action_label_flipbook: str = Field(default="Flipbook", description="Display name for the Flipbook capture button.")
+
+    # ── Custom image icons (path to JPG/PNG, overrides emoji icon) ────────────
+    action_icon_image_image: str = Field(default="", description="Custom image path for Image button icon (overrides emoji).")
+    action_icon_image_collage: str = Field(default="", description="Custom image path for Collage button icon.")
+    action_icon_image_animation: str = Field(default="", description="Custom image path for Animation button icon.")
+    action_icon_image_video: str = Field(default="", description="Custom image path for Video/Boomerang button icon.")
+    action_icon_image_flipbook: str = Field(default="", description="Custom image path for Flipbook button icon.")
+    action_icon_image_multicamera: str = Field(default="", description="Custom image path for Wigglegram button icon.")
+    action_icon_image_livemode: str = Field(default="", description="Custom image path for Live Video button icon.")
+    action_icon_image_ai: str = Field(default="", description="Custom image path for AI Generator button icon.")
+
+    # ── Fixed feature card backgrounds (Flipbook, AI — always shown on select page) ──
+    flipbook_card_bg: str = Field(default="", description="Custom background image for the Flipbook card on the selection screen.")
+    ai_card_bg: str = Field(default="", description="Custom background image for the AI card on the selection screen.")
+
+    # ── Learn overlay left-panel media (image or video) ──────────────────────
+    flipbook_learn_media: str = Field(default="", description="Image/video shown in the left panel of the Flipbook learn overlay.")
+    ai_learn_media: str = Field(default="", description="Image/video shown in the left panel of the AI learn overlay.")
+
+    # ── Button display order ──────────────────────────────────────────────────
+    action_button_order: list[str] = Field(
+        default=["image", "collage", "animation", "video", "flipbook", "multicamera", "livemode", "ai"],
+        description="Order of action buttons displayed in the photobooth UI.",
+    )

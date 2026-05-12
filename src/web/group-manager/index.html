@@ -260,26 +260,14 @@
 
     .f-thumb {
       width: 100%;
+      aspect-ratio: 1/1;
       border-radius: 8px;
       background: #111827;
       position: relative;
       overflow: hidden;
       margin-bottom: 8px;
     }
-    .f-thumb img { position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none; }
-    .f-slot-box {
-      position: absolute;
-      box-sizing: border-box;
-      border-radius: 3px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .f-slot-label {
-      font-size: 9px;
-      font-weight: 800;
-      line-height: 1;
-    }
+    .f-thumb svg { display:block;width:100%;height:100%; }
 
     .f-name {
       font-size: 11.5px;
@@ -350,6 +338,62 @@
     .gp-opt.current { color: #c4b5fd; }
     .gp-check { width: 14px; text-align: center; font-size: 12px; color: #7c3aed; flex-shrink: 0; }
 
+    /* Delete button on card */
+    .f-del-btn {
+      position: absolute;
+      top: 7px; left: 7px;
+      width: 26px; height: 26px;
+      border-radius: 7px;
+      background: rgba(220,38,38,0.15);
+      border: 1px solid rgba(220,38,38,0.3);
+      color: #f87171;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0;
+      transition: opacity .15s, background .15s, color .15s;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .f-del-btn svg { width:13px; height:13px; flex-shrink:0; }
+    .f-card:hover .f-del-btn { opacity: 1; }
+    .f-del-btn:hover { background: rgba(220,38,38,0.7) !important; color: #fff; border-color: transparent; }
+
+    /* Confirmation modal */
+    #confirmOverlay {
+      display: none;
+      position: fixed; inset: 0;
+      z-index: 600;
+      background: rgba(0,0,0,0.72);
+      align-items: center; justify-content: center;
+    }
+    #confirmOverlay.active { display: flex; }
+    #confirmBox {
+      background: #16162a;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      padding: 30px 28px 24px;
+      max-width: 340px; width: 90%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+    }
+    #confirmBox .c-icon { font-size: 36px; margin-bottom: 12px; }
+    #confirmBox .c-title { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+    #confirmBox .c-desc { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 24px; line-height: 1.5; }
+    #confirmBox .c-desc strong { color: rgba(255,255,255,0.85); }
+    .c-actions { display: flex; gap: 10px; }
+    .btn-confirm-del {
+      flex: 1; padding: 12px; border: none; border-radius: 11px;
+      background: #dc2626; color: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer; transition: opacity .15s;
+    }
+    .btn-confirm-del:hover { opacity: 0.85; }
+    .btn-confirm-cancel {
+      flex: 1; padding: 12px;
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 11px;
+      background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.6);
+      font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s;
+    }
+    .btn-confirm-cancel:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
     /* Empty / state */
     .state-msg { text-align:center; padding:3rem; color:rgba(255,255,255,0.2); font-size:14px; }
 
@@ -415,6 +459,19 @@
 <div id="gPickerOverlay" onclick="closePicker()"></div>
 <div id="gPicker" style="display:none"></div>
 
+<!-- Delete confirmation modal -->
+<div id="confirmOverlay">
+  <div id="confirmBox">
+    <div class="c-icon">🗑️</div>
+    <div class="c-title">Hapus Layout?</div>
+    <div class="c-desc">Layout <strong id="confirmName"></strong> akan dihapus permanen dan tidak bisa dikembalikan.</div>
+    <div class="c-actions">
+      <button class="btn-confirm-cancel" onclick="cancelDelete()">Batal</button>
+      <button class="btn-confirm-del" onclick="doDelete()">Hapus</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -429,10 +486,10 @@ var _pickerItem = null;   // item currently being edited in picker
 fetch('/api/booth/group-assignments')
   .then(function(r){ return r.json(); })
   .then(function(d){
-    _img = (d.image  ||[]).map(function(x,i){ x._orig=(x.group||'').trim(); return x; });
+    _img = [];
     _col = (d.collage||[]).map(function(x,i){ x._orig=(x.group||'').trim(); return x; });
     var seen={};
-    [].concat(_img,_col).forEach(function(x){
+    _col.forEach(function(x){
       var g=(x.group||'').trim();
       if(g&&!seen[g]){ seen[g]=1; _groups.push(g); }
     });
@@ -500,7 +557,7 @@ function isVisible(item){
 function renderFrames(){
   var main=document.getElementById('mainContent');
   main.innerHTML='';
-  var all=[].concat(_img,_col);
+  var all=_col;
   if(!all.length){
     main.innerHTML='<div class="state-msg">Belum ada frame yang terkonfigurasi di Actions.</div>';
     return;
@@ -517,15 +574,22 @@ function renderFrames(){
 }
 
 var SLOT_COLORS=[
-  {bg:'rgba(239,68,68,0.35)',  border:'#ef4444', text:'#ef4444'},
-  {bg:'rgba(234,179,8,0.35)',  border:'#eab308', text:'#eab308'},
-  {bg:'rgba(34,197,94,0.35)',  border:'#22c55e', text:'#22c55e'},
-  {bg:'rgba(59,130,246,0.35)', border:'#3b82f6', text:'#3b82f6'},
-  {bg:'rgba(168,85,247,0.35)', border:'#a855f7', text:'#a855f7'},
-  {bg:'rgba(249,115,22,0.35)', border:'#f97316', text:'#f97316'},
-  {bg:'rgba(20,184,166,0.35)', border:'#14b8a6', text:'#14b8a6'},
-  {bg:'rgba(236,72,153,0.35)', border:'#ec4899', text:'#ec4899'},
+  {fill:'rgba(239,68,68,0.3)',  stroke:'#ef4444'},
+  {fill:'rgba(234,179,8,0.3)',  stroke:'#eab308'},
+  {fill:'rgba(34,197,94,0.3)',  stroke:'#22c55e'},
+  {fill:'rgba(59,130,246,0.3)', stroke:'#3b82f6'},
+  {fill:'rgba(168,85,247,0.3)', stroke:'#a855f7'},
+  {fill:'rgba(249,115,22,0.3)', stroke:'#f97316'},
+  {fill:'rgba(20,184,166,0.3)', stroke:'#14b8a6'},
+  {fill:'rgba(236,72,153,0.3)', stroke:'#ec4899'},
 ];
+
+var SVG_NS='http://www.w3.org/2000/svg';
+function svgEl(tag,attrs){
+  var el=document.createElementNS(SVG_NS,tag);
+  Object.keys(attrs).forEach(function(k){ el.setAttribute(k,attrs[k]); });
+  return el;
+}
 
 function buildCard(item){
   var grp=(item.group||'').trim();
@@ -539,46 +603,64 @@ function buildCard(item){
 
   var thumb=document.createElement('div');
   thumb.className='f-thumb';
-  // Set aspect ratio from canvas dimensions; use padding trick for cross-browser support
-  thumb.style.paddingTop=(ch/cw*100).toFixed(3)+'%';
 
-  // Render photo slot boxes (skip predefined/static slots)
+  // SVG canvas — viewBox in canvas units, scales automatically to fill square
+  var svg=svgEl('svg',{viewBox:'0 0 '+cw+' '+ch,'preserveAspectRatio':'xMidYMid meet'});
+
+  // Canvas background color (from config), fallback to dark
+  var bgFill=item.bg_color||'#1a1a2e';
+  svg.appendChild(svgEl('rect',{x:0,y:0,width:cw,height:ch,fill:bgFill}));
+
+  // Stroke/radius scale proportionally to canvas
+  var sw=Math.max(cw,ch)/120;
+  var rx=Math.max(cw,ch)/150;
+
   var photoNum=0;
   slots.forEach(function(s){
-    if(s.predefined_image) return;
+    if(s.predefined_image){
+      svg.appendChild(svgEl('rect',{x:s.pos_x,y:s.pos_y,width:s.width,height:s.height,
+        fill:'rgba(255,255,255,0.07)',stroke:'rgba(255,255,255,0.15)','stroke-width':sw,rx:rx}));
+      return;
+    }
     photoNum++;
     var col=SLOT_COLORS[(photoNum-1)%SLOT_COLORS.length];
-    var box=document.createElement('div');
-    box.className='f-slot-box';
-    box.style.left=(s.pos_x/cw*100).toFixed(3)+'%';
-    box.style.top=(s.pos_y/ch*100).toFixed(3)+'%';
-    box.style.width=(s.width/cw*100).toFixed(3)+'%';
-    box.style.height=(s.height/ch*100).toFixed(3)+'%';
-    box.style.background=col.bg;
-    box.style.border='1.5px solid '+col.border;
-    var lbl=document.createElement('span');
-    lbl.className='f-slot-label';
-    lbl.style.color=col.text;
-    lbl.textContent=photoNum;
-    box.appendChild(lbl);
-    thumb.appendChild(box);
+    svg.appendChild(svgEl('rect',{x:s.pos_x,y:s.pos_y,width:s.width,height:s.height,
+      fill:col.fill,stroke:col.stroke,'stroke-width':sw,rx:rx}));
+    var txt=svgEl('text',{
+      x:s.pos_x+s.width/2, y:s.pos_y+s.height/2,
+      'text-anchor':'middle','dominant-baseline':'central',
+      fill:col.stroke,'font-size':Math.min(s.width,s.height)*0.28,
+      'font-weight':'800','font-family':'system-ui,sans-serif'
+    });
+    txt.textContent=photoNum;
+    svg.appendChild(txt);
   });
 
-  // If no photo slots at all, show placeholder icon
   if(photoNum===0){
-    var ph=document.createElement('div');
-    ph.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;color:rgba(255,255,255,0.18);';
+    var ph=svgEl('text',{x:cw/2,y:ch/2,'text-anchor':'middle','dominant-baseline':'central',
+      fill:'rgba(255,255,255,0.18)','font-size':Math.min(cw,ch)*0.18,'font-family':'system-ui,sans-serif'});
     ph.textContent='📷';
-    thumb.appendChild(ph);
+    svg.appendChild(ph);
   }
 
-  // Frame overlay on top
+  // Frame overlay as SVG <image> — same coordinate space as slots, guaranteed to align
   if(item.frame_url){
-    var img=document.createElement('img');
-    img.src=item.frame_url; img.alt='';
-    img.onerror=function(){img.style.display='none';};
-    thumb.appendChild(img);
+    var frameImg=svgEl('image',{
+      href:item.frame_url, x:0, y:0, width:cw, height:ch,
+      preserveAspectRatio:'none'
+    });
+    svg.appendChild(frameImg);
   }
+
+  thumb.appendChild(svg);
+
+  // Delete button
+  var delBtn=document.createElement('button');
+  delBtn.className='f-del-btn';
+  delBtn.title='Hapus layout';
+  delBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
+  delBtn.addEventListener('click', function(e){ e.stopPropagation(); confirmDelete(item); });
+  card.appendChild(delBtn);
 
   card.appendChild(thumb);
 
@@ -698,7 +780,7 @@ function cancelAddGroup(){
 function removeGroup(name){
   if(!confirm('Hapus grup "'+name+'"?\nSemua frame yang assign ke grup ini akan jadi Tanpa Grup.')) return;
   _groups.splice(_groups.indexOf(name),1);
-  [].concat(_img,_col).forEach(function(x){
+  _col.forEach(function(x){
     if((x.group||'').trim()===name) x.group='';
   });
   if(_filter===name) _filter=undefined;
@@ -740,7 +822,7 @@ function startRenameGroup(oldName, chipEl){
       }
       var idx=_groups.indexOf(oldName);
       if(idx>=0) _groups[idx]=newName;
-      [].concat(_img,_col).forEach(function(x){
+      _col.forEach(function(x){
         if((x.group||'').trim()===oldName) x.group=newName;
       });
       if(_filter===oldName) _filter=newName;
@@ -758,7 +840,7 @@ function startRenameGroup(oldName, chipEl){
 
 /* ── Save ───────────────────────────────────────────── */
 function isDirty(){
-  return [].concat(_img,_col).some(function(x){ return (x.group||'').trim()!==x._orig; });
+  return _col.some(function(x){ return (x.group||'').trim()!==x._orig; });
 }
 
 function updateSaveBtn(){
@@ -774,13 +856,12 @@ function saveChanges(){
     method:'PATCH',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
-      image:   _img.map(function(x){ return {index:x.index, group:(x.group||'').trim()}; }),
       collage: _col.map(function(x){ return {index:x.index, group:(x.group||'').trim()}; }),
     })
   })
   .then(function(r){ if(!r.ok) return r.text().then(function(t){throw new Error(t);}); })
   .then(function(){
-    [].concat(_img,_col).forEach(function(x){ x._orig=(x.group||'').trim(); });
+    _col.forEach(function(x){ x._orig=(x.group||'').trim(); });
     btn.textContent='Simpan';
     render();
     showToast('Grup berhasil disimpan ✓');
@@ -790,6 +871,44 @@ function saveChanges(){
     btn.classList.add('dirty');
     showToast('Gagal menyimpan: '+err.message,'err');
   });
+}
+
+/* ── Delete layout ──────────────────────────────────── */
+var _pendingDelete = null;
+
+function confirmDelete(item){
+  _pendingDelete = item;
+  document.getElementById('confirmName').textContent = item.name || ('Layout '+(item.index+1));
+  document.getElementById('confirmOverlay').classList.add('active');
+}
+
+function cancelDelete(){
+  _pendingDelete = null;
+  document.getElementById('confirmOverlay').classList.remove('active');
+}
+
+function doDelete(){
+  if(!_pendingDelete) return;
+  var item = _pendingDelete;
+  var name = item.name || ('Layout '+(item.index+1));
+  _pendingDelete = null;
+  document.getElementById('confirmOverlay').classList.remove('active');
+
+  fetch('/api/booth/layout/collage/'+item.index, {method:'DELETE'})
+    .then(function(r){ if(!r.ok) return r.text().then(function(t){throw new Error(t);}); })
+    .then(function(){
+      showToast('"'+name+'" berhasil dihapus ✓');
+      return fetch('/api/booth/group-assignments');
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      _col=(d.collage||[]).map(function(x){ x._orig=(x.group||'').trim(); return x; });
+      var seen={};
+      _groups=[];
+      _col.forEach(function(x){ var g=(x.group||'').trim(); if(g&&!seen[g]){seen[g]=1;_groups.push(g);} });
+      render();
+    })
+    .catch(function(err){ showToast('Gagal menghapus: '+err.message,'err'); });
 }
 
 /* ── Util ───────────────────────────────────────────── */

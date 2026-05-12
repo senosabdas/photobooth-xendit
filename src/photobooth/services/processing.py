@@ -430,6 +430,7 @@ class ProcessingService(BaseService):
             media_type=MediaitemTypes.animation,
             unprocessed=Path(PATH_UNPROCESSED, gif_path),
             processed=Path(PATH_PROCESSED, gif_path),
+            session_token=completed_jobmodel._session_token,
             pipeline_config=AnimationProcessing(
                 canvas_width=gif_w,
                 canvas_height=gif_h,
@@ -462,6 +463,7 @@ class ProcessingService(BaseService):
                 unprocessed=Path(PATH_UNPROCESSED, mp4_path),
                 processed=Path(PATH_PROCESSED, mp4_path),
                 pipeline_config=gif_mediaitem.pipeline_config,
+                session_token=completed_jobmodel._session_token,
             )
             process_and_generate_animation_as_mp4([m.processed for m in phase1_mediaitems], mp4_mediaitem)
             self._mediacollection_service.add_item(mp4_mediaitem)
@@ -565,6 +567,7 @@ class ProcessingService(BaseService):
                 processed=Path(PATH_PROCESSED, original_filenamepath),
                 captured_original=captured_original,
                 pipeline_config=pipeline_cfg,
+                session_token=completed_jobmodel._session_token,
             )
             shutil.copy2(str(captured_original), str(mediaitem.unprocessed))
             shutil.copy2(str(mediaitem.unprocessed), str(mediaitem.processed))
@@ -680,6 +683,7 @@ class ProcessingService(BaseService):
                     processed=Path(PATH_PROCESSED, original_filenamepath),
                     captured_original=captured_original,
                     pipeline_config=pipeline_cfg,
+                    session_token=completed_jobmodel._session_token,
                 )
                 shutil.copy2(str(captured_original), str(mediaitem.unprocessed))
                 shutil.copy2(str(mediaitem.unprocessed), str(mediaitem.processed))
@@ -717,6 +721,7 @@ class ProcessingService(BaseService):
                     processed=Path(PATH_PROCESSED, original_filenamepath),
                     captured_original=captured_original,
                     pipeline_config=pipeline_cfg,
+                    session_token=completed_jobmodel._session_token,
                 )
 
                 process_livemode_video(captured_original, mediaitem, layout_info=full_layout)
@@ -761,6 +766,9 @@ class ProcessingService(BaseService):
                 configuration_set=getattr(appconfig.actions, action_type)[action_index],
                 acquisition_service=self._acquisition_service,
             )
+
+        from .session_service import session_service
+        jobmodel._session_token = session_service.get_active_token()
 
         logger.info(f"trigger {action_type=}, {action_index=}, {consent_share=}, starting job model: {jobmodel=}")
         self._workflow_jobmodel = jobmodel

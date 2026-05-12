@@ -152,6 +152,24 @@ class AcquisitionService(BaseService):
             # ensure even if failed, the wled is set to standby again
             pluggy_pm.hook.acq_after_shot()
 
+    def wait_for_still_file_from_index(self, backend_index: int) -> "Path":
+        """Capture from a specific backend by its list index. Falls back to stills backend if index is out of range."""
+        pluggy_pm.hook.acq_before_shot()
+        pluggy_pm.hook.acq_before_get_still()
+
+        try:
+            backend = self._backends[backend_index]
+        except IndexError:
+            logger.warning(f"backend index {backend_index} out of range ({len(self._backends)} backends), falling back to stills backend")
+            backend = self._stills_backend
+
+        try:
+            return backend.wait_for_still_file(appconfig.backends.retry_capture)
+        except Exception as exc:
+            raise exc
+        finally:
+            pluggy_pm.hook.acq_after_shot()
+
     def wait_for_multicam_files(self):
         """
         function blocks until high quality image is available

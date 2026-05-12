@@ -89,6 +89,7 @@ class JobModelMulticamera(JobModelBase[MulticameraConfigurationSet]):
             unprocessed=Path(PATH_UNPROCESSED, original_filenamepath),
             processed=Path(PATH_PROCESSED, original_filenamepath),
             pipeline_config=self._configuration_set.processing.model_dump(mode="json"),
+            session_token=self._session_token,
         )
 
         process_and_generate_wigglegram([item.processed for item in phase1_mediaitems], phase2_mediaitem)

@@ -88,6 +88,92 @@
     .empty{text-align:center;padding:60px 20px;color:rgba(255,255,255,0.25);}
     .empty-icon{font-size:40px;margin-bottom:12px;}
 
+    /* ── AI Features section ── */
+    .ai-master-banner {
+      display:flex;align-items:center;gap:14px;
+      background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(37,99,235,.08));
+      border:1px solid rgba(124,58,237,.25); border-radius:14px;
+      padding:16px 18px; margin-bottom:16px;
+    }
+    .ai-master-icon { font-size:32px; }
+    .ai-master-info { flex:1; }
+    .ai-master-info h3 { font-size:14px; font-weight:700; margin-bottom:3px; }
+    .ai-master-info p  { font-size:11px; color:rgba(255,255,255,.4); line-height:1.4; }
+    .ai-status-badge {
+      font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;
+    }
+    .ai-status-badge.on  { background:rgba(34,197,94,.15);color:#4ade80; }
+    .ai-status-badge.off { background:rgba(255,255,255,.06);color:rgba(255,255,255,.35); }
+
+    .ai-profiles-header {
+      display:flex;align-items:center;justify-content:space-between;
+      margin-bottom:10px;
+    }
+    .ai-profiles-header h4 { font-size:12px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.08em; }
+    .btn-add-profile {
+      display:flex;align-items:center;gap:5px;
+      padding:6px 12px;border-radius:8px;
+      background:rgba(124,58,237,.15);border:1px solid rgba(124,58,237,.3);
+      color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;
+      transition:background .15s;
+    }
+    .btn-add-profile:hover { background:rgba(124,58,237,.25); }
+
+    .ai-profile-item {
+      background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+      border-radius:14px;margin-bottom:10px;overflow:hidden;
+      transition:border-color .2s;
+    }
+    .ai-profile-item.expanded { border-color:rgba(124,58,237,.3); }
+    .ai-profile-header {
+      display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;
+    }
+    .ai-profile-header:hover { background:rgba(255,255,255,.02); }
+    .ai-ph-icon { font-size:22px; flex-shrink:0; }
+    .ai-ph-info { flex:1; min-width:0; }
+    .ai-ph-name { font-size:13px;font-weight:700;margin-bottom:2px; }
+    .ai-ph-meta { font-size:11px;color:rgba(255,255,255,.35); }
+    .ai-ph-toggle { flex-shrink:0; }
+    .ai-ph-chevron { flex-shrink:0;font-size:12px;color:rgba(255,255,255,.3);transition:transform .2s; }
+    .ai-profile-item.expanded .ai-ph-chevron { transform:rotate(90deg); }
+
+    .ai-profile-body {
+      display:none;padding:14px 16px 16px;
+      border-top:1px solid rgba(255,255,255,.05);
+    }
+    .ai-profile-item.expanded .ai-profile-body { display:block; }
+
+    .ai-field-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px; }
+    @media(max-width:640px){.ai-field-grid{grid-template-columns:1fr;}}
+    .ai-field { display:flex;flex-direction:column;gap:4px; }
+    .ai-field.full { grid-column:1/-1; }
+    .ai-field label { font-size:11px;font-weight:700;color:rgba(255,255,255,.4); }
+    .ai-field input,.ai-field select,.ai-field textarea {
+      padding:7px 10px;background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.1);border-radius:8px;
+      color:#fff;font-size:13px;outline:none;
+      transition:border-color .15s;resize:vertical;
+    }
+    .ai-field input:focus,.ai-field select:focus,.ai-field textarea:focus { border-color:#7c3aed; }
+    .ai-field select option { background:#1a1a2e; }
+    .ai-field input[type=password] { letter-spacing:2px; }
+
+    .ai-profile-actions { display:flex;gap:8px;margin-top:10px;justify-content:flex-end; }
+    .btn-ai-del {
+      padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;
+      background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);
+      color:#f87171;cursor:pointer;transition:background .15s;
+    }
+    .btn-ai-del:hover { background:rgba(239,68,68,.2); }
+
+    .ai-provider-hint {
+      font-size:11px;color:rgba(255,255,255,.3);margin-top:10px;line-height:1.5;
+      border-left:2px solid rgba(124,58,237,.3);padding-left:10px;
+    }
+    .ai-save-note {
+      margin-top:14px;font-size:11px;color:rgba(255,255,255,.25);text-align:center;
+    }
+
     /* Login overlay */
     .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(6px);}
     .login-box{background:#141420;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:36px;width:340px;text-align:center;}
@@ -132,6 +218,11 @@
       <span class="nav-icon">⚙️</span>
       <span class="nav-label">Media Processing</span>
     </div>
+    <div class="nav-item" data-section="ai" onclick="switchSection('ai',this)">
+      <span class="nav-icon">🤖</span>
+      <span class="nav-label">AI Features</span>
+      <span class="nav-badge">New</span>
+    </div>
   </nav>
 
   <div class="content">
@@ -172,6 +263,31 @@
       <div class="page-title">Global Media Processing</div>
       <div class="page-desc">Settings that apply to all captures globally.</div>
       <div id="fields-global"></div>
+    </div>
+
+    <!-- AI FEATURES -->
+    <div class="section" id="section-ai">
+      <div class="page-title">AI Features</div>
+      <div class="page-desc">Configure AI profiles shown on the feature selection page. Each profile is independently customizable.</div>
+
+      <!-- Master banner -->
+      <div class="ai-master-banner">
+        <div class="ai-master-icon">🤖</div>
+        <div class="ai-master-info">
+          <h3>AI Features</h3>
+          <p>Profiles aktif muncul di halaman "Pilih Fitur" sebagai opsi terpisah. Config disimpan lokal di browser.</p>
+        </div>
+        <span class="ai-status-badge off" id="aiMasterBadge">Mockup Mode</span>
+      </div>
+
+      <!-- Profile list -->
+      <div class="ai-profiles-header">
+        <h4>AI Profiles</h4>
+        <button class="btn-add-profile" onclick="addAiProfile()">+ Tambah Profile</button>
+      </div>
+      <div id="aiProfilesList"></div>
+
+      <div class="ai-save-note">⚠️ Config AI tersimpan di localStorage browser ini. Integrasi backend segera hadir.</div>
     </div>
   </div>
 </div>
@@ -323,6 +439,9 @@ var imageFields = [
 ];
 
 var collageFields = [
+  { title: 'Dual Camera', fields: [
+    { key:'camera_slot_per_capture', label:'Camera per Capture', desc:'Indeks kamera (backend) untuk tiap capture, pisahkan koma. Contoh: "0,1" → capture 1 pakai kamera 0, capture 2 pakai kamera 1. Kosongkan untuk selalu pakai kamera default.', type:'intlist' },
+  ]},
   { title: 'Per-Capture Background Removal', fields: [
     { key:'capture_remove_background', label:'Remove Background (per capture)', desc:'AI background removal applied to each individual photo before compositing. High CPU.', type:'toggle', warn:true },
     { key:'capture_fill_background_enable', label:'Fill Capture with Color', desc:'Solid color fill after per-capture background removal.', type:'toggle' },
@@ -357,6 +476,9 @@ var videoFields = [
     { key:'boomerang', label:'Boomerang', desc:'Reverse and loop the video like Instagram boomerang.', type:'toggle' },
     { key:'boomerang_speed', label:'Boomerang Speed', desc:'Playback speed multiplier for boomerang (0.5–2×).', type:'range', min:0.5, max:2, step:0.1 },
     { key:'video_framerate', label:'Framerate', desc:'Frames per second for recording (1–30).', type:'number', min:1, max:30 },
+  ]},
+  { title: 'Flipbook Script', fields: [
+    { key:'flipbook_script_path', label:'Script Path', desc:'Path ke Python script untuk flipbook post-processing. Kosongkan jika tidak digunakan. Contoh: C:/scripts/make_flipbook.py', type:'text' },
   ]},
 ];
 
@@ -518,6 +640,27 @@ function buildField(f, obj, onChange){
     ni.style.width='110px';
     ni.onchange = function(){onChange(f.key, parseInt(ni.value)||0);};
     ctrl.appendChild(ni);
+  } else if(f.type === 'text'){
+    var ti = document.createElement('input');
+    ti.type = 'text';
+    ti.value = val || '';
+    ti.placeholder = f.placeholder || '';
+    ti.style.width = '280px';
+    ti.onchange = function(){onChange(f.key, ti.value.trim() || null);};
+    ctrl.appendChild(ti);
+  } else if(f.type === 'intlist'){
+    var ili = document.createElement('input');
+    ili.type = 'text';
+    ili.placeholder = 'contoh: 0,1';
+    ili.style.width = '160px';
+    ili.value = Array.isArray(val) && val.length ? val.join(', ') : '';
+    ili.onchange = function(){
+      var raw = ili.value.trim();
+      if(!raw){ onChange(f.key, []); return; }
+      var parsed = raw.split(',').map(function(s){ return parseInt(s.trim(), 10); }).filter(function(n){ return !isNaN(n); });
+      onChange(f.key, parsed);
+    };
+    ctrl.appendChild(ili);
   }
 
   row.appendChild(ctrl);
@@ -532,6 +675,216 @@ function buildField(f, obj, onChange){
 }
 
 /* ── Save ── */
+/* ════════════════════════════════════════════
+   AI Features — localStorage-based config
+   ════════════════════════════════════════════ */
+var AI_KEY = 'pb_ai_profiles';
+
+var AI_PROVIDERS = [
+  {v:'replicate', l:'Replicate'},
+  {v:'fal',       l:'Fal.ai'},
+  {v:'openai',    l:'OpenAI'},
+  {v:'comfyui',   l:'ComfyUI (local)'},
+  {v:'custom',    l:'Custom API'},
+];
+var AI_TYPES = [
+  {v:'image_generator', l:'🎨 Image Generator', icon:'🎨'},
+  {v:'image_to_video',  l:'🎬 Image to Video',  icon:'🎬'},
+  {v:'style_transfer',  l:'🖌️ Style Transfer',  icon:'🖌️'},
+  {v:'upscale',         l:'🔍 Upscale',          icon:'🔍'},
+];
+var AI_MODELS = {
+  replicate: ['black-forest-labs/flux-schnell','black-forest-labs/flux-dev','stability-ai/stable-diffusion-3.5-large','lucataco/flux-schnell-lora','stability-ai/stable-video-diffusion'],
+  fal: ['fal-ai/flux/schnell','fal-ai/flux/dev','fal-ai/fast-sdxl','fal-ai/stable-video-diffusion'],
+  openai: ['dall-e-3','dall-e-2','gpt-image-1'],
+  comfyui: ['(sesuai workflow ComfyUI)'],
+  custom: ['(isi manual)'],
+};
+
+function loadAiProfiles(){
+  try{ return JSON.parse(localStorage.getItem(AI_KEY)||'null') || defaultAiProfiles(); }
+  catch(e){ return defaultAiProfiles(); }
+}
+function saveAiProfiles(profiles){
+  localStorage.setItem(AI_KEY, JSON.stringify(profiles));
+}
+function defaultAiProfiles(){
+  return [
+    {id:'profile_1',name:'Image Generator',enabled:true, type:'image_generator',provider:'replicate',model:'black-forest-labs/flux-schnell',api_key:'',prompt:'a photobooth portrait of {subject}, cinematic lighting, 4k',description:'Buat gambar baru dari prompt + foto referensi.'},
+    {id:'profile_2',name:'Image to Video', enabled:false,type:'image_to_video', provider:'replicate',model:'stability-ai/stable-video-diffusion',api_key:'',prompt:'',description:'Ubah foto jadi video animasi singkat.'},
+  ];
+}
+
+function renderAiSection(){
+  var profiles = loadAiProfiles();
+  var container = document.getElementById('aiProfilesList');
+  container.innerHTML = '';
+  profiles.forEach(function(p, i){
+    container.appendChild(buildAiProfileItem(p, i, profiles));
+  });
+}
+
+function buildAiProfileItem(p, idx, profiles){
+  var typeInfo = AI_TYPES.find(function(t){return t.v===p.type;}) || {icon:'🤖',l:p.type};
+  var wrap = document.createElement('div');
+  wrap.className = 'ai-profile-item';
+  wrap.id = 'ai-profile-item-' + idx;
+
+  // Header
+  var hdr = document.createElement('div');
+  hdr.className = 'ai-profile-header';
+  hdr.innerHTML = '<div class="ai-ph-icon">' + typeInfo.icon + '</div>'
+    + '<div class="ai-ph-info">'
+    + '<div class="ai-ph-name">' + escStr(p.name) + '</div>'
+    + '<div class="ai-ph-meta">' + escStr(p.provider) + ' · ' + escStr(p.model) + '</div>'
+    + '</div>'
+    + '<div class="ai-ph-toggle">'
+    + '<div class="pill' + (p.enabled?' on':'') + '" id="ai-toggle-'+idx+'"></div>'
+    + '</div>'
+    + '<div class="ai-ph-chevron">▶</div>';
+  hdr.onclick = function(e){
+    var tgl = document.getElementById('ai-toggle-'+idx);
+    if(e.target===tgl||tgl.contains(e.target)){
+      // Toggle enabled
+      profiles[idx].enabled = !profiles[idx].enabled;
+      tgl.classList.toggle('on', profiles[idx].enabled);
+      saveAiProfiles(profiles);
+      return;
+    }
+    wrap.classList.toggle('expanded');
+  };
+  wrap.appendChild(hdr);
+
+  // Body
+  var body = document.createElement('div');
+  body.className = 'ai-profile-body';
+
+  var modelOpts = AI_MODELS[p.provider] || [];
+
+  body.innerHTML = '<div class="ai-field-grid">'
+    + aiField('text',   'ai-name-'+idx,   'Nama Profile', p.name)
+    + aiFieldSelect('ai-type-'+idx, 'Tipe AI', AI_TYPES.map(function(t){return {v:t.v,l:t.l};}), p.type)
+    + aiFieldSelect('ai-prov-'+idx, 'Provider', AI_PROVIDERS, p.provider, 'onAiProviderChange('+idx+')')
+    + aiFieldModelSelect(idx, modelOpts, p.model)
+    + '</div>'
+    + '<div class="ai-field-grid">'
+    + aiField('password', 'ai-apikey-'+idx, 'API Key', p.api_key, 'Kosongkan jika sudah di env server')
+    + aiField('text',     'ai-desc-'+idx,   'Deskripsi (tampil di pilih fitur)', p.description)
+    + '</div>'
+    + '<div class="ai-field full">'
+    + '<label>Prompt Template <small style="color:rgba(255,255,255,.25)">(gunakan {subject} untuk referensi foto)</small></label>'
+    + '<textarea id="ai-prompt-'+idx+'" rows="2" style="width:100%;font-family:monospace;font-size:12px">' + escStr(p.prompt) + '</textarea>'
+    + '</div>'
+    + '<div class="ai-provider-hint" id="ai-hint-'+idx+'">' + getProviderHint(p.provider) + '</div>'
+    + '<div class="ai-profile-actions">'
+    + '<button class="btn-ai-del" onclick="deleteAiProfile('+idx+')">🗑 Hapus Profile</button>'
+    + '<button class="btn-add-profile" onclick="saveAiProfileItem('+idx+')">💾 Simpan</button>'
+    + '</div>';
+
+  wrap.appendChild(body);
+  return wrap;
+}
+
+function aiField(type, id, label, val, placeholder){
+  return '<div class="ai-field">'
+    + '<label>'+label+'</label>'
+    + '<input type="'+type+'" id="'+id+'" value="'+escStr(val||'')+'"'+(placeholder?' placeholder="'+escStr(placeholder)+'"':'')+'/>'
+    + '</div>';
+}
+function aiFieldSelect(id, label, opts, current, onchange){
+  var sel = opts.map(function(o){
+    return '<option value="'+escStr(o.v)+'"'+(o.v===current?' selected':'')+'>'+escStr(o.l)+'</option>';
+  }).join('');
+  return '<div class="ai-field"><label>'+label+'</label><select id="'+id+'"'+(onchange?' onchange="'+onchange+'"':'')+'>'+sel+'</select></div>';
+}
+function aiFieldModelSelect(idx, modelOpts, current){
+  var opts = modelOpts.map(function(m){
+    return '<option value="'+escStr(m)+'"'+(m===current?' selected':'')+'>'+escStr(m)+'</option>';
+  }).join('');
+  return '<div class="ai-field"><label>Model</label>'
+    + '<select id="ai-model-'+idx+'" style="min-width:0">'+opts+'</select>'
+    + '</div>';
+}
+function getProviderHint(prov){
+  var hints = {
+    replicate: '🔗 Replicate: Daftar di replicate.com · API key dari Account Settings.',
+    fal:       '🔗 Fal.ai: Daftar di fal.ai · API key dari dashboard.',
+    openai:    '🔗 OpenAI: API key dari platform.openai.com · Model DALL-E 3 direkomendasikan.',
+    comfyui:   '🖥️ ComfyUI lokal: Pastikan ComfyUI berjalan di port 8188. API key tidak diperlukan.',
+    custom:    '⚙️ Custom API: Isi endpoint dan auth di kode backend. Hubungi developer untuk integrasi.',
+  };
+  return hints[prov] || '';
+}
+
+function onAiProviderChange(idx){
+  var profiles = loadAiProfiles();
+  var prov = document.getElementById('ai-prov-'+idx).value;
+  var modelSel = document.getElementById('ai-model-'+idx);
+  var models = AI_MODELS[prov] || [];
+  modelSel.innerHTML = models.map(function(m){return '<option>'+escStr(m)+'</option>';}).join('');
+  document.getElementById('ai-hint-'+idx).textContent = getProviderHint(prov);
+}
+
+function saveAiProfileItem(idx){
+  var profiles = loadAiProfiles();
+  var p = profiles[idx];
+  p.name        = document.getElementById('ai-name-'+idx).value.trim() || p.name;
+  p.type        = document.getElementById('ai-type-'+idx).value;
+  p.provider    = document.getElementById('ai-prov-'+idx).value;
+  p.model       = document.getElementById('ai-model-'+idx).value;
+  p.api_key     = document.getElementById('ai-apikey-'+idx).value;
+  p.description = document.getElementById('ai-desc-'+idx).value;
+  p.prompt      = document.getElementById('ai-prompt-'+idx).value;
+  saveAiProfiles(profiles);
+  // Refresh
+  renderAiSection();
+  document.getElementById('ai-profile-item-'+idx).classList.add('expanded');
+  // Flash save indicator
+  var st = document.getElementById('status');
+  st.textContent = 'AI profile saved ✓'; st.className = 'topbar-status saved';
+  setTimeout(function(){st.textContent='';st.className='topbar-status';}, 2000);
+}
+
+function deleteAiProfile(idx){
+  if(!confirm('Hapus profile ini?')) return;
+  var profiles = loadAiProfiles();
+  profiles.splice(idx, 1);
+  saveAiProfiles(profiles);
+  renderAiSection();
+}
+
+function addAiProfile(){
+  var profiles = loadAiProfiles();
+  profiles.push({
+    id:'profile_'+Date.now(), name:'AI Profile '+(profiles.length+1),
+    enabled:false, type:'image_generator', provider:'replicate',
+    model:'black-forest-labs/flux-schnell', api_key:'', prompt:'', description:'',
+  });
+  saveAiProfiles(profiles);
+  renderAiSection();
+  // Expand last item
+  setTimeout(function(){
+    var items = document.querySelectorAll('.ai-profile-item');
+    if(items.length) items[items.length-1].classList.add('expanded');
+  }, 50);
+}
+
+function escStr(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// Initialize AI section when tab is opened
+var _aiInitialized = false;
+var _origSwitchSection = null;
+(function(){
+  var orig = window.switchSection;
+  window.switchSection = function(name, el){
+    orig(name, el);
+    if(name === 'ai' && !_aiInitialized){
+      _aiInitialized = true;
+      renderAiSection();
+    }
+  };
+})();
+
 function saveConfig(){
   var btn = document.getElementById('btnSave');
   var status = document.getElementById('status');

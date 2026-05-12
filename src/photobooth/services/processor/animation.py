@@ -103,6 +103,7 @@ class JobModelAnimation(JobModelBase[AnimationConfigurationSet]):
             unprocessed=Path(PATH_UNPROCESSED, original_filenamepath),
             processed=Path(PATH_PROCESSED, original_filenamepath),
             pipeline_config=self._configuration_set.processing.model_dump(mode="json"),
+            session_token=self._session_token,
         )
 
         if appconfig.mediaprocessing.fileformat_animations == "mp4":
@@ -125,6 +126,7 @@ class JobModelAnimation(JobModelBase[AnimationConfigurationSet]):
                 unprocessed=Path(PATH_UNPROCESSED, mp4_path),
                 processed=Path(PATH_PROCESSED, mp4_path),
                 pipeline_config=phase2_mediaitem.pipeline_config,
+                session_token=self._session_token,
             )
             process_and_generate_animation_as_mp4([item.processed for item in phase1_mediaitems], mp4_mediaitem)
             logger.info(f"also_export_mp4: generated {mp4_mediaitem.id}")

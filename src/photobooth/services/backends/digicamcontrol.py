@@ -145,49 +145,63 @@ class DigicamcontrolBackend(AbstractBackend):
                 logger.debug("triggered capture")
 
                 try:
+                    # Stop live view before capture — Canon M50 returns 0x8D0C (LV_REL_PROHIBIT) if liveview is active
+                    if self._enabled_liveview:
+                        try:
+                            session.get(f"{self._config.base_url}/?CMD=LiveViewWnd_Hide", timeout=3)
+                            time.sleep(0.5)
+                        except Exception as exc:
+                            logger.warning(f"could not stop liveview before capture: {exc}")
+
                     # capture request, afterwards read file to buffer
-                    tmp_dir = tempfile.gettempdir()
+                    # Use forward slashes — digiCamControl does not handle %5C (URL-encoded backslash)
+                    tmp_dir = Path(tempfile.gettempdir()) / "photobooth_dcc"
+                    tmp_dir.mkdir(parents=True, exist_ok=True)
+                    tmp_dir_str = str(tmp_dir).replace("\\", "/")
 
-                    logger.info(f"requesting digicamcontrol to store files to {tmp_dir=}")
+                    logger.info(f"requesting digicamcontrol to store files to {tmp_dir_str}")
 
+                    # Set download folder
                     r = session.get(
-                        f"{self._config.base_url}/?slc=set&param1=session.folder&param2={urllib.parse.quote(tmp_dir, safe='')}"  # noqa: E501
+                        f"{self._config.base_url}/?slc=set&param1=session.folder&param2={urllib.parse.quote(tmp_dir_str, safe=':/')}"
                     )
-                    if r.text != "OK":
-                        # text = r.text if (not r.headers.get("Content-Type") == "image/jpeg") else "IMAGE-data removed"
-                        raise RuntimeError(f"error setting directory, status_code {r.status_code}, text: {r.text}")
+                    logger.debug(f"set folder response: {r.text!r}")
+                    if r.text.strip() not in ("OK", "ok"):
+                        raise RuntimeError(f"error setting directory: {r.text}")
                     r.raise_for_status()
+
+                    # Ensure full image (not thumb only) is downloaded to PC
+                    session.get(f"{self._config.base_url}/?slc=set&param1=session.downloadthumbonly&param2=False")
 
                     r = session.get(f"{self._config.base_url}/?slc=capture&param1=&param2=")
                     r.raise_for_status()
-                    if r.text != "OK":
-                        # text = r.text if (not r.headers.get("Content-Type") == "image/jpeg") else "IMAGE-data removed"
+                    if r.text.strip() not in ("OK", "ok"):
                         raise RuntimeError(f"error capture, digicamcontrol exception, status_code {r.status_code}, text: {r.text}")
 
-                    for attempt in range(10):
+                    captured_filepath = None
+                    for attempt in range(15):
                         try:
-                            # it could happen, that the http request finished, but the image is not yet fully processed. retry with little delay again
                             r = session.get(f"{self._config.base_url}/?slc=get&param1=lastcaptured&param2=")
                             r.raise_for_status()
-                            if r.text in ("-", "?"):  # "-" means capture in progress, "?" means not yet an image captured
-                                error_translation = {"-": "capture still in process", "?": "not yet an image captured"}
-                                raise RuntimeError(f"error retrieving capture, status_code {r.status_code}, text: {error_translation[r.text]}")
-                            else:
-                                # at this point it's assumed that r.text holds the filename:
-                                assert r.text
-                                captured_filepath = Path(tmp_dir, r.text)
-                                break  # no else below, its fine, proceed deliver image
+                            fn = r.text.strip()
+                            if fn in ("-", "?", ""):
+                                error_translation = {"-": "capture still in process", "?": "not yet captured", "": "empty response"}
+                                raise RuntimeError(f"waiting: {error_translation.get(fn, fn)}")
+                            # lastcaptured may return full path or just filename
+                            candidate = Path(fn) if Path(fn).is_absolute() else tmp_dir / fn
+                            if not candidate.exists():
+                                raise RuntimeError(f"file not yet on disk: {candidate}")
+                            captured_filepath = candidate
+                            break
 
                         except Exception as exc:
                             logger.warning(f"still waiting for picture, {attempt=}, retrying. error: {exc}")
-
-                            time.sleep(0.3)
+                            time.sleep(0.5)
                             continue
 
-                    else:
-                        # we failed finally all the attempts - deal with the consequences.
-                        logger.critical("finally failed after 10 attempts to capture image!")
-                        raise RuntimeError("finally failed after 10 attempts to capture image!")
+                    if captured_filepath is None:
+                        logger.critical("finally failed after 15 attempts to capture image!")
+                        raise RuntimeError("finally failed after 15 attempts to capture image!")
 
                     # success
                     with self._hires_data.condition:
@@ -200,6 +214,8 @@ class DigicamcontrolBackend(AbstractBackend):
                 finally:
                     # only capture one pic and return to lores streaming afterwards
                     self._hires_data.request.clear()
+                    # restart live view after capture
+                    self._enabled_liveview = False
 
             else:
                 # one time enable liveview
@@ -234,8 +250,10 @@ class DigicamcontrolBackend(AbstractBackend):
                     else:
                         preview_failcounter = 0
 
+                    if not r.content:
+                        raise RuntimeError("liveview.jpg returned empty content — camera not ready or liveview not active")
+
                     with self._lores_data.condition:
-                        assert r.content
                         self._lores_data.data = r.content
                         self._lores_data.condition.notify_all()
 

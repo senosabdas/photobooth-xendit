@@ -197,20 +197,21 @@
     /* Action buttons grid */
     .screen-actions {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+      gap: 10px;
     }
     .screen-btn {
-      background: rgba(255,255,255,0.06);
-      border: 1.5px solid rgba(255,255,255,0.1);
-      border-radius: 14px; padding: 10px 8px;
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      background: var(--pb-primary, #196cb0);
+      border: none;
+      border-radius: 20px; padding: 14px 8px 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
       cursor: pointer;
       transition: all 0.15s;
       position: relative;
       overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
     }
-    .screen-btn:hover { border-color: rgba(124,58,237,0.5); background: rgba(124,58,237,0.08); }
+    .screen-btn:hover { filter: brightness(1.15); transform: scale(1.04); }
     .screen-btn.hidden-btn {
       opacity: 0.18;
       filter: grayscale(1);
@@ -219,11 +220,13 @@
       content: '✕';
       position: absolute; inset: 0;
       display: flex; align-items: center; justify-content: center;
-      font-size: 22px; color: rgba(255,80,80,0.7);
-      background: rgba(0,0,0,0.45);
+      font-size: 22px; color: rgba(255,80,80,0.85);
+      background: rgba(0,0,0,0.5);
+      border-radius: 20px;
     }
-    .screen-btn-icon { font-size: 22px; }
-    .screen-btn-label { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.7); text-align: center; }
+    .screen-btn-icon { width: 36px; height: 36px; display:flex; align-items:center; justify-content:center; }
+    .screen-btn-icon svg { width: 32px; height: 32px; fill: white; }
+    .screen-btn-label { font-size: 11px; font-weight: 700; color: #fff; text-align: center; letter-spacing: 0.3px; }
 
     /* Gallery / admin buttons at bottom */
     .screen-footer {
@@ -287,6 +290,137 @@
     ::-webkit-scrollbar { width: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(124,58,237,0.3); border-radius: 10px; }
+
+    /* ── DRAGGABLE TEXT BOX ── */
+    .drag-text {
+      position: absolute;
+      cursor: grab;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: center;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+      padding: 5px 10px;
+      border: 1px dashed rgba(124,58,237,0.7);
+      border-radius: 8px;
+      user-select: none;
+      z-index: 10;
+      max-width: 85%;
+      line-height: 1.4;
+      background: rgba(124,58,237,0.1);
+      transform: translate(-50%, -50%);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drag-text:hover { border-color: #7c3aed; background: rgba(124,58,237,0.18); }
+    .drag-text.dragging { cursor: grabbing; border-color: #a78bfa; background: rgba(124,58,237,0.22); border-style: solid; }
+    .drag-text-hint {
+      position: absolute;
+      top: 6px; left: 50%; transform: translateX(-50%);
+      font-size: 9px; color: rgba(255,255,255,0.35);
+      letter-spacing: 0.8px; pointer-events: none;
+      background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 10px;
+    }
+
+    /* ── OVERLAY FRAME INDICATOR ── */
+    .overlay-frame-indicator {
+      position: absolute;
+      inset: 0;
+      border: 3px solid rgba(124,58,237,0.6);
+      border-radius: 16px;
+      pointer-events: none;
+      display: none;
+    }
+    .overlay-frame-indicator.active { display: block; }
+    .overlay-frame-label {
+      position: absolute;
+      top: 6px; right: 8px;
+      font-size: 9px; color: rgba(124,58,237,0.9);
+      letter-spacing: 0.5px; background: rgba(0,0,0,0.5);
+      padding: 2px 6px; border-radius: 8px;
+    }
+
+    /* ── TEXT INPUT ROWS ── */
+    .text-input-row {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 6px;
+    }
+    .text-input-sublabel {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase;
+      color: rgba(255,255,255,0.3); margin-bottom: 7px;
+    }
+    .text-input {
+      width: 100%;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; color: #fff;
+      font-size: 13px; padding: 8px 10px;
+      outline: none; resize: vertical; font-family: inherit;
+      transition: border-color 0.15s;
+    }
+    .text-input:focus { border-color: #7c3aed; }
+    .path-input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; color: rgba(255,255,255,0.75);
+      font-size: 11px; padding: 7px 10px;
+      outline: none; font-family: monospace;
+      transition: border-color 0.15s;
+      margin-top: 6px;
+    }
+    .path-input:focus { border-color: #7c3aed; color: #fff; }
+    .path-hint { font-size: 10px; color: rgba(255,255,255,0.22); margin-top: 5px; }
+
+    /* ── SVG ICON PREVIEW (left panel) ── */
+    .btn-svg-preview {
+      width: 38px; height: 38px; flex-shrink: 0;
+      background: var(--pb-primary, #196cb0);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .btn-svg-preview svg { width: 22px; height: 22px; fill: white; }
+
+    /* ── LABEL INPUT ── */
+    .btn-label-input {
+      background: transparent;
+      border: none; border-bottom: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.9);
+      font-size: 13px; font-weight: 600; font-family: inherit;
+      outline: none; width: 100%; padding: 0 0 2px;
+      transition: border-color 0.15s;
+    }
+    .btn-label-input:focus { border-bottom-color: #7c3aed; }
+
+    /* ── DRAG-TO-REORDER ── */
+    .drag-handle {
+      font-size: 14px; color: rgba(255,255,255,0.2);
+      cursor: grab; padding: 0 4px; flex-shrink: 0;
+      transition: color 0.15s;
+    }
+    .drag-handle:hover { color: rgba(255,255,255,0.5); }
+    .toggle-row.drag-over {
+      border-color: rgba(124,58,237,0.7) !important;
+      background: rgba(124,58,237,0.1) !important;
+    }
+    .toggle-row[draggable] { cursor: default; }
+
+    /* ── PILL ── */
+    .pill { cursor: pointer; }
+
+    /* ── SLIDER ROW ── */
+    .slider-row {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px; padding: 10px 14px; margin-bottom: 6px;
+    }
+    .slider-label { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.7); min-width: 72px; }
+    input[type=range] { flex: 1; accent-color: #7c3aed; cursor: pointer; }
+    .slider-val { font-size: 12px; color: rgba(255,255,255,0.45); min-width: 34px; text-align: right; font-family: monospace; }
   </style>
 </head>
 <body>
@@ -308,61 +442,116 @@
   <!-- LEFT: controls -->
   <div class="panel-left">
 
-    <div class="section-head">Feature Buttons</div>
+    <div class="section-head">Feature Buttons
+      <span style="font-size:9px;color:rgba(255,255,255,0.2);font-weight:400;letter-spacing:0;text-transform:none;margin-left:4px;">
+        drag ⠿ reorder · edit nama · pill = on/off
+      </span>
+    </div>
 
-    <div class="toggle-row" id="tr-image" onclick="toggleFeature('show_action_image','tr-image','grp-image')">
-      <div class="toggle-icon">📷</div>
+    <div id="btnRowList">
+
+    <div class="toggle-row" id="tr-image" draggable="true" data-key="image"
+         ondragstart="onRowDragStart(event,'image')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'image')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-image"></div>
       <div class="toggle-info">
-        <div class="toggle-label">Image</div>
+        <input class="btn-label-input" id="label-image" type="text" value="Image" oninput="onBtnChange('image')" title="Nama button">
         <div class="toggle-desc">Single photo capture</div>
       </div>
-      <div class="pill"></div>
+      <div class="pill" onclick="toggleFeature('show_action_image','tr-image','grp-image')"></div>
     </div>
 
-    <div class="toggle-row" id="tr-collage" onclick="toggleFeature('show_action_collage','tr-collage','grp-collage')">
-      <div class="toggle-icon">🗂️</div>
+    <div class="toggle-row" id="tr-collage" draggable="true" data-key="collage"
+         ondragstart="onRowDragStart(event,'collage')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'collage')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-collage"></div>
       <div class="toggle-info">
-        <div class="toggle-label">Collage</div>
+        <input class="btn-label-input" id="label-collage" type="text" value="Collage" oninput="onBtnChange('collage')" title="Nama button">
         <div class="toggle-desc">Multi-photo layout</div>
       </div>
-      <div class="pill"></div>
+      <div class="pill" onclick="toggleFeature('show_action_collage','tr-collage','grp-collage')"></div>
     </div>
 
-    <div class="toggle-row" id="tr-animation" onclick="toggleFeature('show_action_animation','tr-animation','grp-animation')">
-      <div class="toggle-icon">🎞️</div>
+    <div class="toggle-row" id="tr-animation" draggable="true" data-key="animation"
+         ondragstart="onRowDragStart(event,'animation')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'animation')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-animation"></div>
       <div class="toggle-info">
-        <div class="toggle-label">Animation / GIF</div>
-        <div class="toggle-desc">Animated image sequence</div>
+        <input class="btn-label-input" id="label-animation" type="text" value="Animation" oninput="onBtnChange('animation')" title="Nama button">
+        <div class="toggle-desc">GIF / animated sequence</div>
       </div>
-      <div class="pill"></div>
+      <div class="pill" onclick="toggleFeature('show_action_animation','tr-animation','grp-animation')"></div>
     </div>
 
-    <div class="toggle-row" id="tr-video" onclick="toggleFeature('show_action_video','tr-video','grp-video')">
-      <div class="toggle-icon">🎬</div>
+    <div class="toggle-row" id="tr-video" draggable="true" data-key="video"
+         ondragstart="onRowDragStart(event,'video')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'video')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-video"></div>
       <div class="toggle-info">
-        <div class="toggle-label">Video</div>
-        <div class="toggle-desc">Boomerang, Flipbook, etc.</div>
+        <input class="btn-label-input" id="label-video" type="text" value="Boomerang" oninput="onBtnChange('video')" title="Nama button">
+        <div class="toggle-desc">Video boomerang</div>
       </div>
-      <div class="pill"></div>
+      <div class="pill" onclick="toggleFeature('show_action_video','tr-video','grp-video')"></div>
     </div>
 
-    <div class="toggle-row" id="tr-multicamera" onclick="toggleFeature('show_action_multicamera','tr-multicamera','grp-multicamera')">
-      <div class="toggle-icon">👁️</div>
+    <div class="toggle-row" id="tr-flipbook" draggable="true" data-key="flipbook"
+         ondragstart="onRowDragStart(event,'flipbook')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'flipbook')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-flipbook"></div>
       <div class="toggle-info">
-        <div class="toggle-label">Wigglegram</div>
+        <input class="btn-label-input" id="label-flipbook" type="text" value="Flipbook" oninput="onBtnChange('flipbook')" title="Nama button">
+        <div class="toggle-desc">Video tanpa boomerang</div>
+      </div>
+      <div class="pill" onclick="toggleFeature('show_action_flipbook','tr-flipbook','grp-flipbook')"></div>
+    </div>
+
+    <div class="toggle-row" id="tr-multicamera" draggable="true" data-key="multicamera"
+         ondragstart="onRowDragStart(event,'multicamera')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'multicamera')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-multicamera"></div>
+      <div class="toggle-info">
+        <input class="btn-label-input" id="label-multicamera" type="text" value="Wigglegram" oninput="onBtnChange('multicamera')" title="Nama button">
         <div class="toggle-desc">Multi-camera 3D effect</div>
       </div>
-      <div class="pill"></div>
+      <div class="pill" onclick="toggleFeature('show_action_multicamera','tr-multicamera','grp-multicamera')"></div>
     </div>
 
-    <div class="toggle-row" id="tr-livemode" onclick="toggleFeature('show_action_livemode','tr-livemode','grp-livemode')">
-      <div class="toggle-icon">📹</div>
+    <div class="toggle-row" id="tr-livemode" draggable="true" data-key="livemode"
+         ondragstart="onRowDragStart(event,'livemode')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'livemode')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-livemode"></div>
       <div class="toggle-info">
-        <div class="toggle-label">Live Video</div>
+        <input class="btn-label-input" id="label-livemode" type="text" value="Live Video" oninput="onBtnChange('livemode')" title="Nama button">
         <div class="toggle-desc">Live recording mode</div>
       </div>
-      <div class="pill"></div>
+      <div class="pill" onclick="toggleFeature('show_action_livemode','tr-livemode','grp-livemode')"></div>
     </div>
+
+    <div class="toggle-row" id="tr-ai" draggable="true" data-key="ai"
+         ondragstart="onRowDragStart(event,'ai')" ondragover="onRowDragOver(event)" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'ai')">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="btn-svg-preview" id="icon-ai"></div>
+      <div class="toggle-info">
+        <input class="btn-label-input" id="label-ai" type="text" value="AI" oninput="onBtnChange('ai')" title="Nama button">
+        <div class="toggle-desc">AI image/video profiles</div>
+      </div>
+      <div class="pill" onclick="toggleFeature('show_action_ai','tr-ai','grp-ai')"></div>
+    </div>
+
+    </div><!-- /btnRowList -->
+
+    <div class="section-head">Card Images</div>
+    <a href="/card-editor" style="
+      display:flex;align-items:center;gap:10px;
+      background:rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.3);
+      border-radius:12px;padding:10px 14px;text-decoration:none;
+      color:#c4b5fd;font-size:13px;font-weight:600;
+      transition:background 0.15s;margin-bottom:6px;
+    " onmouseover="this.style.background='rgba(124,58,237,0.2)'" onmouseout="this.style.background='rgba(124,58,237,0.1)'">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      Edit Card Cover Images
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;opacity:0.5"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
 
     <div class="section-head">Interface</div>
 
@@ -429,6 +618,54 @@
       <div class="pill"></div>
     </div>
 
+    <div class="section-head">Frontpage Text</div>
+
+    <div class="text-input-row">
+      <div class="text-input-sublabel">Content · drag text in preview to reposition</div>
+      <textarea class="text-input" id="frontpageText" rows="3" oninput="onTextChange()" placeholder="Hey!&#10;Let's take some pictures!"></textarea>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-label">Font Size</div>
+      <input type="range" id="textSize" min="8" max="52" value="22" oninput="onTextSizeChange(this.value)">
+      <div class="slider-val" id="textSizeVal">22px</div>
+    </div>
+
+    <div class="color-row">
+      <div class="color-info">
+        <div class="color-label">Text Color</div>
+        <div class="color-val" id="textColorVal">#ffffff</div>
+      </div>
+      <div class="color-swatch" id="textColorSwatch" style="background:#ffffff" onclick="document.getElementById('textColorPicker').click()"></div>
+      <input type="color" id="textColorPicker" value="#ffffff" onchange="onTextColorChange(this.value)">
+    </div>
+
+    <div class="section-head">Frame Overlay</div>
+
+    <div class="toggle-row" id="tr-frameoverlay" onclick="toggleFrameOverlay()">
+      <div class="toggle-icon">🖼️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Enable Frame Overlay</div>
+        <div class="toggle-desc">Overlay PNG on livestream</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
+    <div class="text-input-row">
+      <div class="text-input-sublabel">Overlay Image Path</div>
+      <input class="path-input" id="overlayPath" type="text" placeholder="userdata/frames/frame.png" oninput="onOverlayPathChange(this.value)">
+      <div class="path-hint">Path relatif ke file PNG (latar transparan)</div>
+    </div>
+
+    <div class="toggle-row" id="tr-overlay-mirror" onclick="toggleFeature('livestream_frameoverlay_mirror_effect','tr-overlay-mirror',null)">
+      <div class="toggle-icon">↔️</div>
+      <div class="toggle-info">
+        <div class="toggle-label">Mirror Frame</div>
+        <div class="toggle-desc">Flip overlay horizontally</div>
+      </div>
+      <div class="pill"></div>
+    </div>
+
     <div class="section-head">Colors</div>
 
     <div class="color-row">
@@ -470,6 +707,11 @@
         <div class="screen-stream" id="screen-stream">
           🎥
           <div class="screen-stream-label">LIVE CAMERA FEED</div>
+          <div class="drag-text-hint">drag text to reposition</div>
+          <div id="drag-text" class="drag-text" style="left:50%;top:50%">Hey!<br>Let's take some pictures! 📷</div>
+          <div id="overlay-frame-indicator" class="overlay-frame-indicator">
+            <div class="overlay-frame-label">FRAME OVERLAY ON</div>
+          </div>
         </div>
 
         <!-- Action buttons -->
@@ -508,25 +750,48 @@
 
 <script>
   /* ── STATE ── */
-  var cfg = {};            // uisettings section (live, mutated on toggle)
+  var cfg = {};
   var dirty = false;
   var authToken = null;
 
+  /* ── SVG ICONS (matching actual photobooth UI icons) ── */
+  var SVGS = {
+    image:       '<svg viewBox="0 0 24 24"><path d="M9 3 7.17 5H4C2.9 5 2 5.9 2 7v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>',
+    collage:     '<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>',
+    animation:   '<svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4C2.9 4 2 4.9 2 6v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4zm-8 10V9l5 2.5L10 14z"/></svg>',
+    video:       '<svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8C6.9 2 6 2.9 6 4v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>',
+    flipbook:    '<svg viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5C10.55 4.9 8.45 4.5 6.5 4.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>',
+    multicamera: '<svg viewBox="0 0 24 24"><path d="M2 6v12h20V6H2zm4 10H4V8h2v8zm4 0H8V8h2v8zm8 0h-6V8h6v8zm2 0h-2V8h2v8zM9 11a2 2 0 1 0 4 0 2 2 0 0 0-4 0z"/></svg>',
+    livemode:    '<svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>',
+    ai:          '<svg viewBox="0 0 24 24"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
+  };
+
   /* ── FEATURE BUTTON DEFINITIONS ── */
   var featureButtons = [
-    { key: 'image',       group: 'grp-image',       icon: '📷', label: 'Image',      flag: 'show_action_image' },
-    { key: 'collage',     group: 'grp-collage',      icon: '🗂️', label: 'Collage',    flag: 'show_action_collage' },
-    { key: 'animation',   group: 'grp-animation',    icon: '🎞️', label: 'Animation',  flag: 'show_action_animation' },
-    { key: 'video',       group: 'grp-video',        icon: '🎬', label: 'Video',      flag: 'show_action_video' },
-    { key: 'multicamera', group: 'grp-multicamera',  icon: '👁️', label: 'Wigglegram', flag: 'show_action_multicamera' },
-    { key: 'livemode',    group: 'grp-livemode',     icon: '📹', label: 'Live Video', flag: 'show_action_livemode' },
+    { key: 'image',       group: 'grp-image',       label: 'Image',      flag: 'show_action_image',       labelCfg: 'action_label_image' },
+    { key: 'collage',     group: 'grp-collage',     label: 'Collage',    flag: 'show_action_collage',     labelCfg: 'action_label_collage' },
+    { key: 'animation',   group: 'grp-animation',   label: 'Animation',  flag: 'show_action_animation',   labelCfg: 'action_label_animation' },
+    { key: 'video',       group: 'grp-video',       label: 'Boomerang',  flag: 'show_action_video',       labelCfg: 'action_label_video' },
+    { key: 'flipbook',    group: 'grp-flipbook',    label: 'Flipbook',   flag: 'show_action_flipbook',    labelCfg: 'action_label_flipbook' },
+    { key: 'multicamera', group: 'grp-multicamera', label: 'Wigglegram', flag: 'show_action_multicamera', labelCfg: 'action_label_multicamera' },
+    { key: 'livemode',    group: 'grp-livemode',    label: 'Live Video', flag: 'show_action_livemode',    labelCfg: 'action_label_livemode' },
+    { key: 'ai',          group: 'grp-ai',          label: 'AI',         flag: 'show_action_ai',          labelCfg: 'action_label_ai' },
   ];
+
+  /* ── TEXT BOX STATE ── */
+  var textState = { content: "Hey!\nLet's take some pictures! 📷", x: 50, y: 50, size: 22, color: '#ffffff' };
 
   /* ── BOOT ── */
   window.addEventListener('DOMContentLoaded', function() {
     buildPreviewButtons();
     loadConfig();
+    initDrag();
   });
+
+  function makeBtnHTML(f) {
+    return '<div class="screen-btn-icon">' + (SVGS[f.key] || '') + '</div>'
+      + '<div class="screen-btn-label">' + (cfg[f.labelCfg] || f.label) + '</div>';
+  }
 
   function buildPreviewButtons() {
     var grid = document.getElementById('screenActions');
@@ -534,11 +799,80 @@
       var btn = document.createElement('div');
       btn.className = 'screen-btn';
       btn.id = f.group;
-      btn.title = 'Click to toggle ' + f.label;
-      btn.innerHTML = '<div class="screen-btn-icon">' + f.icon + '</div>'
-        + '<div class="screen-btn-label">' + f.label + '</div>';
-      btn.onclick = function() { toggleFeature(f.flag, 'tr-' + f.key, f.group); };
+      btn.innerHTML = makeBtnHTML(f);
+      btn.onclick = (function(ff){ return function(){ toggleFeature(ff.flag, 'tr-'+ff.key, ff.group); }; })(f);
       grid.appendChild(btn);
+      // Populate left panel svg preview
+      var prev = document.getElementById('icon-' + f.key);
+      if (prev) prev.innerHTML = SVGS[f.key] || '';
+    });
+  }
+
+  function applyBtnCustomization(f) {
+    var label = cfg[f.labelCfg] || f.label;
+    var previewBtn = document.getElementById(f.group);
+    if (previewBtn) previewBtn.querySelector('.screen-btn-label').textContent = label;
+    var labelEl = document.getElementById('label-' + f.key);
+    if (labelEl) labelEl.value = label;
+  }
+
+  function onBtnChange(key) {
+    var f = featureButtons.find(function(fb) { return fb.key === key; });
+    if (!f) return;
+    var label = document.getElementById('label-' + key).value;
+    cfg[f.labelCfg] = label;
+    var previewBtn = document.getElementById(f.group);
+    if (previewBtn) previewBtn.querySelector('.screen-btn-label').textContent = label;
+    markDirty();
+  }
+
+  /* ── DRAG-TO-REORDER ROWS ── */
+  var _dragSrcKey = null;
+  function onRowDragStart(e, key) {
+    _dragSrcKey = key;
+    e.dataTransfer.effectAllowed = 'move';
+  }
+  function onRowDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    e.currentTarget.classList.add('drag-over');
+  }
+  function onRowDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+  function onRowDrop(e, targetKey) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('drag-over');
+    if (!_dragSrcKey || _dragSrcKey === targetKey) return;
+    var srcIdx = featureButtons.findIndex(function(f){ return f.key === _dragSrcKey; });
+    var tgtIdx = featureButtons.findIndex(function(f){ return f.key === targetKey; });
+    if (srcIdx < 0 || tgtIdx < 0) return;
+    var moved = featureButtons.splice(srcIdx, 1)[0];
+    featureButtons.splice(tgtIdx, 0, moved);
+    // Re-order DOM rows
+    var list = document.getElementById('btnRowList');
+    featureButtons.forEach(function(f) {
+      var row = document.getElementById('tr-' + f.key);
+      if (row) list.appendChild(row);
+    });
+    // Update order in cfg
+    cfg.action_button_order = featureButtons.map(function(f){ return f.key; });
+    // Re-build preview grid
+    rebuildPreviewButtons();
+    markDirty();
+    _dragSrcKey = null;
+  }
+
+  function rebuildPreviewButtons() {
+    var grid = document.getElementById('screenActions');
+    grid.innerHTML = '';
+    featureButtons.forEach(function(f) {
+      var btn = document.createElement('div');
+      btn.className = 'screen-btn';
+      btn.id = f.group;
+      btn.innerHTML = makeBtnHTML(f);
+      btn.onclick = (function(ff){ return function(){ toggleFeature(ff.flag, 'tr-'+ff.key, ff.group); }; })(f);
+      grid.appendChild(btn);
+      applyBtnCustomization(f);
+      applyToggle(f.flag, 'tr-' + f.key, f.group);
     });
   }
 
@@ -552,9 +886,41 @@
       // Colors
       setColor('PRIMARY_COLOR', cfg.PRIMARY_COLOR || '#196cb0');
       setColor('SECONDARY_COLOR', cfg.SECONDARY_COLOR || '#4283b8');
+      // Sync button preview color to primary color
+      document.documentElement.style.setProperty('--pb-primary', cfg.PRIMARY_COLOR || '#196cb0');
+
+      // Frontpage text
+      if (cfg.FRONTPAGE_TEXT) parseFrontpageText(cfg.FRONTPAGE_TEXT);
+      applyTextUI();
+      applyTextPreview();
+
+      // Overlay path
+      var overlayPath = cfg.livestream_frameoverlay_image || '';
+      document.getElementById('overlayPath').value = overlayPath;
 
       // Toggles
       applyAll();
+
+      // Restore button order from config if set
+      if (Array.isArray(cfg.action_button_order) && cfg.action_button_order.length > 0) {
+        var ordered = [];
+        cfg.action_button_order.forEach(function(k) {
+          var f = featureButtons.find(function(fb){ return fb.key === k; });
+          if (f) ordered.push(f);
+        });
+        featureButtons.forEach(function(f) { if (!ordered.includes(f)) ordered.push(f); });
+        featureButtons.length = 0;
+        ordered.forEach(function(f){ featureButtons.push(f); });
+        // Re-order DOM rows
+        var list = document.getElementById('btnRowList');
+        featureButtons.forEach(function(f) {
+          var row = document.getElementById('tr-' + f.key);
+          if (row) list.appendChild(row);
+        });
+      }
+
+      // Button icon/label customization
+      featureButtons.forEach(function(f) { applyBtnCustomization(f); });
 
       document.getElementById('statusText').textContent = 'Ready';
       document.getElementById('btnSave').disabled = false;
@@ -569,13 +935,17 @@
 
   function tryGetToken() {
     try {
+      // Try direct token key (used by layout-editor and other admin pages)
+      var direct = sessionStorage.getItem('pb_admin_token');
+      if (direct) { authToken = direct; return; }
+      // Try Quasar admin credentials format
       var creds = sessionStorage.getItem('credentials');
       if (creds) {
         var parsed = JSON.parse(creds);
         if (parsed && parsed.access_token) { authToken = parsed.access_token; return; }
       }
     } catch(e) {}
-    // No token from sessionStorage — will prompt on save
+    // No token — will prompt on save/upload
   }
 
   /* ── APPLY ALL SETTINGS TO PREVIEW ── */
@@ -592,6 +962,12 @@
     applyToggle('gallery_show_download',        'tr-gallery-download', null);
     applyToggle('gallery_show_delete',          'tr-gallery-delete',   null);
     applyToggle('gallery_show_shareprint',      'tr-gallery-shareprint', null);
+    // Flipbook toggle
+    applyToggle('show_action_flipbook', 'tr-flipbook', 'grp-flipbook');
+    // Frame overlay toggles
+    applyToggle('enable_livestream_frameoverlay',         'tr-frameoverlay',    null);
+    applyToggle('livestream_frameoverlay_mirror_effect',  'tr-overlay-mirror',  null);
+    updateOverlayPreview();
   }
 
   function applyToggle(flagKey, rowId, previewId) {
@@ -639,6 +1015,7 @@
     document.getElementById(swatchId).style.background = val;
     document.getElementById(valId).textContent = val;
     cfg[key] = val;
+    if (key === 'PRIMARY_COLOR') document.documentElement.style.setProperty('--pb-primary', val);
     markDirty();
   }
 
@@ -700,12 +1077,157 @@
       if (!res.ok) throw new Error('bad');
       var data = await res.json();
       authToken = data.access_token;
+      sessionStorage.setItem('pb_admin_token', authToken);
       document.getElementById('loginOverlay').classList.remove('show');
       document.getElementById('loginPassword').value = '';
       await doSave();
     } catch(e) {
       err.style.display = 'block';
     }
+  }
+
+  /* ── TEXT BOX: parse FRONTPAGE_TEXT HTML → textState ── */
+  function parseFrontpageText(html) {
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    var el = tmp.firstElementChild || tmp;
+    var rawText = el.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim();
+    if (rawText) textState.content = rawText;
+    var style = el.getAttribute('style') || '';
+    var m;
+    m = style.match(/font-size\s*:\s*(\d+)/);
+    if (m) textState.size = parseInt(m[1]);
+    m = style.match(/color\s*:\s*(#[0-9a-fA-F]{3,6})/);
+    if (m) textState.color = m[1];
+    m = style.match(/left\s*:\s*([\d.]+)%/);
+    if (m) textState.x = parseFloat(m[1]);
+    m = style.match(/top\s*:\s*([\d.]+)%/);
+    if (m) textState.y = parseFloat(m[1]);
+  }
+
+  /* Generate FRONTPAGE_TEXT HTML from textState */
+  function generateFrontpageText() {
+    var lines = textState.content.split('\n').join('<br>');
+    return '<div style="position:fixed;left:' + textState.x.toFixed(1) + '%;top:' + textState.y.toFixed(1)
+      + '%;transform:translate(-50%,-50%);font-size:' + textState.size + 'px;font-weight:bold;text-align:center;color:'
+      + textState.color + ';text-shadow:4px 4px 4px rgba(0,0,0,0.55);">' + lines + '</div>';
+  }
+
+  /* Sync textState → left panel controls */
+  function applyTextUI() {
+    document.getElementById('frontpageText').value = textState.content;
+    document.getElementById('textSize').value = textState.size;
+    document.getElementById('textSizeVal').textContent = textState.size + 'px';
+    document.getElementById('textColorPicker').value = textState.color;
+    document.getElementById('textColorSwatch').style.background = textState.color;
+    document.getElementById('textColorVal').textContent = textState.color;
+  }
+
+  /* Sync textState → preview element */
+  function applyTextPreview() {
+    var el = document.getElementById('drag-text');
+    el.innerHTML = textState.content.split('\n').join('<br>');
+    el.style.left = textState.x + '%';
+    el.style.top = textState.y + '%';
+    el.style.fontSize = textState.size + 'px';
+    el.style.color = textState.color;
+  }
+
+  function onTextChange() {
+    textState.content = document.getElementById('frontpageText').value;
+    cfg.FRONTPAGE_TEXT = generateFrontpageText();
+    applyTextPreview();
+    markDirty();
+  }
+
+  function onTextSizeChange(val) {
+    textState.size = parseInt(val);
+    document.getElementById('textSizeVal').textContent = val + 'px';
+    cfg.FRONTPAGE_TEXT = generateFrontpageText();
+    applyTextPreview();
+    markDirty();
+  }
+
+  function onTextColorChange(val) {
+    textState.color = val;
+    document.getElementById('textColorSwatch').style.background = val;
+    document.getElementById('textColorVal').textContent = val;
+    cfg.FRONTPAGE_TEXT = generateFrontpageText();
+    applyTextPreview();
+    markDirty();
+  }
+
+  function onOverlayPathChange(val) {
+    cfg.livestream_frameoverlay_image = val;
+    markDirty();
+  }
+
+  function toggleFrameOverlay() {
+    toggleFeature('enable_livestream_frameoverlay', 'tr-frameoverlay', null);
+    updateOverlayPreview();
+  }
+
+  function updateOverlayPreview() {
+    var enabled = cfg.enable_livestream_frameoverlay !== false;
+    document.getElementById('overlay-frame-indicator').classList.toggle('active', enabled);
+  }
+
+  /* ── DRAG LOGIC ── */
+  function initDrag() {
+    var el = document.getElementById('drag-text');
+    var container = document.getElementById('screen-stream');
+    var dragging = false, startX, startY, startLeft, startTop;
+
+    el.addEventListener('mousedown', function(e) {
+      dragging = true;
+      el.classList.add('dragging');
+      startX = e.clientX; startY = e.clientY;
+      startLeft = textState.x; startTop = textState.y;
+      e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      var rect = container.getBoundingClientRect();
+      var dx = ((e.clientX - startX) / rect.width) * 100;
+      var dy = ((e.clientY - startY) / rect.height) * 100;
+      textState.x = Math.min(95, Math.max(5, startLeft + dx));
+      textState.y = Math.min(95, Math.max(5, startTop + dy));
+      applyTextPreview();
+    });
+
+    document.addEventListener('mouseup', function() {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      cfg.FRONTPAGE_TEXT = generateFrontpageText();
+      markDirty();
+    });
+
+    // Touch support
+    el.addEventListener('touchstart', function(e) {
+      var t = e.touches[0];
+      dragging = true; el.classList.add('dragging');
+      startX = t.clientX; startY = t.clientY;
+      startLeft = textState.x; startTop = textState.y;
+      e.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener('touchmove', function(e) {
+      if (!dragging) return;
+      var t = e.touches[0];
+      var rect = container.getBoundingClientRect();
+      textState.x = Math.min(95, Math.max(5, startLeft + ((t.clientX - startX) / rect.width) * 100));
+      textState.y = Math.min(95, Math.max(5, startTop + ((t.clientY - startY) / rect.height) * 100));
+      applyTextPreview();
+    }, { passive: false });
+
+    document.addEventListener('touchend', function() {
+      if (!dragging) return;
+      dragging = false; el.classList.remove('dragging');
+      cfg.FRONTPAGE_TEXT = generateFrontpageText();
+      markDirty();
+    });
   }
 
   /* ── TOAST ── */
