@@ -55,6 +55,25 @@
     .backend-name{font-size:13px;font-weight:700;color:#fff;}
     .backend-desc{font-size:11px;color:rgba(255,255,255,0.4);margin-top:3px;}
 
+    /* Multi-camera list */
+    .cam-list-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+    .cam-tab{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);cursor:pointer;transition:all 0.15s;font-size:12px;color:rgba(255,255,255,0.7);position:relative;}
+    .cam-tab:hover{border-color:rgba(124,58,237,0.4);color:#fff;}
+    .cam-tab.active{border-color:#7c3aed;background:rgba(124,58,237,0.15);color:#fff;box-shadow:0 0 0 2px rgba(124,58,237,0.15);}
+    .cam-tab .cam-tab-idx{font-weight:700;background:rgba(255,255,255,0.08);padding:1px 7px;border-radius:20px;font-size:10px;}
+    .cam-tab.active .cam-tab-idx{background:rgba(124,58,237,0.35);color:#fff;}
+    .cam-tab .cam-tab-main{font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#fbbf24;padding:1px 6px;border-radius:6px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);}
+    .cam-tab .cam-tab-del{margin-left:2px;width:18px;height:18px;border-radius:50%;background:rgba(239,68,68,0.15);color:#f87171;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;border:1px solid rgba(239,68,68,0.25);}
+    .cam-tab .cam-tab-del:hover{background:rgba(239,68,68,0.35);}
+    .cam-tab-add{padding:7px 12px;border-radius:10px;border:1px dashed rgba(124,58,237,0.4);background:rgba(124,58,237,0.06);color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;}
+    .cam-tab-add:hover{background:rgba(124,58,237,0.14);}
+    .cam-desc-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:12px;color:rgba(255,255,255,0.55);}
+    .cam-desc-row label{font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);letter-spacing:.5px;text-transform:uppercase;min-width:80px;}
+    .cam-desc-row input{flex:1;padding:6px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:13px;outline:none;}
+    .cam-desc-row input:focus{border-color:#7c3aed;}
+    .cam-enable-toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:rgba(255,255,255,0.5);cursor:pointer;padding:5px 10px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;}
+    .cam-enable-toggle.on{color:#4ade80;border-color:rgba(34,197,94,0.3);background:rgba(34,197,94,0.08);}
+
     /* Settings section */
     .settings-section{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:20px;margin-bottom:20px;}
     .section-title{font-size:13px;font-weight:700;color:rgba(255,255,255,0.7);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
@@ -132,7 +151,7 @@
 
     <div class="sec-head">Orientation</div>
     <div class="field-row">
-      <div class="field-desc">Rotate / mirror the camera output</div>
+      <div class="field-desc">Rotate / mirror the camera output (kamera yang sedang diedit)</div>
       <select id="orientation" onchange="onBackendFieldChange('orientation',this.value)">
         <option value="1: 0°">0° (default)</option>
         <option value="2: 0° mirrored">0° mirrored</option>
@@ -144,10 +163,43 @@
         <option value="8: 270° mirrored">270° mirrored</option>
       </select>
     </div>
+
+    <div class="sec-head">Default Cameras</div>
+    <div class="field-row">
+      <div class="field-label">Main Camera (Stills)</div>
+      <div class="field-desc">Kamera utama untuk capture foto. Layout editor bisa override per-capture.</div>
+      <select id="mainCamera" onchange="onMainCameraChange(this.value)"></select>
+    </div>
+    <div class="field-row">
+      <div class="field-label">Live Preview Camera</div>
+      <div class="field-desc">Kamera untuk livestream &amp; video. Bisa beda dari main.</div>
+      <select id="videoCamera" onchange="onIndexChange('index_backend_video',this.value)"></select>
+    </div>
+    <div class="field-row">
+      <div class="field-label">Multicam Capture</div>
+      <div class="field-desc">Kamera untuk wigglegram/multicam.</div>
+      <select id="multicamCamera" onchange="onIndexChange('index_backend_multicam',this.value)"></select>
+    </div>
   </div>
 
   <!-- CONTENT: backend picker + fields -->
   <div class="content">
+
+    <div class="settings-section">
+      <div class="section-title">🎬 Cameras</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-bottom:12px;line-height:1.5;">
+        Daftar kamera yang dikonfigurasi. Pilih satu untuk edit, atau tambah kamera baru. Tanda <span style="color:#fbbf24;font-weight:700;">MAIN</span> menandai kamera default untuk capture.
+      </div>
+      <div class="cam-list-bar" id="camListBar"><!-- populated by JS --></div>
+      <div class="cam-desc-row">
+        <label>Nama Kamera</label>
+        <input type="text" id="camDescription" placeholder="contoh: Canon M50 — DSLR utama" oninput="onCamDescriptionChange(this.value)"/>
+        <div class="cam-enable-toggle" id="camEnableToggle" onclick="toggleCamEnabled()">
+          <span id="camEnableIcon">●</span>
+          <span id="camEnableText">Enabled</span>
+        </div>
+      </div>
+    </div>
 
     <div class="settings-section">
       <div class="section-title">🔌 Camera Backend <span class="badge-platform badge-win" id="platformBadge">Windows</span></div>
@@ -155,6 +207,47 @@
     </div>
 
     <div id="backendFields"><!-- populated by JS --></div>
+
+    <!-- ── TEST CAPTURE (always visible, works for all backends) ── -->
+    <div class="settings-section" id="testCaptureSection">
+      <div class="section-title">
+        📸 Test Capture
+        <span id="testCaptureHint" style="font-size:11px;font-weight:500;color:rgba(255,255,255,0.4);margin-left:10px;"></span>
+      </div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:14px;line-height:1.5;">
+        Ambil 1 foto dari kamera yang sedang dipilih untuk verifikasi. Menggunakan backend yang sedang <em>jalan</em> — kalau baru ubah setting, simpan dulu lalu restart app supaya perubahan diterapkan.
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button id="btnTestCapture" type="button" onclick="testCapture()"
+          style="padding:10px 18px;background:linear-gradient(135deg,#10b981,#059669);border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">
+          📸 Test Capture
+        </button>
+        <span id="testCaptureStatus" style="font-size:12px;color:rgba(255,255,255,0.5);"></span>
+      </div>
+      <div id="testPreviewWrap" style="margin-top:16px;display:none;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:8px;">Preview</div>
+        <img id="testPreview" style="max-width:100%;max-height:480px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);" />
+        <div id="testPreviewInfo" style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <!-- ── DIGICAM LIVE CONTROLS (only shown for Digicamcontrol backend) ── -->
+    <div id="digicamLive" class="settings-section" style="display:none;">
+      <div class="section-title">
+        🎚️ Live Camera Controls
+        <span id="digicamStatus" style="font-size:11px;font-weight:500;color:rgba(255,255,255,0.4);margin-left:10px;">Loading…</span>
+      </div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:14px;line-height:1.5;">
+        Atur setting kamera DSLR (Canon M50) langsung dari sini. Perubahan langsung dikirim ke kamera via digiCamControl.
+      </div>
+      <div id="digicamControlsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:18px;"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="button" onclick="loadDigicamInfo()"
+          style="padding:10px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
+          🔄 Refresh Controls
+        </button>
+      </div>
+    </div>
 
   </div>
 </div>
@@ -175,10 +268,21 @@
 
 <script>
 /* ── STATE ── */
-var cfg = {};          // full backends section
-var backendCfg = {};   // current backend_config fields
+var cfg = {};            // full backends section (mirrors cfg.backends from /api/config)
+var backendCfg = {};     // current backend_config fields (view of active camera)
+var activeCamIdx = 0;    // which group_backends[i] we're editing
 var authToken = null;
 var usbDevices = [];
+var digicamSerials = []; // cached list of DSLR serials from /api/admin/enumerate/digicams
+
+function getCams(){ return cfg.group_backends || (cfg.group_backends = []); }
+function activeCam(){ return getCams()[activeCamIdx] || null; }
+function ensureCam(i){
+  var cams = getCams();
+  if(!cams[i]) cams[i] = { enabled:true, description:'Camera '+(i+1), backend_config:{ backend_type:'VirtualCamera' } };
+  if(!cams[i].backend_config) cams[i].backend_config = { backend_type:'VirtualCamera' };
+  return cams[i];
+}
 
 /* ── BACKEND DEFINITIONS ── */
 var BACKENDS = {
@@ -210,7 +314,11 @@ var BACKENDS = {
     name: 'Digicamcontrol',
     desc: 'DSLR via Digicamcontrol (Windows)',
     fields: [
-      { key:'base_url', label:'Digicamcontrol URL', desc:'URL of the Digicamcontrol server', type:'text' },
+      { key:'base_url', label:'Digicamcontrol URL', desc:'URL of the Digicamcontrol server (for liveview)', type:'text', default:'http://127.0.0.1:5513' },
+      { key:'camera_serial', label:'DSLR Device (serial)', desc:'Pilih DSLR target untuk entry kamera ini. Kosongkan = pakai kamera aktif default. Untuk multi-DSLR: tambah kamera lagi & set serial berbeda. Klik 🔄 Refresh setelah colok USB.', type:'digicam_select', default:'' },
+      { key:'remotecmd_path', label:'RemoteCmd Path', desc:'Path to CameraControlRemoteCmd.exe — used for direct capture to file (more reliable)', type:'text', default:'C:\\Program Files (x86)\\digiCamControl\\CameraControlRemoteCmd.exe' },
+      { key:'no_af_capture', label:'No AF Capture', desc:'Capture without autofocus (recommended for photobooth, fixes Canon M50 shutter error)', type:'bool', default:true },
+      { key:'capture_delay_ms', label:'Capture Delay (ms)', desc:'Wait after stopping liveview before capture. Increase if camera reports shutter errors.', type:'range', min:0, max:5000, step:100, default:800 },
     ]
   },
   Picamera2: {
@@ -248,16 +356,28 @@ var BACKENDS = {
 };
 
 /* ── BOOT ── */
-window.addEventListener('DOMContentLoaded', function() {
+window.addEventListener('DOMContentLoaded', async function() {
+  await checkAdminPasswordBypass();
   tryGetToken();
   loadDevices();
   loadConfig();
 });
 
 function tryGetToken() {
+  if (authToken) return; // bypass token already set
   try {
     var creds = sessionStorage.getItem('credentials');
     if (creds) { var p = JSON.parse(creds); if (p && p.access_token) authToken = p.access_token; }
+  } catch(e) {}
+}
+
+async function checkAdminPasswordBypass() {
+  try {
+    var res = await fetch('/api/config');
+    var data = await res.json();
+    if ((data.common || {}).admin_password_enabled === false) {
+      authToken = '__bypass__';
+    }
   } catch(e) {}
 }
 
@@ -272,16 +392,23 @@ async function loadConfig() {
     var res = await fetch('/api/config');
     var data = await res.json();
     cfg = data.backends || {};
-    var backends = cfg.group_backends || [];
-    var first = backends[0] || {};
-    backendCfg = Object.assign({}, first.backend_config || {});
+    if(!Array.isArray(cfg.group_backends) || !cfg.group_backends.length){
+      cfg.group_backends = [{ enabled:true, description:'Camera 1', backend_config:{ backend_type:'VirtualCamera' } }];
+    }
+    activeCamIdx = 0;
+    syncBackendCfgFromActive();
 
     // global sidebar
     applyGlobal();
+    // camera list + main picker
+    buildCamList();
+    buildIndexPickers();
     // backend cards
     buildBackendGrid();
     // fields
     renderFields(backendCfg.backend_type || 'VirtualCamera');
+    toggleDigicamPanel(backendCfg.backend_type || 'VirtualCamera');
+    updateTestCaptureHint();
 
     document.getElementById('statusText').textContent = 'Ready';
     document.getElementById('btnSave').disabled = false;
@@ -289,6 +416,11 @@ async function loadConfig() {
     document.getElementById('statusText').textContent = 'Failed to load';
     console.error(e);
   }
+}
+
+function syncBackendCfgFromActive(){
+  var cam = ensureCam(activeCamIdx);
+  backendCfg = Object.assign({}, cam.backend_config || {});
 }
 
 function applyGlobal() {
@@ -302,10 +434,139 @@ function applyGlobal() {
   document.getElementById('retry_val').textContent = rc;
   // countdown offset
   document.getElementById('countdown_offset').value = cfg.countdown_camera_capture_offset || 0.2;
-  // orientation
+  // orientation (from active camera)
   var orient = backendCfg.orientation || '1: 0°';
   document.getElementById('orientation').value = orient;
 }
+
+/* ── MULTI-CAMERA LIST ── */
+function buildCamList(){
+  var bar = document.getElementById('camListBar');
+  bar.innerHTML = '';
+  var cams = getCams();
+  var mainIdx = (cfg.index_backend_stills != null) ? +cfg.index_backend_stills : 0;
+  cams.forEach(function(cam, i){
+    var btype = (cam.backend_config && cam.backend_config.backend_type) || 'unknown';
+    var name = cam.description || ('Camera ' + (i+1));
+    var tab = document.createElement('div');
+    tab.className = 'cam-tab' + (i===activeCamIdx ? ' active' : '');
+    tab.onclick = function(ev){
+      if(ev.target.classList.contains('cam-tab-del')) return;
+      selectCam(i);
+    };
+    tab.innerHTML = '<span class="cam-tab-idx">#'+i+'</span>'
+      + '<span>'+escHtml(name)+'</span>'
+      + '<span style="font-size:10px;color:rgba(255,255,255,0.4)">· '+escHtml(btype)+'</span>'
+      + (i===mainIdx ? '<span class="cam-tab-main">MAIN</span>' : '')
+      + (cams.length > 1 ? '<span class="cam-tab-del" title="Remove">×</span>' : '');
+    if(cams.length > 1){
+      tab.querySelector('.cam-tab-del').onclick = function(ev){ ev.stopPropagation(); removeCam(i); };
+    }
+    bar.appendChild(tab);
+  });
+  var addBtn = document.createElement('button');
+  addBtn.className = 'cam-tab-add';
+  addBtn.textContent = '+ Add Camera';
+  addBtn.onclick = addCam;
+  bar.appendChild(addBtn);
+
+  // description + enable indicator
+  var cam = activeCam();
+  document.getElementById('camDescription').value = (cam && cam.description) || '';
+  var en = cam && cam.enabled !== false;
+  var tgl = document.getElementById('camEnableToggle');
+  tgl.classList.toggle('on', en);
+  document.getElementById('camEnableIcon').textContent = en ? '●' : '○';
+  document.getElementById('camEnableText').textContent = en ? 'Enabled' : 'Disabled';
+}
+
+function buildIndexPickers(){
+  var cams = getCams();
+  function opts(selected){
+    return cams.map(function(c, i){
+      var label = '#'+i+' — '+( (c.description || ('Camera '+(i+1))) )+' ('+((c.backend_config&&c.backend_config.backend_type)||'?')+')';
+      return '<option value="'+i+'"'+(i==selected?' selected':'')+'>'+escHtml(label)+'</option>';
+    }).join('');
+  }
+  document.getElementById('mainCamera').innerHTML       = opts(cfg.index_backend_stills    != null ? cfg.index_backend_stills    : 0);
+  document.getElementById('videoCamera').innerHTML      = opts(cfg.index_backend_video     != null ? cfg.index_backend_video     : 0);
+  document.getElementById('multicamCamera').innerHTML   = opts(cfg.index_backend_multicam  != null ? cfg.index_backend_multicam  : 0);
+}
+
+function selectCam(i){
+  // Commit current backendCfg to active before switching
+  var cam = ensureCam(activeCamIdx);
+  cam.backend_config = Object.assign({}, backendCfg);
+  activeCamIdx = i;
+  syncBackendCfgFromActive();
+  applyGlobal();
+  buildCamList();
+  buildBackendGrid();
+  renderFields(backendCfg.backend_type || 'VirtualCamera');
+  toggleDigicamPanel(backendCfg.backend_type || 'VirtualCamera');
+  updateTestCaptureHint();
+}
+
+function addCam(){
+  var cams = getCams();
+  cams.push({ enabled:true, description:'Camera '+(cams.length+1), backend_config:{ backend_type:'VirtualCamera' } });
+  markDirty();
+  selectCam(cams.length - 1);
+  buildIndexPickers();
+}
+
+function removeCam(i){
+  var cams = getCams();
+  if(cams.length <= 1){ showToast('Minimal harus ada 1 kamera', 'error'); return; }
+  if(!confirm('Hapus '+(cams[i].description || ('Camera '+(i+1)))+'?')) return;
+  cams.splice(i, 1);
+  // Adjust default indices that may now be out of range
+  ['index_backend_stills','index_backend_video','index_backend_multicam'].forEach(function(k){
+    if(cfg[k] != null){
+      if(cfg[k] === i) cfg[k] = 0;
+      else if(cfg[k] > i) cfg[k] = cfg[k] - 1;
+    }
+  });
+  if(activeCamIdx >= cams.length) activeCamIdx = cams.length - 1;
+  if(activeCamIdx === i) activeCamIdx = Math.max(0, i - 1);
+  syncBackendCfgFromActive();
+  markDirty();
+  applyGlobal();
+  buildCamList();
+  buildIndexPickers();
+  buildBackendGrid();
+  renderFields(backendCfg.backend_type || 'VirtualCamera');
+  toggleDigicamPanel(backendCfg.backend_type || 'VirtualCamera');
+  updateTestCaptureHint();
+}
+
+function onCamDescriptionChange(val){
+  var cam = ensureCam(activeCamIdx);
+  cam.description = val;
+  markDirty();
+  buildCamList();
+  buildIndexPickers();
+}
+
+function toggleCamEnabled(){
+  var cam = ensureCam(activeCamIdx);
+  cam.enabled = !(cam.enabled !== false);
+  markDirty();
+  buildCamList();
+}
+
+function onMainCameraChange(val){
+  cfg.index_backend_stills = parseInt(val, 10) || 0;
+  markDirty();
+  buildCamList();
+}
+
+function onIndexChange(key, val){
+  cfg[key] = parseInt(val, 10) || 0;
+  markDirty();
+}
+
+function escHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 /* ── BACKEND GRID ── */
 function buildBackendGrid() {
@@ -326,13 +587,172 @@ function buildBackendGrid() {
 
 function selectBackend(key) {
   if (backendCfg.backend_type === key) return;
-  // Reset backend_config to just the type (new backend, default values)
+  // Reset backend_config to type + field defaults
   backendCfg = { backend_type: key };
+  var def = BACKENDS[key];
+  if (def && def.fields) {
+    def.fields.forEach(function(f) {
+      if (f.default !== undefined) backendCfg[f.key] = f.default;
+    });
+  }
+  // Commit immediately so cam list reflects new type
+  var cam = ensureCam(activeCamIdx);
+  cam.backend_config = Object.assign({}, backendCfg);
+
   document.querySelectorAll('.backend-card').forEach(function(c){ c.classList.remove('active'); });
   var card = document.getElementById('bc-' + key);
   if (card) card.classList.add('active');
   renderFields(key);
+  toggleDigicamPanel(key);
+  updateTestCaptureHint();
+  buildCamList();
+  buildIndexPickers();
   markDirty();
+}
+
+/* ── DIGICAM LIVE CONTROLS ── */
+var PROP_LABELS = {
+  iso:'ISO', shutter:'Shutter Speed', aperture:'Aperture', quality:'Image Quality',
+  whitebalance:'White Balance', exposurecomp:'Exposure Comp.', focusmode:'Focus Mode', drive:'Drive Mode'
+};
+
+function toggleDigicamPanel(backendType) {
+  var panel = document.getElementById('digicamLive');
+  if (backendType === 'Digicamcontrol') {
+    panel.style.display = 'block';
+    loadDigicamInfo();
+  } else {
+    panel.style.display = 'none';
+  }
+}
+
+async function loadDigicamInfo() {
+  var status = document.getElementById('digicamStatus');
+  var grid = document.getElementById('digicamControlsGrid');
+  status.textContent = 'Loading…';
+  status.style.color = 'rgba(255,255,255,0.4)';
+  grid.innerHTML = '';
+  try {
+    var headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    var res = await fetch('/api/admin/digicam/info', { headers: headers });
+    if (res.status === 401) {
+      status.textContent = 'Login required';
+      status.style.color = '#fbbf24';
+      return;
+    }
+    var info = await res.json();
+    if (!info.connected) {
+      status.textContent = '❌ digiCamControl not running';
+      status.style.color = '#ef4444';
+      grid.innerHTML = '<div style="grid-column:1/-1;padding:14px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:10px;color:#fca5a5;font-size:12px;">'
+        + 'Pastikan CameraControl.exe sudah running dan kamera terhubung. ' + (info.error||'') + '</div>';
+      return;
+    }
+    status.textContent = '✓ Connected';
+    status.style.color = '#86efac';
+
+    Object.keys(PROP_LABELS).forEach(function(key) {
+      var p = (info.props && info.props[key]) || { current:'', available:[] };
+      var card = document.createElement('div');
+      card.style.cssText = 'background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 12px;';
+      var current = p.current || '—';
+      var options = (p.available || []).slice();
+      if (current && options.indexOf(current) === -1) options.unshift(current);
+
+      var optsHtml = options.length
+        ? options.map(function(o){ return '<option value="'+o+'"' + (o===current?' selected':'') + '>' + o + '</option>'; }).join('')
+        : '<option value="">— not available —</option>';
+
+      card.innerHTML = '<div style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.6);margin-bottom:5px;">' + PROP_LABELS[key] + '</div>'
+        + '<select id="dcp-' + key + '" onchange="setDigicamProp(\'' + key + '\', this.value)"' + (options.length===0?' disabled':'') + '>' + optsHtml + '</select>'
+        + (p.error ? '<div style="font-size:10px;color:#fca5a5;margin-top:4px;">' + p.error + '</div>' : '');
+      grid.appendChild(card);
+    });
+
+  } catch(e) {
+    status.textContent = 'Failed: ' + e.message;
+    status.style.color = '#ef4444';
+  }
+}
+
+async function setDigicamProp(key, value) {
+  var status = document.getElementById('digicamStatus');
+  status.textContent = 'Setting ' + PROP_LABELS[key] + '…';
+  status.style.color = 'rgba(255,255,255,0.5)';
+  try {
+    var headers = { 'Content-Type':'application/json' };
+    if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+    var res = await fetch('/api/admin/digicam/set', {
+      method:'POST', headers: headers,
+      body: JSON.stringify({ key: key, value: value })
+    });
+    if (res.status === 401) {
+      status.textContent = 'Login required';
+      status.style.color = '#fbbf24';
+      document.getElementById('loginOverlay').classList.add('show');
+      return;
+    }
+    if (!res.ok) {
+      var err = await res.text();
+      throw new Error(err);
+    }
+    status.textContent = '✓ ' + PROP_LABELS[key] + ' = ' + value;
+    status.style.color = '#86efac';
+  } catch(e) {
+    status.textContent = 'Failed: ' + e.message;
+    status.style.color = '#ef4444';
+  }
+}
+
+async function testCapture() {
+  var btn = document.getElementById('btnTestCapture');
+  var statusSpan = document.getElementById('testCaptureStatus');
+  btn.disabled = true; btn.textContent = '📸 Capturing…';
+  statusSpan.textContent = 'Triggering capture…';
+  statusSpan.style.color = 'rgba(255,255,255,0.5)';
+  try {
+    var headers = { 'Content-Type':'application/json' };
+    if (authToken && authToken !== '__bypass__') headers['Authorization'] = 'Bearer ' + authToken;
+
+    // Digicamcontrol has its own endpoint with Canon error hints; everything else
+    // goes through the generic camera endpoint (uses the running backend by index).
+    var url;
+    if (backendCfg.backend_type === 'Digicamcontrol') {
+      url = '/api/admin/digicam/test-capture';
+    } else {
+      url = '/api/admin/camera/test-capture?index=' + encodeURIComponent(activeCamIdx);
+    }
+    var res = await fetch(url, { method:'POST', headers: headers });
+    if (res.status === 401) {
+      document.getElementById('loginOverlay').classList.add('show');
+      statusSpan.textContent = 'Login required';
+      statusSpan.style.color = '#fbbf24';
+      return;
+    }
+    if (!res.ok) {
+      var err = await res.json().catch(function(){ return { detail: res.statusText }; });
+      throw new Error(err.detail || res.statusText);
+    }
+    var data = await res.json();
+    document.getElementById('testPreview').src = data.data_url;
+    document.getElementById('testPreviewInfo').textContent = data.filename + ' • ' + (data.size/1024).toFixed(0) + ' KB';
+    document.getElementById('testPreviewWrap').style.display = 'block';
+    statusSpan.textContent = '✓ Captured';
+    statusSpan.style.color = '#86efac';
+  } catch(e) {
+    statusSpan.textContent = 'Failed: ' + e.message;
+    statusSpan.style.color = '#ef4444';
+  }
+  btn.disabled = false; btn.textContent = '📸 Test Capture';
+}
+
+function updateTestCaptureHint() {
+  var hint = document.getElementById('testCaptureHint');
+  if (!hint) return;
+  var btype = backendCfg.backend_type || '—';
+  var def = BACKENDS[btype];
+  var name = def ? def.name : btype;
+  hint.textContent = '#' + activeCamIdx + ' · ' + name;
 }
 
 /* ── RENDER BACKEND FIELDS ── */
@@ -345,7 +765,7 @@ function renderFields(backendType) {
     + def.icon + ' ' + def.name + ' Settings</div><div class="settings-grid">';
 
   def.fields.forEach(function(f) {
-    var val = backendCfg[f.key];
+    var val = backendCfg[f.key] !== undefined ? backendCfg[f.key] : f.default;
     var full = (f.type === 'device' || f.type === 'text') ? ' sf-full' : '';
     html += '<div class="sf-row' + full + '">';
     html += '<div class="sf-label">' + f.label + '</div>';
@@ -365,16 +785,47 @@ function renderFields(backendType) {
       f.options.forEach(function(o){ html += '<option value="' + o + '"' + (String(val)===o?' selected':'') + '>' + o + '</option>'; });
       html += '</select>';
     } else if (f.type === 'device') {
-      html += '<select id="bf-' + f.key + '" onchange="onBackendFieldChange(\'' + f.key + '\',this.value)">';
-      if (!usbDevices.length) {
-        html += '<option value="' + (val||'') + '">' + (val||'No devices found') + '</option>';
-      } else {
-        usbDevices.forEach(function(d){
-          var dv = typeof d === 'string' ? d : (d.name || d.device || String(d));
-          html += '<option value="' + dv + '"' + (dv===val?' selected':'') + '>' + dv + '</option>';
-        });
+      // Dropdown + Refresh + manual-entry fallback (for cases where enumeration misses the camera)
+      var curVal = val !== undefined ? String(val) : '';
+      html += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">';
+      html += '<select id="bf-' + f.key + '" onchange="onDeviceSelect(\'' + f.key + '\',this.value)" style="flex:1;min-width:200px;">';
+      html += '<option value="">— pilih device —</option>';
+      var found = false;
+      usbDevices.forEach(function(d){
+        var dv = typeof d === 'string' ? d : (d.name || d.device || String(d));
+        var sel = (dv === curVal);
+        if (sel) found = true;
+        html += '<option value="' + escHtml(dv) + '"' + (sel?' selected':'') + '>' + escHtml(dv) + '</option>';
+      });
+      if (curVal && !found) {
+        html += '<option value="' + escHtml(curVal) + '" selected>' + escHtml(curVal) + ' (manual)</option>';
       }
       html += '</select>';
+      html += '<button type="button" onclick="refreshUsbDevices()" style="padding:7px 12px;background:rgba(124,58,237,0.15);border:1px solid rgba(124,58,237,0.3);border-radius:8px;color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">🔄 Refresh</button>';
+      html += '<input type="text" id="bft-' + f.key + '" value="' + escHtml(curVal) + '" placeholder="atau ketik nama device manual" oninput="onBackendFieldChange(\'' + f.key + '\',this.value)" style="flex:1;min-width:160px;">';
+      html += '</div>';
+      html += '<div id="bfdevstatus" style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:4px;">'
+        + (usbDevices.length ? usbDevices.length + ' device terdeteksi. Kalau webcam Anda tidak muncul di list, ketik nama persis di kolom manual (nama DirectShow, mis. dari `ffmpeg -list_devices true -f dshow -i dummy`).' : 'Belum ada device terdeteksi — klik 🔄 Refresh atau ketik nama manual.')
+        + '</div>';
+    } else if (f.type === 'digicam_select') {
+      // Combined dropdown (known serials) + text input fallback + refresh button
+      var curVal = val !== undefined ? String(val) : '';
+      var listHtml = digicamSerials.length
+        ? digicamSerials.map(function(s){ return '<option value="'+escHtml(s)+'"'+(s===curVal?' selected':'')+'>'+escHtml(s)+'</option>'; }).join('')
+        : '';
+      html += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">';
+      html += '<select id="bf-' + f.key + '" onchange="onDigicamSelect(\'' + f.key + '\',this.value)" style="flex:1;min-width:200px;">';
+      html += '<option value="">— Default / Active camera —</option>';
+      html += listHtml;
+      // Always include current value as an option so manual entries persist after re-render
+      if (curVal && digicamSerials.indexOf(curVal) === -1) {
+        html += '<option value="'+escHtml(curVal)+'" selected>'+escHtml(curVal)+' (current)</option>';
+      }
+      html += '</select>';
+      html += '<button type="button" onclick="refreshDigicams()" style="padding:7px 12px;background:rgba(124,58,237,0.15);border:1px solid rgba(124,58,237,0.3);border-radius:8px;color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">🔄 Refresh</button>';
+      html += '<input type="text" id="bft-' + f.key + '" value="' + escHtml(curVal) + '" placeholder="atau ketik serial manual" oninput="onBackendFieldChange(\'' + f.key + '\',this.value)" style="flex:1;min-width:140px;">';
+      html += '</div>';
+      html += '<div id="bfdigistatus" style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:4px;">' + (digicamSerials.length ? digicamSerials.length + ' DSLR terdeteksi.' : 'Belum scan — klik 🔄 Refresh untuk enumerate.') + '</div>';
     } else if (f.type === 'number') {
       var nv = val !== undefined ? val : '';
       var attrs = '';
@@ -392,7 +843,7 @@ function renderFields(backendType) {
   container.innerHTML = html;
 }
 
-function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+/* escHtml is defined earlier (above buildCamList) — reused here. */
 
 /* ── FIELD CHANGE HANDLERS ── */
 function toggleField(key, rowId) {
@@ -417,6 +868,71 @@ function onBackendFieldChange(key, val) {
   markDirty();
 }
 
+/* Digicam serial picker: keep dropdown and text input in sync. */
+function onDigicamSelect(key, val) {
+  backendCfg[key] = val;
+  var ti = document.getElementById('bft-' + key);
+  if (ti) ti.value = val;
+  markDirty();
+}
+
+/* Device picker (webcam): keep dropdown and manual-entry input in sync. */
+function onDeviceSelect(key, val) {
+  backendCfg[key] = val;
+  var ti = document.getElementById('bft-' + key);
+  if (ti) ti.value = val;
+  markDirty();
+}
+
+async function refreshUsbDevices() {
+  var status = document.getElementById('bfdevstatus');
+  if (status) { status.textContent = 'Scanning…'; status.style.color = 'rgba(255,255,255,0.65)'; }
+  try {
+    var res = await fetch('/api/admin/enumerate/usbcameras');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var d = await res.json();
+    usbDevices = Array.isArray(d) ? d : (d.devices || []);
+  } catch(e) {
+    if (status) { status.textContent = 'Gagal scan: ' + e.message; status.style.color = '#f87171'; }
+    return;
+  }
+  // Re-render so the dropdown picks up the new list while keeping the current value
+  renderFields(backendCfg.backend_type || 'VirtualCamera');
+  var st2 = document.getElementById('bfdevstatus');
+  if (st2) {
+    st2.textContent = usbDevices.length
+      ? usbDevices.length + ' device terdeteksi: ' + usbDevices.join(', ')
+      : 'Tidak ada webcam terdeteksi. Ketik nama device manual (DirectShow).';
+    st2.style.color = usbDevices.length ? '#4ade80' : '#fbbf24';
+  }
+}
+
+async function refreshDigicams() {
+  var status = document.getElementById('bfdigistatus');
+  if (status) { status.textContent = 'Scanning…'; status.style.color = 'rgba(255,255,255,0.65)'; }
+  try {
+    var res = await fetch('/api/admin/enumerate/digicams', {
+      headers: (authToken && authToken !== '__bypass__') ? {'Authorization': 'Bearer ' + authToken} : {}
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    digicamSerials = await res.json();
+    if (!Array.isArray(digicamSerials)) digicamSerials = [];
+  } catch(e) {
+    digicamSerials = [];
+    if (status) { status.textContent = 'Gagal scan: ' + e.message + '. Pastikan digiCamControl jalan.'; status.style.color = '#f87171'; }
+    return;
+  }
+  // Re-render the current backend so the dropdown picks up new serials
+  renderFields(backendCfg.backend_type || 'VirtualCamera');
+  var st2 = document.getElementById('bfdigistatus');
+  if (st2) {
+    st2.textContent = digicamSerials.length
+      ? digicamSerials.length + ' DSLR terdeteksi: ' + digicamSerials.join(', ')
+      : 'Tidak ada DSLR terdeteksi. Cek koneksi USB & digiCamControl.';
+    st2.style.color = digicamSerials.length ? '#4ade80' : '#fbbf24';
+  }
+}
+
 /* ── DIRTY ── */
 function markDirty() {
   document.getElementById('btnSave').style.boxShadow = '0 0 0 3px rgba(124,58,237,0.35)';
@@ -433,16 +949,18 @@ async function doSave() {
   var btn = document.getElementById('btnSave');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    // Build updated backends section
-    var updatedBackends = Object.assign({}, cfg);
-    var backends = updatedBackends.group_backends ? JSON.parse(JSON.stringify(updatedBackends.group_backends)) : [{}];
-    if (!backends[0]) backends[0] = {};
-    backends[0].backend_config = backendCfg;
-    updatedBackends.group_backends = backends;
+    // Commit the in-progress backendCfg into its slot before serializing
+    var liveCam = ensureCam(activeCamIdx);
+    liveCam.backend_config = Object.assign({}, backendCfg);
 
+    // Build updated backends section (deep copy to avoid mutating live state)
+    var updatedBackends = JSON.parse(JSON.stringify(cfg));
+
+    var headers = { 'Content-Type': 'application/json' };
+    if (authToken && authToken !== '__bypass__') headers['Authorization'] = 'Bearer ' + authToken;
     var res = await fetch('/api/admin/config/app', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      headers: headers,
       body: JSON.stringify({ backends: updatedBackends }),
     });
     if (res.status === 401) {

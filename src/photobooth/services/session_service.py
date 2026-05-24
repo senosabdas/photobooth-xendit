@@ -144,6 +144,14 @@ class SessionService:
             return 0
         return max(0, int(self._sessions[token] - time.time()))
 
+    def invalidate(self, token: str) -> bool:
+        """Force-delete a session token (used by explicit end-session flow)."""
+        if token in self._sessions:
+            del self._sessions[token]
+            logger.info(f"Invalidated session ...{token[-6:]}")
+            return True
+        return False
+
     # --- Booth status ---
 
     def is_busy(self) -> bool:

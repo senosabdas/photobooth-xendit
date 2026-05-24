@@ -782,8 +782,9 @@
   var textState = { content: "Hey!\nLet's take some pictures! 📷", x: 50, y: 50, size: 22, color: '#ffffff' };
 
   /* ── BOOT ── */
-  window.addEventListener('DOMContentLoaded', function() {
+  window.addEventListener('DOMContentLoaded', async function() {
     buildPreviewButtons();
+    await checkAdminPasswordBypass();
     loadConfig();
     initDrag();
   });
@@ -934,6 +935,7 @@
   }
 
   function tryGetToken() {
+    if (authToken) return;
     try {
       // Try direct token key (used by layout-editor and other admin pages)
       var direct = sessionStorage.getItem('pb_admin_token');
@@ -946,6 +948,16 @@
       }
     } catch(e) {}
     // No token — will prompt on save/upload
+  }
+
+  async function checkAdminPasswordBypass() {
+    try {
+      var res = await fetch('/api/config');
+      var data = await res.json();
+      if ((data.common || {}).admin_password_enabled === false) {
+        authToken = '__bypass__';
+      }
+    } catch(e) {}
   }
 
   /* ── APPLY ALL SETTINGS TO PREVIEW ── */
@@ -1035,12 +1047,11 @@
     btn.textContent = 'Saving...';
     try {
       var payload = { uisettings: cfg };
+      var pHeaders = { 'Content-Type': 'application/json' };
+      if (authToken && authToken !== '__bypass__') pHeaders['Authorization'] = 'Bearer ' + authToken;
       var res = await fetch('/api/admin/config/app', {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + authToken,
-        },
+        headers: pHeaders,
         body: JSON.stringify(payload),
       });
       if (res.status === 401) {

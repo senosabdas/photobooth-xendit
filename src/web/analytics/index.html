@@ -532,14 +532,26 @@ function renderBarChart(containerId, rows, labelFn, valueFn, color) {
   });
 }
 
-// ── Auto-login if token exists ───────────────────────────────
+// ── Auto-login if token exists OR admin password is disabled ─────────
 (function init(){
-  if (TOKEN) {
-    document.getElementById('authOverlay').style.display = 'none';
-    loadData();
-  } else {
-    document.getElementById('loadingMsg').style.display = 'none';
-  }
+  fetch('/api/config').then(function(r){return r.json();}).then(function(data){
+    if((data.common || {}).admin_password_enabled === false){
+      if(!TOKEN) TOKEN = '__bypass__';
+    }
+    if (TOKEN) {
+      document.getElementById('authOverlay').style.display = 'none';
+      loadData();
+    } else {
+      document.getElementById('loadingMsg').style.display = 'none';
+    }
+  }).catch(function(){
+    if (TOKEN) {
+      document.getElementById('authOverlay').style.display = 'none';
+      loadData();
+    } else {
+      document.getElementById('loadingMsg').style.display = 'none';
+    }
+  });
   document.getElementById('authPass').addEventListener('keydown', function(e){
     if (e.key === 'Enter') doLogin();
   });

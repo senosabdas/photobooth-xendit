@@ -629,3 +629,47 @@ class GroupActions(BaseModel):
         description="Live mode: video recording starts at countdown, frame overlay can be applied to result.",
     )
 
+    multiangle: list[CollageConfigurationSet] = Field(
+        default=[
+            CollageConfigurationSet(
+                jobcontrol=MultiImageJobControl(
+                    ask_approval_each_capture=True,
+                    show_individual_captures_in_gallery=True,
+                ),
+                processing=CollageProcessing(
+                    canvas_width=1920,
+                    canvas_height=1280,
+                    merge_definition=[
+                        CollageMergeDefinition(
+                            description="angle 1",
+                            pos_x=80,
+                            pos_y=240,
+                            width=860,
+                            height=800,
+                            rotate=0,
+                            image_filter=PluginFilters("original"),
+                        ),
+                        CollageMergeDefinition(
+                            description="angle 2",
+                            pos_x=980,
+                            pos_y=240,
+                            width=860,
+                            height=800,
+                            rotate=0,
+                            image_filter=PluginFilters("original"),
+                        ),
+                    ],
+                    canvas_fill_background_enable=True,
+                    canvas_fill_background_color=Color("#0d0d1a"),
+                    camera_slot_per_capture=[0, 1],
+                ),
+                trigger=Trigger(
+                    ui_trigger=UiTrigger(title="Multi Angle", icon="camera_alt"),
+                    gpio_trigger=GpioTrigger(pin="23"),
+                    keyboard_trigger=KeyboardTrigger(keycode="m"),
+                ),
+            ),
+        ],
+        description="Multi-angle capture: same layout shape as collage but each slot can be assigned to a different camera/backend via camera_slot_per_capture. Presented as its own action button in the photobooth UI.",
+    )
+

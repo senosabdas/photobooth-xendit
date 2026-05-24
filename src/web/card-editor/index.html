@@ -507,12 +507,14 @@
   var pendingUploadCardId = null;
   var pendingUploadSlot   = null;
 
-  window.addEventListener('DOMContentLoaded', function() {
+  window.addEventListener('DOMContentLoaded', async function() {
+    await checkAdminPasswordBypass();
     tryGetToken();
     loadConfig();
   });
 
   function tryGetToken() {
+    if (authToken) return;
     try {
       var direct = sessionStorage.getItem('pb_admin_token');
       if (direct) { authToken = direct; return; }
@@ -520,6 +522,16 @@
       if (creds) {
         var p = JSON.parse(creds);
         if (p && p.access_token) { authToken = p.access_token; return; }
+      }
+    } catch(e) {}
+  }
+
+  async function checkAdminPasswordBypass() {
+    try {
+      var res = await fetch('/api/config');
+      var data = await res.json();
+      if ((data.common || {}).admin_password_enabled === false) {
+        authToken = '__bypass__';
       }
     } catch(e) {}
   }
@@ -934,9 +946,11 @@
     fd.append('upload_target_folder', 'userdata/frames');
     fd.append('uploaded_files', file);
     try {
+      var uHeaders = {};
+      if (authToken && authToken !== '__bypass__') uHeaders['Authorization'] = 'Bearer ' + authToken;
       var res = await fetch('/api/admin/files/file/upload', {
         method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + authToken },
+        headers: uHeaders,
         body: fd,
       });
       if (res.status === 401) { authToken = null; showToast('Session expired, login ulang', 'error'); return; }
@@ -1004,9 +1018,11 @@
     btn.disabled = true; btn.textContent = 'Saving...';
     try {
       var payload = { xendit: cfg.xendit || {}, uisettings: cfg.uisettings || {} };
+      var sHeaders = { 'Content-Type': 'application/json' };
+      if (authToken && authToken !== '__bypass__') sHeaders['Authorization'] = 'Bearer ' + authToken;
       var res = await fetch('/api/admin/config/app', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        headers: sHeaders,
         body: JSON.stringify(payload),
       });
       if (res.status === 401) { authToken = null; document.getElementById('loginOverlay').classList.add('show'); return; }

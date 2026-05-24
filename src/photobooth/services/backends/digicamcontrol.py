@@ -1,4 +1,5 @@
 import logging
+import subprocess
 import tempfile
 import time
 import urllib.parse
@@ -58,6 +59,17 @@ class DigicamcontrolBackend(AbstractBackend):
         self._enabled_liveview: bool = False
         self._lores_data: GeneralBytesResult = GeneralBytesResult(data=b"", condition=Condition())
 
+    def _url(self, path: str) -> str:
+        """Build a digiCamControl URL. When camera_serial is configured, cameraserial
+        query parameter is appended so the command targets that specific DSLR in a
+        multi-camera setup. Endpoints without a `?` (/session.json, /liveview.jpg,
+        /image/...) are returned unchanged — those are global to the digiCamControl
+        instance, not per-camera."""
+        url = f"{self._config.base_url}{path}"
+        if self._config.camera_serial and "?" in url:
+            url = f"{url}&cameraserial={urllib.parse.quote(self._config.camera_serial, safe='')}"
+        return url
+
     def start(self):
         super().start()
 
@@ -77,11 +89,18 @@ class DigicamcontrolBackend(AbstractBackend):
         with self._hires_data.condition:
             self._hires_data.request.set()
 
-            if not self._hires_data.condition.wait(timeout=8):
-                self._hires_data.request.clear()  # clear hq request even if failed, parent class might retry again
-                raise TimeoutError("timeout receiving frames")
+            # Wait a bit longer than the worker's polling timeout so the worker reports
+            # the precise reason (capture vs transfer) instead of this generic message.
+            wait_timeout = self._config.capture_timeout_s + 10
+            if not self._hires_data.condition.wait(timeout=wait_timeout):
+                self._hires_data.request.clear()
+                raise TimeoutError(
+                    f"timeout receiving frames ({wait_timeout}s) — check digiCamControl is running, "
+                    "camera connected, and not in Movie mode"
+                )
 
-            assert self._hires_data.filepath
+            if not self._hires_data.filepath:
+                raise RuntimeError("capture completed but no file path was set — check previous logs for capture errors")
             return self._hires_data.filepath
 
     #
@@ -111,10 +130,16 @@ class DigicamcontrolBackend(AbstractBackend):
         logger.debug("enable liveview and minimize windows")
         try:
             session = requests.Session()
-            r = session.get(f"{self._config.base_url}/?CMD=LiveViewWnd_Show")
+            r = session.get(self._url("/?CMD=LiveViewWnd_Show"))
             r.raise_for_status()
-            r = session.get(f"{self._config.base_url}/?CMD=All_Minimize")
+            r = session.get(self._url("/?CMD=All_Minimize"))
             r.raise_for_status()
+            # Hide AF "active area" rectangle overlay drawn on liveview.jpg.
+            # digiCamControl resets this toggle to ON on every start, so we re-issue it here.
+            try:
+                session.get(self._url("/?CMD=LiveView_NoProcess"), timeout=2)
+            except requests.RequestException as exc:
+                logger.debug(f"could not send LiveView_NoProcess: {exc}")
         except Exception as exc:
             logger.exception(exc)
             logger.error("fail set preview mode! no power? no connection?")
@@ -130,7 +155,7 @@ class DigicamcontrolBackend(AbstractBackend):
         # when stopping the backend also stop the livestream by following command.
         # if livestream is stopped, the camera is available to other processes again.
         session = requests.Session()
-        session.get(f"{self._config.base_url}/?CMD=LiveViewWnd_Hide")
+        session.get(self._url("/?CMD=LiveViewWnd_Hide"))
         # not raise_for_status, because we ignore and want to continue stopping the backend
 
     def run_service(self):
@@ -148,60 +173,132 @@ class DigicamcontrolBackend(AbstractBackend):
                     # Stop live view before capture — Canon M50 returns 0x8D0C (LV_REL_PROHIBIT) if liveview is active
                     if self._enabled_liveview:
                         try:
-                            session.get(f"{self._config.base_url}/?CMD=LiveViewWnd_Hide", timeout=3)
-                            time.sleep(0.5)
+                            session.get(self._url("/?CMD=LiveViewWnd_Hide"), timeout=3)
+                            delay = self._config.capture_delay_ms / 1000.0
+                            logger.debug(f"waiting {delay}s after liveview stop before capture")
+                            time.sleep(delay)
                         except Exception as exc:
                             logger.warning(f"could not stop liveview before capture: {exc}")
 
-                    # capture request, afterwards read file to buffer
-                    # Use forward slashes — digiCamControl does not handle %5C (URL-encoded backslash)
+                    # Use CameraControlRemoteCmd.exe for direct-to-file capture — bypasses
+                    # digiCamControl transfer/session settings entirely.
                     tmp_dir = Path(tempfile.gettempdir()) / "photobooth_dcc"
                     tmp_dir.mkdir(parents=True, exist_ok=True)
-                    tmp_dir_str = str(tmp_dir).replace("\\", "/")
+                    out_file = tmp_dir / f"capture_{int(time.time()*1000)}.jpg"
 
-                    logger.info(f"requesting digicamcontrol to store files to {tmp_dir_str}")
+                    # Strategy: track new files via /session.json (digiCamControl's authoritative file list).
+                    # `lastcaptured` API returns "?" for save-to-card mode, but session.json always tracks
+                    # downloaded files with their absolute local paths.
 
-                    # Set download folder
-                    r = session.get(
-                        f"{self._config.base_url}/?slc=set&param1=session.folder&param2={urllib.parse.quote(tmp_dir_str, safe=':/')}"
-                    )
-                    logger.debug(f"set folder response: {r.text!r}")
-                    if r.text.strip() not in ("OK", "ok"):
-                        raise RuntimeError(f"error setting directory: {r.text}")
+                    # Snapshot existing files in session before capture
+                    files_before_ids = set()
+                    capture_start_time = time.time()
+                    try:
+                        r = session.get(f"{self._config.base_url}/session.json", timeout=5)
+                        r.raise_for_status()
+                        sdata = r.json()
+                        existing_files = sdata.get("Files", [])
+                        files_before_ids = {f.get("Id") for f in existing_files}
+                        logger.info(
+                            f"session has {len(files_before_ids)} files before capture. "
+                            f"Folder={sdata.get('Folder')!r} "
+                            f"DownloadThumbOnly={sdata.get('DownloadThumbOnly')} "
+                            f"DownloadOnlyJpg={sdata.get('DownloadOnlyJpg')}"
+                        )
+                    except Exception as exc:
+                        logger.warning(f"could not read session.json snapshot: {exc}")
+
+                    # Trigger capture via web API
+                    cmd_name = "capturenoaf" if self._config.no_af_capture else "capture"
+                    logger.info(f"triggering capture via web API ({cmd_name})")
+                    r = session.get(self._url(f"/?slc={cmd_name}&param1=&param2="), timeout=10)
                     r.raise_for_status()
+                    capture_response = r.text.strip()
+                    logger.info(f"capture response: {capture_response!r}")
+                    if capture_response.lower() not in ("ok", ""):
+                        if "error" in capture_response.lower() or "message:" in capture_response.lower():
+                            import re
+                            m = re.search(r"message:\s*(.+?)(?:\r|\n|;|$)", capture_response, re.IGNORECASE)
+                            cam_msg = m.group(1).strip() if m else capture_response
+                            raise RuntimeError(
+                                f"Camera error: {cam_msg}. Cek: card terpasang? mode P/Av/Tv/M? lens cap dilepas?"
+                            )
 
-                    # Ensure full image (not thumb only) is downloaded to PC
-                    session.get(f"{self._config.base_url}/?slc=set&param1=session.downloadthumbonly&param2=False")
-
-                    r = session.get(f"{self._config.base_url}/?slc=capture&param1=&param2=")
-                    r.raise_for_status()
-                    if r.text.strip() not in ("OK", "ok"):
-                        raise RuntimeError(f"error capture, digicamcontrol exception, status_code {r.status_code}, text: {r.text}")
-
+                    # Poll session.json for new file entry
                     captured_filepath = None
-                    for attempt in range(15):
+                    last_logged_count = len(files_before_ids)
+                    poll_interval = 0.4
+                    max_attempts = max(1, int(self._config.capture_timeout_s / poll_interval))
+                    for attempt in range(max_attempts):
+                        time.sleep(poll_interval)
                         try:
-                            r = session.get(f"{self._config.base_url}/?slc=get&param1=lastcaptured&param2=")
+                            r = session.get(f"{self._config.base_url}/session.json", timeout=5)
                             r.raise_for_status()
-                            fn = r.text.strip()
-                            if fn in ("-", "?", ""):
-                                error_translation = {"-": "capture still in process", "?": "not yet captured", "": "empty response"}
-                                raise RuntimeError(f"waiting: {error_translation.get(fn, fn)}")
-                            # lastcaptured may return full path or just filename
-                            candidate = Path(fn) if Path(fn).is_absolute() else tmp_dir / fn
-                            if not candidate.exists():
-                                raise RuntimeError(f"file not yet on disk: {candidate}")
-                            captured_filepath = candidate
-                            break
+                            sdata = r.json()
+                            all_files = sdata.get("Files", [])
+                            if len(all_files) != last_logged_count and attempt % 3 == 0:
+                                logger.info(f"poll {attempt}: session has {len(all_files)} files (was {last_logged_count})")
+                                last_logged_count = len(all_files)
 
+                            new_files = [f for f in all_files if f.get("Id") not in files_before_ids]
+                            if new_files:
+                                newest = max(new_files, key=lambda f: f.get("FileDate", ""))
+                                file_path = newest.get("FileName", "")
+                                logger.info(
+                                    f"NEW file in session: name={newest.get('Name')!r} "
+                                    f"path={file_path!r} date={newest.get('FileDate')!r} "
+                                    f"isJpg={newest.get('IsJpg')} isRaw={newest.get('IsRaw')}"
+                                )
+                                if file_path and Path(file_path).exists():
+                                    size = Path(file_path).stat().st_size
+                                    if size >= 1024:
+                                        captured_filepath = Path(file_path)
+                                        logger.info(f"using local file: {file_path} ({size} bytes)")
+                                        break
+                                    else:
+                                        logger.warning(f"file too small ({size} bytes), may still be downloading")
+                                        continue
+                                # File listed but not on disk — try /image/<basename> fallback
+                                basename = newest.get("Name") or Path(file_path).name
+                                if basename:
+                                    out_file = tmp_dir / f"capture_{int(time.time()*1000)}_{basename}"
+                                    try:
+                                        r = session.get(
+                                            f"{self._config.base_url}/image/{urllib.parse.quote(basename, safe='')}",
+                                            timeout=20,
+                                        )
+                                        if r.status_code == 200 and r.content and len(r.content) >= 1024:
+                                            out_file.write_bytes(r.content)
+                                            captured_filepath = out_file
+                                            logger.info(f"downloaded via /image/: {len(r.content)} bytes")
+                                            break
+                                        else:
+                                            logger.debug(f"/image/ returned status={r.status_code} size={len(r.content)}")
+                                    except requests.RequestException as exc:
+                                        logger.debug(f"/image/ download not ready yet: {exc}")
                         except Exception as exc:
-                            logger.warning(f"still waiting for picture, {attempt=}, retrying. error: {exc}")
-                            time.sleep(0.5)
-                            continue
+                            logger.debug(f"session.json poll error: {exc}")
 
-                    if captured_filepath is None:
-                        logger.critical("finally failed after 15 attempts to capture image!")
-                        raise RuntimeError("finally failed after 15 attempts to capture image!")
+                    if not captured_filepath:
+                        # Final diagnostic — fetch session.json one more time to log state
+                        try:
+                            r = session.get(f"{self._config.base_url}/session.json", timeout=5)
+                            sdata = r.json()
+                            all_files = sdata.get("Files", [])
+                            logger.error(
+                                f"GIVING UP after {time.time()-capture_start_time:.1f}s. "
+                                f"session has {len(all_files)} files total (before capture: {len(files_before_ids)}). "
+                                f"Latest 3 files: {[(f.get('Name'), f.get('FileDate')) for f in all_files[-3:]]}"
+                            )
+                        except Exception:
+                            pass
+                        raise RuntimeError(
+                            "Capture OK but no new file appeared in session.json. "
+                            "Cek log INFO untuk lihat state session.json. "
+                            "Kemungkinan: (1) kamera triggered tapi gagal save ke PC, "
+                            "(2) save mode = camera only (digiCamControl tidak track), "
+                            "(3) DownloadThumbOnly masih ON."
+                        )
 
                     # success
                     with self._hires_data.condition:
@@ -210,6 +307,10 @@ class DigicamcontrolBackend(AbstractBackend):
 
                 except Exception as exc:
                     logger.critical(f"error capture! check logs for errors. {exc}")
+                    # notify the waiter immediately so it doesn't wait 30s timeout
+                    with self._hires_data.condition:
+                        self._hires_data.filepath = None
+                        self._hires_data.condition.notify_all()
 
                 finally:
                     # only capture one pic and return to lores streaming afterwards
@@ -251,7 +352,10 @@ class DigicamcontrolBackend(AbstractBackend):
                         preview_failcounter = 0
 
                     if not r.content:
-                        raise RuntimeError("liveview.jpg returned empty content — camera not ready or liveview not active")
+                        # Empty frame — camera/liveview not ready yet. Skip without crashing the service.
+                        logger.debug("liveview.jpg returned empty content, skipping frame")
+                        time.sleep(0.2)
+                        continue
 
                     with self._lores_data.condition:
                         self._lores_data.data = r.content

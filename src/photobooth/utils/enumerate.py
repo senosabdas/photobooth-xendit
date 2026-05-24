@@ -45,36 +45,111 @@ def webcameras() -> list[str]:
 
         return devices
 
-    def _webcameras_windows() -> list[str]:
-        devices = []
+    def _webcameras_windows_dshow() -> list[str]:
+        """Enumerate via FFmpeg's dshow listing — returns the exact device names
+        DirectShow expects, which is what `av.open("video=<name>", format="dshow")`
+        needs. This is the source of truth on Windows.
+        """
         try:
-            # PowerShell command to fetch usb webcams (1st line) as well as internal cameras (2nd line)
-            pwsh = r"""
-            $pnpdevs = Get-PnpDevice -Status OK | Where-Object { $_.Class -in @("Camera","Image") } | Select-Object -ExpandProperty FriendlyName
-            $cimdevs = Get-CimInstance Win32_PnPEntity |
-                Where-Object { $_.Name -match "Camera" -or $_.Caption -match "Camera" } |
-                Select-Object -ExpandProperty Name
+            import av  # type: ignore
+            import av.logging  # type: ignore
+        except ImportError:
+            return []
 
-            # Combine first, then sort, then stream each element as its own line
-            ($pnpdevs + $cimdevs) |
-                Sort-Object -Unique |
-                Out-String -Stream
-            """
+        captured: list[str] = []
 
+        def _cb(level, prefix, msg):  # ffmpeg log callback
+            captured.append(msg)
+
+        old_level = av.logging.get_level()
+        try:
+            av.logging.set_libav_level(av.logging.INFO)
+            try:
+                av.logging.set_log_callback(_cb)
+            except AttributeError:
+                # older PyAV exposed it as set_callback
+                getattr(av.logging, "set_callback", lambda _c: None)(_cb)
+            try:
+                # `dummy` will fail to open; ffmpeg prints the device list as a side-effect.
+                av.open("dummy", format="dshow", options={"list_devices": "true"})
+            except Exception:
+                pass  # expected
+        finally:
+            try:
+                av.logging.restore_default_callback()
+            except Exception:
+                pass
+            try:
+                av.logging.set_libav_level(old_level)
+            except Exception:
+                pass
+
+        devices: list[str] = []
+        seen = set()
+        # ffmpeg output formats observed across versions:
+        #   [dshow @ 0x...]  "Logitech BRIO" (video)
+        #   [dshow @ 0x...]  "Logitech BRIO"
+        # We only want video devices, so prefer the (video) marker when present.
+        # Strategy: collect all quoted names that aren't followed by "(audio)".
+        for raw in captured:
+            for line in raw.splitlines():
+                if "(audio)" in line.lower():
+                    continue
+                m = re.search(r'"([^"]+)"', line)
+                if not m:
+                    continue
+                name = m.group(1).strip()
+                if not name or name.lower().endswith("@device_pnp_") or name in seen:
+                    continue
+                seen.add(name)
+                devices.append(name)
+        return devices
+
+    def _webcameras_windows_pnp() -> list[str]:
+        """Fallback: widened PowerShell PnP query. Names here may NOT match what
+        DirectShow expects — kept as a fallback so the dropdown isn't empty.
+        """
+        pwsh = r"""
+        $cls = @("Camera","Image","MEDIA")
+        $pnpdevs = Get-PnpDevice -Status OK |
+            Where-Object { $cls -contains $_.Class -or $_.FriendlyName -match "Camera|Webcam|Video|UVC" } |
+            Select-Object -ExpandProperty FriendlyName
+        $cimdevs = Get-CimInstance Win32_PnPEntity |
+            Where-Object { $_.Name -match "Camera|Webcam|Video|UVC" -or $_.Caption -match "Camera|Webcam|Video|UVC" } |
+            Select-Object -ExpandProperty Name
+
+        ($pnpdevs + $cimdevs) |
+            Where-Object { $_ -and -not ($_ -match "audio|microphone|sound") } |
+            Sort-Object -Unique |
+            Out-String -Stream
+        """
+        try:
             result = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", pwsh],
                 capture_output=True,
                 text=True,
                 check=True,
             )
-
-            devices += [line.strip() for line in result.stdout.split("\n") if line.strip()]
         except Exception as exc:
-            logger.warning(f"error enumerating webcams: {exc}")
+            logger.warning(f"PnP webcam enumeration failed: {exc}")
+            return []
+        return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
-        logger.info(f"found webcameras: {[f'{device}' for device in devices]}")
+    def _webcameras_windows() -> list[str]:
+        # Primary: DirectShow (returns the exact names the backend will use)
+        dshow = _webcameras_windows_dshow()
+        # Fallback / supplement: PnP (in case dshow returns nothing)
+        pnp = _webcameras_windows_pnp() if not dshow else []
 
-        return devices
+        merged: list[str] = []
+        seen: set[str] = set()
+        for name in dshow + pnp:
+            if name and name not in seen:
+                seen.add(name)
+                merged.append(name)
+
+        logger.info(f"found webcameras (dshow={len(dshow)}, pnp_fallback={len(pnp)}): {merged}")
+        return merged
 
     def _webcameras_darwin() -> list[str]:
         result = subprocess.run(["system_profiler", "SPCameraDataType"], capture_output=True, text=True)

@@ -498,6 +498,31 @@ def get_extend_status(extend_payment_id: str):
     return {"status": "paid", "remaining_seconds": new_remaining}
 
 
+@payment_router.post("/session/end")
+def end_session(request: Request):
+    """Explicit end-session: abort any running job and invalidate the token.
+
+    Prevents leftover workflow state from leaking into the next session — e.g.
+    user ends while in photo-preview, immediately starts a new session, and
+    the SSE stream replays the old `present` state.
+    """
+    from ..services.session_service import session_service
+
+    session_token = request.cookies.get("pb_session", "")
+    cleared_job = False
+    try:
+        cleared_job = container.processing_service.force_end_session()
+    except Exception as exc:
+        logger.exception(exc)
+        # Don't fail the request — still invalidate the token below.
+
+    invalidated = session_service.invalidate(session_token) if session_token else False
+    logger.info(
+        f"End-session: token_invalidated={invalidated} workflow_cleared={cleared_job}"
+    )
+    return {"status": "ended", "workflow_cleared": cleared_job, "token_invalidated": invalidated}
+
+
 @payment_router.post("/session/extend-bypass")
 def bypass_extend_payment(request: Request, quantity: int = 1):
     """Instantly extend session without payment (dev bypass only)."""

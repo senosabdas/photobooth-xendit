@@ -262,6 +262,31 @@ class GroupCameraDigicamcontrol(BaseModelCamera):
         default="http://127.0.0.1:5513",
         description="Base URL used to connect to the host running the digicamcontrol software. Usually photobooth-app and digicamcontrol are on the same computer and no adjustmend needed.",
     )
+    camera_serial: str = Field(
+        default="",
+        description="Serial DSLR yang ditarget di digiCamControl (untuk setup multi-DSLR). Kosongkan untuk pakai kamera aktif default. Jika diisi, semua perintah akan diberi parameter cameraserial sehingga capture/liveview hanya mengena kamera tersebut. Klik refresh di UI untuk enumerate.",
+        json_schema_extra={"list_api": "/api/admin/enumerate/digicams"},
+    )
+    no_af_capture: bool = Field(
+        default=True,
+        description="Capture without autofocus (capturenoaf). Recommended for photobooth use — camera stays at pre-set focus. Disable if you want the camera to AF before each shot.",
+    )
+    capture_delay_ms: int = Field(
+        default=800,
+        ge=0,
+        le=5000,
+        description="Milliseconds to wait after stopping liveview before triggering capture. Increase if camera reports shutter errors (e.g. Canon M50 needs ~800ms).",
+    )
+    capture_timeout_s: int = Field(
+        default=40,
+        ge=5,
+        le=120,
+        description="Max seconds to wait for the captured file to appear in digiCamControl's session.json. Increase for slow USB 2.0 or 'Save to PC + camera' mode (camera writes to SD card before transferring to PC).",
+    )
+    remotecmd_path: str = Field(
+        default=r"C:\Program Files (x86)\digiCamControl\CameraControlRemoteCmd.exe",
+        description="Path to CameraControlRemoteCmd.exe. Used for direct-to-file capture (more reliable than web API transfer). Leave empty to use web API only.",
+    )
 
 
 class WigglecamNodes(BaseModel):

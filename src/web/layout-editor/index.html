@@ -237,15 +237,6 @@
     }
     .frame-preview.show { display: block; }
 
-    .file-list { max-height: 120px; overflow-y: auto; }
-    .file-item {
-      padding: 5px 8px; border-radius: 6px; font-size: 12px; cursor: pointer;
-      display: flex; align-items: center; gap: 6px; transition: background .1s;
-    }
-    .file-item:hover { background: rgba(255,255,255,0.07); }
-    .file-item.selected-file { background: rgba(124,58,237,0.2); color: #a78bfa; }
-    .file-item-name { flex:1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
     .color-inp { width: 36px; height: 28px; border: none; border-radius: 6px; cursor: pointer; padding: 0; }
     .row-inline { display: flex; align-items: center; gap: 8px; }
 
@@ -283,6 +274,11 @@
 <div id="app">
   <div class="header">
     <div class="header-title">🎨 Layout Editor</div>
+    <label style="font-size:11px;color:var(--muted);font-weight:600">Mode:</label>
+    <select id="actionTypeSelect" class="form-inp" style="width:auto;padding:5px 10px;font-size:12px" onchange="switchActionType(this.value)">
+      <option value="collage">🎬 Collage (single camera)</option>
+      <option value="multiangle">📸 Multi-Angle (multi camera)</option>
+    </select>
     <span class="save-status" id="saveStatus"></span>
     <button class="btn btn-sm btn-ghost" onclick="undo()" title="Ctrl+Z" id="btnUndo">↩ Undo</button>
     <button class="btn btn-sm btn-ghost" onclick="redo()" title="Ctrl+Y" id="btnRedo">↪ Redo</button>
@@ -296,7 +292,10 @@
     <div class="sidebar">
       <div class="sidebar-head">
         Layout
-        <button class="btn btn-sm btn-ghost" onclick="addLayout()" title="Tambah layout baru">+</button>
+        <span style="margin-left:auto;display:flex;gap:4px">
+          <button class="btn btn-sm btn-ghost" onclick="openLayoutGallery()" title="Lihat semua layout" style="margin:0;font-size:11px;padding:3px 8px">👁 Semua</button>
+          <button class="btn btn-sm btn-ghost" onclick="addLayout()" title="Tambah layout baru" style="margin:0">+</button>
+        </span>
       </div>
       <div style="padding:8px 10px;border-bottom:1px solid var(--border)">
         <select id="layoutSelect" class="form-inp" style="width:100%;font-size:12px;padding:6px 8px;" onchange="selectLayout(parseInt(this.value))"></select>
@@ -436,10 +435,26 @@
             <button class="btn btn-sm btn-ghost" onclick="openPrinterPrefs()" title="Buka Printer Preferences Windows">⚙️</button>
             <button class="btn btn-sm btn-ghost" onclick="doTestPrint()" title="Test Print">🖨️</button>
           </div>
+          <input class="form-inp" id="printPrinterManual" type="text"
+            placeholder="Atau ketik COM port, mis: COM3"
+            oninput="onPrintPrinterManualInput()"
+            style="margin-top:6px;font-size:12px" />
         </div>
         <div class="form-row">
           <label class="form-label">Jumlah Salinan</label>
           <input class="form-inp" id="printCopies" type="number" min="1" max="99" value="1" oninput="onPrintCopiesChange()" />
+        </div>
+        <div class="form-row" id="niimbotSizeRow" style="display:none">
+          <label class="form-label">Ukuran Label (mm)</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input class="form-inp" id="niimbotWidth" type="number" min="5" max="300" value="50" step="0.5"
+              style="width:72px" title="Lebar label Niimbot (mm)" />
+            <span style="color:var(--muted);font-size:12px">×</span>
+            <input class="form-inp" id="niimbotHeight" type="number" min="5" max="300" value="30" step="0.5"
+              style="width:72px" title="Panjang label Niimbot (mm)" />
+            <span style="color:var(--muted);font-size:11px">mm</span>
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Ukuran fisik label, bukan canvas. B21 Pro = 50×30mm.</div>
         </div>
       </div>
 
@@ -448,15 +463,10 @@
         <div class="panel-section-title">Frame Overlay</div>
         <img class="frame-preview" id="framePrev" />
         <div class="form-row">
-          <label class="form-label">Upload PNG baru</label>
+          <label class="form-label">Frame PNG</label>
           <input type="file" id="frameUploadInput" accept=".png,.jpg,.webp" style="display:none" onchange="uploadFrame()" />
-          <button class="btn btn-sm btn-ghost" style="width:100%;margin-bottom:8px" onclick="document.getElementById('frameUploadInput').click()">📁 Pilih File</button>
-        </div>
-        <div class="form-row">
-          <label class="form-label">Pilih frame tersimpan</label>
-          <div class="file-list" id="frameFileList">
-            <div style="font-size:12px;color:var(--muted);padding:4px 0">Memuat...</div>
-          </div>
+          <button class="btn btn-sm btn-ghost" style="width:100%;margin-bottom:4px" onclick="document.getElementById('frameUploadInput').click()">📁 Pilih / Ganti Frame</button>
+          <div style="font-size:10px;color:var(--muted);line-height:1.4">Pilih file PNG → otomatis tersimpan per-layout. Frame lama dibersihkan saat Simpan.</div>
         </div>
         <div class="form-row" id="frameSizeControls" style="display:none">
           <label class="form-label">Posisi &amp; Ukuran</label>
@@ -531,6 +541,13 @@
             <button class="btn btn-sm btn-ghost" style="width:100%" onclick="openStickerPicker('change')">📁 Ganti Gambar</button>
             <div id="sPredefinedName" style="font-size:11px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
           </div>
+          <div class="form-row" id="sCameraRow" style="display:none">
+            <label class="form-label">📷 Kamera (multi-angle)</label>
+            <select class="form-inp" id="sCamera" onchange="onSlotPropChange()">
+              <option value="-1">— Default (Main Camera) —</option>
+            </select>
+            <div style="font-size:10px;color:var(--muted);margin-top:3px">Pilih kamera untuk slot foto ini. Default = kamera utama.</div>
+          </div>
           <div class="slot-actions" style="margin-top:4px">
             <button class="btn btn-sm btn-danger" onclick="deleteSelectedSlot()">🗑 Hapus</button>
             <button class="btn btn-sm btn-ghost" onclick="duplicateSelectedSlot()">⧉ Duplikat</button>
@@ -560,6 +577,20 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="stickerUploadInput" accept=".png,.jpg,.jpeg,.webp" style="display:none" onchange="onStickerFileSelected()" />
 
+<!-- Layout Gallery overlay -->
+<div id="layoutGalleryOv" style="display:none;position:fixed;inset:0;z-index:300;background:rgba(8,8,18,0.92);backdrop-filter:blur(8px);font-family:'Segoe UI',system-ui,sans-serif">
+  <div style="height:100vh;display:flex;flex-direction:column">
+    <div style="padding:18px 24px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:14px;flex-shrink:0">
+      <div style="font-size:18px;font-weight:800;color:#fff">📂 Semua Layout</div>
+      <span id="layoutGalleryCount" style="font-size:12px;color:rgba(255,255,255,0.4);font-weight:600"></span>
+      <input id="layoutGallerySearch" type="text" placeholder="🔍 Cari nama layout…" oninput="renderLayoutGallery()"
+        style="margin-left:auto;width:260px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;font-size:13px" />
+      <button class="btn btn-sm btn-ghost" onclick="closeLayoutGallery()" style="margin:0">✕ Tutup</button>
+    </div>
+    <div id="layoutGalleryGrid" style="flex:1;overflow-y:auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;align-content:start"></div>
+  </div>
+</div>
+
 <script>
 // ── State ──────────────────────────────────────────────────────────
 var token = sessionStorage.getItem('pb_admin_token') || '';
@@ -568,6 +599,8 @@ var activeIdx = 0;       // current layout index
 var selectedSlot = null; // index of selected slot div
 var scale = 1;           // canvas display scale
 var canvasW = 1920, canvasH = 1080; // current layout canvas size
+var availableCameras = []; // [{description, backend_type}] from cfg.backends.group_backends
+var currentActionType = 'collage'; // 'collage' or 'multiangle' — which action list we're editing
 
 // Drag/resize state
 var drag = null; // {type:'move'|'resize', slotIdx, handle, startX, startY, origRect}
@@ -700,14 +733,26 @@ async function doLogin() {
 
 async function checkAuth() {
   if (!token) return false;
+  if (token === '__bypass__') return true;
   try {
     var res = await fetch('/api/admin/auth/me', { headers: {'Authorization': 'Bearer ' + token} });
     return res.ok;
   } catch(e) { return false; }
 }
 
+async function checkAdminPasswordBypass() {
+  try {
+    var res = await fetch('/api/config');
+    var data = await res.json();
+    if ((data.common || {}).admin_password_enabled === false) {
+      token = '__bypass__';
+    }
+  } catch(e) {}
+}
+
 // ── Init ───────────────────────────────────────────────────────────
 window.addEventListener('load', async function() {
+  await checkAdminPasswordBypass();
   var authed = await checkAuth();
   if (authed) showApp();
   // else login screen stays visible
@@ -717,7 +762,6 @@ async function showApp() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   await loadConfig();
-  loadFrameList();
   loadPrinterList();
   window.addEventListener('resize', fitCanvas);
 }
@@ -726,13 +770,91 @@ async function showApp() {
 async function loadConfig() {
   var res = await fetch('/api/config');
   var cfg = await res.json();
-  allLayouts = JSON.parse(JSON.stringify((cfg.actions && cfg.actions.collage) ? cfg.actions.collage : []));
+  // Snapshot camera list once — used to populate per-slot camera picker.
+  var gbs = (cfg.backends && cfg.backends.group_backends) || [];
+  availableCameras = gbs.map(function(gb) {
+    var bc = gb.backend_config || {};
+    return {
+      description: gb.description || '',
+      backend_type: bc.backend_type || '',
+      enabled: gb.enabled !== false
+    };
+  });
+  var actionList = (cfg.actions && cfg.actions[currentActionType]) ? cfg.actions[currentActionType] : [];
+  allLayouts = JSON.parse(JSON.stringify(actionList));
   if (allLayouts.length === 0) addLayout(true);
+  // Distribute camera_slot_per_capture[] onto each photo slot as _camera_idx (UI state).
+  allLayouts.forEach(distributeCameraSlotPerCaptureToSlots);
+  populateCameraDropdownOptions();
+  var atSel = document.getElementById('actionTypeSelect');
+  if (atSel) atSel.value = currentActionType;
   renderLayoutList();
+  activeIdx = 0;
   selectLayout(0);
   // Seed history with initial loaded state
   _history = [JSON.stringify(allLayouts)];
   _historyIdx = 0;
+}
+
+async function switchActionType(newType) {
+  if (newType !== 'collage' && newType !== 'multiangle') return;
+  if (newType === currentActionType) return;
+  // Warn if there are unsaved changes — undo history seed is the saved state.
+  var isDirty = _history.length > 0 && _history[0] !== JSON.stringify(allLayouts);
+  if (isDirty) {
+    var ok = confirm('Ada perubahan yang belum disimpan di mode "' + currentActionType + '". Pindah mode akan membuang perubahan tersebut. Lanjut?');
+    if (!ok) {
+      document.getElementById('actionTypeSelect').value = currentActionType;
+      return;
+    }
+  }
+  currentActionType = newType;
+  selectedSlot = null;
+  await loadConfig();
+}
+
+function _isPhotoSlot(s) {
+  return !s.predefined_image && s._slot_type !== 'qr' && s.slot_type !== 'qr';
+}
+
+function distributeCameraSlotPerCaptureToSlots(layout) {
+  var arr = (layout.processing && layout.processing.camera_slot_per_capture) || [];
+  var photoIdx = 0;
+  (layout.processing.merge_definition || []).forEach(function(s) {
+    if (!_isPhotoSlot(s)) return;
+    var v = (photoIdx < arr.length && arr[photoIdx] !== null && arr[photoIdx] !== undefined) ? arr[photoIdx] : -1;
+    s._camera_idx = v;
+    photoIdx++;
+  });
+}
+
+function rebuildCameraSlotPerCapture(layout) {
+  var arr = [];
+  (layout.processing.merge_definition || []).forEach(function(s) {
+    if (!_isPhotoSlot(s)) return;
+    var v = (s._camera_idx === undefined || s._camera_idx === null) ? -1 : parseInt(s._camera_idx);
+    if (isNaN(v)) v = -1;
+    arr.push(v);
+  });
+  // Trim trailing -1s — backend treats out-of-range as default.
+  while (arr.length > 0 && arr[arr.length - 1] === -1) arr.pop();
+  return arr;
+}
+
+function populateCameraDropdownOptions() {
+  var sel = document.getElementById('sCamera');
+  if (!sel) return;
+  sel.innerHTML = '<option value="-1">— Default (Main Camera) —</option>';
+  availableCameras.forEach(function(cam, i) {
+    var opt = document.createElement('option');
+    opt.value = i;
+    var label = 'Cam ' + (i + 1);
+    if (cam.description) label += ': ' + cam.description;
+    if (cam.backend_type) label += ' (' + cam.backend_type + ')';
+    if (!cam.enabled) label += ' [disabled]';
+    opt.textContent = label;
+    sel.appendChild(opt);
+  });
 }
 
 async function saveConfig() {
@@ -742,17 +864,36 @@ async function saveConfig() {
   // Ensure selected slot props are flushed
   flushSlotProps();
 
-  var payload = { actions: { collage: allLayouts } };
+  // Rebuild camera_slot_per_capture for each layout from per-slot _camera_idx state.
+  allLayouts.forEach(function(layout) {
+    layout.processing.camera_slot_per_capture = rebuildCameraSlotPerCapture(layout);
+    // Force ui_trigger.show_button=false: layouts are accessed via the unified
+    // picker (Multi Angle / Collage button injected from static.py), never as
+    // standalone home-row buttons. Visibility of the unified button is controlled
+    // by ui-settings (show_action_multiangle / show_action_collage). Leaving this
+    // true causes the upstream Vue SPA to also render per-layout buttons that the
+    // editor has no toggle for — see #baa-button leak.
+    layout.trigger = layout.trigger || {};
+    layout.trigger.ui_trigger = layout.trigger.ui_trigger || {};
+    layout.trigger.ui_trigger.show_button = false;
+  });
+
+  var payload = { actions: {} };
+  payload.actions[currentActionType] = allLayouts;
   try {
+    var _headers = { 'Content-Type': 'application/json' };
+    if (token && token !== '__bypass__') _headers['Authorization'] = 'Bearer ' + token;
     var res = await fetch('/api/admin/config/app', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      headers: _headers,
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     setSaveStatus('saved', '✓ Tersimpan');
     showToast('Config berhasil disimpan!');
     setTimeout(() => setSaveStatus('',''), 3000);
+    // Clean up frame files no longer referenced by any layout (in either mode).
+    _cleanupOrphanFrames();
   } catch(e) {
     setSaveStatus('error', '✕ Gagal simpan: ' + e.message);
   }
@@ -763,6 +904,244 @@ function setSaveStatus(cls, msg) {
   var el = document.getElementById('saveStatus');
   el.className = 'save-status' + (cls ? ' ' + cls : '');
   el.textContent = msg;
+}
+
+// ── Layout gallery (grid view of all layouts) ──────────────────────
+var _SLOT_THUMB_COLORS = [
+  {f:'rgba(239,68,68,0.82)',s:'#ef4444',t:'#fff'},
+  {f:'rgba(234,179,8,0.82)',s:'#eab308',t:'#1a1a00'},
+  {f:'rgba(34,197,94,0.82)',s:'#22c55e',t:'#fff'},
+  {f:'rgba(59,130,246,0.82)',s:'#3b82f6',t:'#fff'},
+  {f:'rgba(168,85,247,0.82)',s:'#a855f7',t:'#fff'},
+  {f:'rgba(249,115,22,0.82)',s:'#f97316',t:'#fff'},
+  {f:'rgba(20,184,166,0.82)',s:'#14b8a6',t:'#fff'},
+  {f:'rgba(236,72,153,0.82)',s:'#ec4899',t:'#fff'}
+];
+
+function _buildLayoutThumbSvg(layout) {
+  var proc = layout.processing || {};
+  var cw = proc.canvas_width || 1920;
+  var ch = proc.canvas_height || 1080;
+  var bg = (proc.canvas_fill_background_enable && proc.canvas_fill_background_color) ? proc.canvas_fill_background_color : '#1a1a2e';
+  var sw = Math.max(cw, ch) / 120;
+  var rx = Math.max(cw, ch) / 150;
+  var parts = [];
+  parts.push('<rect x="0" y="0" width="' + cw + '" height="' + ch + '" fill="' + _xmlAttr(bg) + '"/>');
+  var photoNum = 0;
+  (proc.merge_definition || []).forEach(function(s) {
+    var isQr = s.slot_type === 'qr' || s._slot_type === 'qr';
+    var isPredefined = !!s.predefined_image && !isQr;
+    if (isQr) {
+      parts.push('<rect x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height
+        + '" rx="' + rx.toFixed(1) + '" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.25)" stroke-width="' + sw.toFixed(1) + '" stroke-dasharray="' + (sw * 3).toFixed(1) + '"/>');
+      var qrFs = (Math.min(s.width, s.height) * 0.35).toFixed(1);
+      parts.push('<text x="' + (s.pos_x + s.width / 2) + '" y="' + (s.pos_y + s.height / 2)
+        + '" text-anchor="middle" dominant-baseline="central" fill="rgba(255,255,255,0.6)" font-size="' + qrFs + '" font-family="system-ui,sans-serif">▣</text>');
+    } else if (isPredefined) {
+      parts.push('<rect x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height
+        + '" rx="' + rx.toFixed(1) + '" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.18)" stroke-width="' + sw.toFixed(1) + '" stroke-dasharray="' + (sw * 2).toFixed(1) + '"/>');
+    } else {
+      photoNum++;
+      var col = _SLOT_THUMB_COLORS[(photoNum - 1) % _SLOT_THUMB_COLORS.length];
+      parts.push('<rect x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height
+        + '" rx="' + rx.toFixed(1) + '" fill="' + col.f + '" stroke="' + col.s + '" stroke-width="' + sw.toFixed(1) + '"/>');
+      var fs = (Math.min(s.width, s.height) * 0.42).toFixed(1);
+      parts.push('<text x="' + (s.pos_x + s.width / 2) + '" y="' + (s.pos_y + s.height / 2)
+        + '" text-anchor="middle" dominant-baseline="central" fill="' + col.t + '" font-size="' + fs + '" font-weight="900" font-family="system-ui,sans-serif">' + photoNum + '</text>');
+    }
+  });
+  // Frame overlay last (on top of slots)
+  if (proc.canvas_img_front_enable && proc.canvas_img_front_file) {
+    var f = String(proc.canvas_img_front_file).replace(/\\/g, '/');
+    if (!f.startsWith('/')) f = '/' + f;
+    parts.push('<image href="' + _xmlAttr(f) + '" x="0" y="0" width="' + cw + '" height="' + ch + '" preserveAspectRatio="none"/>');
+  }
+  return '<svg viewBox="0 0 ' + cw + ' ' + ch + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block">' + parts.join('') + '</svg>';
+}
+
+function _xmlAttr(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Fetch an image from the server and return a base64 data URL (needed so SVG blobs
+// can embed images — blob: URLs cannot load external resources).
+async function _fetchImageAsDataUrl(path) {
+  try {
+    var resp = await fetch(path);
+    if (!resp.ok) return null;
+    var blob = await resp.blob();
+    return await new Promise(function(resolve) {
+      var fr = new FileReader();
+      fr.onload  = function(e) { resolve(e.target.result); };
+      fr.onerror = function()  { resolve(null); };
+      fr.readAsDataURL(blob);
+    });
+  } catch(e) { return null; }
+}
+
+// Thermal-print optimised SVG: white background, slot boxes, then real frame/bg images.
+// Images are fetched and embedded as base64 so the SVG blob can render them.
+async function _buildPrintSvg(layout) {
+  var proc = layout.processing || {};
+  var cw = proc.canvas_width || 1920;
+  var ch = proc.canvas_height || 1080;
+  var sw = Math.max(cw, ch) / 100;
+  var rx = Math.max(cw, ch) / 120;
+  var parts = [];
+
+  // 1. White background (paper colour)
+  parts.push('<rect x="0" y="0" width="' + cw + '" height="' + ch + '" fill="#ffffff"/>');
+
+  // 2. Canvas background image (behind slots)
+  if (proc.canvas_img_background_enable && proc.canvas_img_background_file) {
+    var bgData = await _fetchImageAsDataUrl('/' + proc.canvas_img_background_file);
+    if (bgData) {
+      parts.push('<image href="' + bgData + '" x="0" y="0" width="' + cw + '" height="' + ch + '" preserveAspectRatio="xMidYMid slice"/>');
+    }
+  }
+
+  // 3. Photo / QR / predefined slot boxes (so admin can see photo placement)
+  var photoNum = 0;
+  for (var _si = 0; _si < (proc.merge_definition || []).length; _si++) {
+    var s = proc.merge_definition[_si];
+    var isQr = s.slot_type === 'qr' || s._slot_type === 'qr';
+    var isPredefined = !!s.predefined_image && !isQr;
+    if (isQr) {
+      parts.push('<rect x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height
+        + '" rx="' + rx.toFixed(1) + '" fill="#f0f0f0" stroke="#666" stroke-width="' + sw.toFixed(1) + '" stroke-dasharray="' + (sw * 3).toFixed(1) + '"/>');
+      var qrFs = (Math.min(s.width, s.height) * 0.35).toFixed(1);
+      parts.push('<text x="' + (s.pos_x + s.width / 2) + '" y="' + (s.pos_y + s.height / 2)
+        + '" text-anchor="middle" dominant-baseline="central" fill="#555" font-size="' + qrFs + '" font-family="system-ui,sans-serif">▣</text>');
+    } else if (isPredefined) {
+      var predData = await _fetchImageAsDataUrl('/' + s.predefined_image);
+      if (predData) {
+        parts.push('<image href="' + predData + '" x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height + '" preserveAspectRatio="xMidYMid meet"/>');
+      } else {
+        parts.push('<rect x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height
+          + '" rx="' + rx.toFixed(1) + '" fill="#f5f5f5" stroke="#aaa" stroke-width="' + sw.toFixed(1) + '" stroke-dasharray="' + (sw * 2).toFixed(1) + '"/>');
+      }
+    } else {
+      photoNum++;
+      parts.push('<rect x="' + s.pos_x + '" y="' + s.pos_y + '" width="' + s.width + '" height="' + s.height
+        + '" rx="' + rx.toFixed(1) + '" fill="#e8e8e8" stroke="#222" stroke-width="' + sw.toFixed(1) + '"/>');
+      var fs = (Math.min(s.width, s.height) * 0.42).toFixed(1);
+      parts.push('<text x="' + (s.pos_x + s.width / 2) + '" y="' + (s.pos_y + s.height / 2)
+        + '" text-anchor="middle" dominant-baseline="central" fill="#111" font-size="' + fs + '" font-weight="900" font-family="system-ui,sans-serif">' + photoNum + '</text>');
+    }
+  }
+
+  // 4. Frame / front overlay image (on top of slots — shows actual template design)
+  if (proc.canvas_img_front_enable && proc.canvas_img_front_file) {
+    var frameData = await _fetchImageAsDataUrl('/' + proc.canvas_img_front_file);
+    if (frameData) {
+      parts.push('<image href="' + frameData + '" x="0" y="0" width="' + cw + '" height="' + ch + '" preserveAspectRatio="xMidYMid meet"/>');
+    }
+  }
+
+  return '<svg viewBox="0 0 ' + cw + ' ' + ch + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block">' + parts.join('') + '</svg>';
+}
+
+function openLayoutGallery() {
+  // Flush selected slot props so the open layout reflects pending edits in thumbnail.
+  flushSlotProps();
+  document.getElementById('layoutGallerySearch').value = '';
+  renderLayoutGallery();
+  document.getElementById('layoutGalleryOv').style.display = 'block';
+}
+
+function closeLayoutGallery() {
+  document.getElementById('layoutGalleryOv').style.display = 'none';
+}
+
+function renderLayoutGallery() {
+  var grid = document.getElementById('layoutGalleryGrid');
+  var q = (document.getElementById('layoutGallerySearch').value || '').trim().toLowerCase();
+  grid.innerHTML = '';
+  var shownCount = 0;
+  allLayouts.forEach(function(layout, i) {
+    var name = layout.name || ('Layout ' + (i + 1));
+    if (q && name.toLowerCase().indexOf(q) < 0) return;
+    shownCount++;
+    var slots = layout.processing.merge_definition || [];
+    var photoCount = slots.filter(function(s) { return !s.predefined_image && s.slot_type !== 'qr' && s._slot_type !== 'qr'; }).length;
+    var stickerCount = slots.filter(function(s) { return !!s.predefined_image && s.slot_type !== 'qr' && s._slot_type !== 'qr'; }).length;
+    var qrCount = slots.filter(function(s) { return s.slot_type === 'qr' || s._slot_type === 'qr'; }).length;
+    var hasMultiAngle = (layout.processing.camera_slot_per_capture || []).some(function(v) { return v != null && v >= 0; });
+
+    var card = document.createElement('div');
+    var isActive = (i === activeIdx);
+    card.style.cssText = 'background:#15152a;border-radius:14px;border:2px solid ' + (isActive ? '#7c3aed' : 'rgba(255,255,255,0.08)')
+      + ';overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .15s,border-color .15s,box-shadow .15s';
+    card.onmouseover = function() {
+      card.style.transform = 'translateY(-2px)';
+      card.style.boxShadow = '0 8px 24px rgba(124,58,237,0.25)';
+      if (!isActive) card.style.borderColor = 'rgba(124,58,237,0.55)';
+    };
+    card.onmouseout = function() {
+      card.style.transform = '';
+      card.style.boxShadow = '';
+      if (!isActive) card.style.borderColor = 'rgba(255,255,255,0.08)';
+    };
+
+    // Thumbnail
+    var thumb = document.createElement('div');
+    thumb.style.cssText = 'width:100%;aspect-ratio:4/3;background:#0a0a16;position:relative;overflow:hidden';
+    thumb.innerHTML = _buildLayoutThumbSvg(layout);
+    card.appendChild(thumb);
+
+    // Body
+    var body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;display:flex;flex-direction:column;gap:4px';
+    body.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px"><div style="font-size:13px;font-weight:700;color:#fff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _xmlAttr(name) + '</div>'
+      + (isActive ? '<span style="font-size:9px;font-weight:800;padding:2px 7px;border-radius:20px;background:rgba(124,58,237,0.25);color:#c4b5fd">AKTIF</span>' : '') + '</div>'
+      + '<div style="font-size:11px;color:rgba(255,255,255,0.5);display:flex;gap:8px;flex-wrap:wrap">'
+      + '<span>📷 ' + photoCount + ' foto</span>'
+      + (stickerCount > 0 ? '<span>🖼 ' + stickerCount + '</span>' : '')
+      + (qrCount > 0 ? '<span>▣ ' + qrCount + '</span>' : '')
+      + (hasMultiAngle ? '<span style="color:#0ea5e9">📸 multi-cam</span>' : '')
+      + '</div>';
+
+    // Action row
+    var actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:6px;padding:0 12px 12px';
+    var btnOpen = document.createElement('button');
+    btnOpen.className = 'btn btn-sm btn-ghost';
+    btnOpen.style.cssText = 'flex:1;font-size:11px;margin:0';
+    btnOpen.textContent = isActive ? '✓ Sedang Diedit' : 'Buka';
+    btnOpen.disabled = isActive;
+    btnOpen.onclick = function(e) { e.stopPropagation(); selectLayout(i); closeLayoutGallery(); };
+    var btnDup = document.createElement('button');
+    btnDup.className = 'btn btn-sm btn-ghost';
+    btnDup.style.cssText = 'font-size:11px;margin:0;padding:4px 8px';
+    btnDup.title = 'Duplikat layout';
+    btnDup.textContent = '⧉';
+    btnDup.onclick = function(e) { e.stopPropagation(); duplicateLayout(i); };
+    actions.appendChild(btnOpen);
+    actions.appendChild(btnDup);
+
+    card.onclick = function() { selectLayout(i); closeLayoutGallery(); };
+    card.appendChild(body);
+    card.appendChild(actions);
+    grid.appendChild(card);
+  });
+  if (shownCount === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:rgba(255,255,255,0.4);padding:60px 20px;font-size:14px">Tidak ada layout yang cocok dengan pencarian.</div>';
+  }
+  document.getElementById('layoutGalleryCount').textContent = '(' + shownCount + (q ? '/' + allLayouts.length : '') + ')';
+}
+
+function duplicateLayout(srcIdx) {
+  pushHistory();
+  var src = allLayouts[srcIdx];
+  var copy = JSON.parse(JSON.stringify(src));
+  copy.name = (src.name || ('Layout ' + (srcIdx + 1))) + ' (copy)';
+  allLayouts.push(copy);
+  activeIdx = allLayouts.length - 1;
+  renderLayoutList();
+  selectLayout(activeIdx);
+  renderLayoutGallery();
+  showToast('Layout diduplikat');
 }
 
 // ── Layout list ────────────────────────────────────────────────────
@@ -812,7 +1191,6 @@ function selectLayout(i) {
   renderSlots();
   updateSlotPanel();
   renderLayers();
-  loadFrameList(); // re-highlight active frame in file list
 }
 
 function addLayout(silent) {
@@ -822,7 +1200,9 @@ function addLayout(silent) {
     jobcontrol: {
       countdown_capture: 2.0,
       countdown_capture_second_following: 1.0,
-      ask_approval_each_capture: false,
+      // Show accept/retake after each capture by default — same UX as collage.
+      // For animation-style auto-flow this can be toggled off via admin config.
+      ask_approval_each_capture: true,
       approve_autoconfirm_timeout: 15.0,
       show_individual_captures_in_gallery: false
     },
@@ -1418,8 +1798,12 @@ function renderLayers() {
 function _syncFrameWrapperZ() {
   if (!allLayouts[activeIdx]) return;
   var proc = allLayouts[activeIdx].processing;
-  var fz = (proc.canvas_img_front_z !== undefined && proc.canvas_img_front_z !== null)
-    ? proc.canvas_img_front_z
+  var savedZ = proc.canvas_img_front_z;
+  // canvas_img_front_z defaults to -1 from the backend model (meaning "auto").
+  // Treat any negative value as "not explicitly set" and use _defaultFrameZ instead,
+  // so the frame renders visibly above slots without requiring the user to click it first.
+  var fz = (savedZ !== undefined && savedZ !== null && savedZ >= 0)
+    ? savedZ
     : _defaultFrameZ(proc, getSlots());
   var fw = document.getElementById('frameWrapper');
   fw.style.zIndex = fw.classList.contains('frame-selected') ? 999 : fz;
@@ -1431,8 +1815,10 @@ function _defaultFrameZ(proc, slots) {
   var minQrZ = Infinity;
   var maxOtherZ = -1;
   slots.forEach(function(s) {
-    if (s._slot_type === 'qr') { if (s.pos_z < minQrZ) minQrZ = s.pos_z; }
-    else { if (s.pos_z > maxOtherZ) maxOtherZ = s.pos_z; }
+    // Treat undefined/null pos_z the same as 0 (CSS fallback in renderSlots)
+    var sz = (s.pos_z !== undefined && s.pos_z !== null) ? s.pos_z : 0;
+    if (s._slot_type === 'qr') { if (sz < minQrZ) minQrZ = sz; }
+    else { if (sz > maxOtherZ) maxOtherZ = sz; }
   });
   if (isFinite(minQrZ) && minQrZ > 0) return minQrZ - 1; // just below lowest QR
   if (isFinite(minQrZ)) return -1; // QR is at 0, frame goes below
@@ -1620,6 +2006,18 @@ function updateSlotInputsFromSlot(s) {
   var isSticker = !!pre && s._slot_type !== 'qr';
   document.getElementById('sPredefinedRow').style.display = isSticker ? 'block' : 'none';
   updateStickerThumb(isSticker ? pre : '');
+  // Camera picker: only for photo slots (not predefined/qr).
+  var camRow = document.getElementById('sCameraRow');
+  var camSel = document.getElementById('sCamera');
+  if (_isPhotoSlot(s)) {
+    camRow.style.display = 'block';
+    var v = (s._camera_idx === undefined || s._camera_idx === null) ? -1 : s._camera_idx;
+    camSel.value = String(v);
+    // If the saved value points to a camera that no longer exists, fall back to default.
+    if (camSel.value === '' || camSel.selectedIndex < 0) camSel.value = '-1';
+  } else {
+    camRow.style.display = 'none';
+  }
 }
 
 function onSlotPropChange() {
@@ -1641,6 +2039,10 @@ function flushSlotProps() {
   s.image_filter = document.getElementById('sFilter').value;
   var pre = document.getElementById('sPredefined').value.trim();
   s.predefined_image = pre || null;
+  if (_isPhotoSlot(s)) {
+    var camVal = parseInt(document.getElementById('sCamera').value);
+    s._camera_idx = isNaN(camVal) ? -1 : camVal;
+  }
 }
 
 // ── Rotate helpers ─────────────────────────────────────────────────
@@ -1715,12 +2117,33 @@ async function loadPrinterList() {
   } catch(e) { /* ignore — printer list is optional */ }
 }
 
+function getPrinterValue() {
+  var manual = document.getElementById('printPrinterManual').value.trim();
+  return manual || document.getElementById('printPrinter').value;
+}
+
+function _isComPrinter(name) {
+  return /^COM\d+$/i.test((name || '').trim());
+}
+
+function _updateNiimbotRow() {
+  var show = _isComPrinter(getPrinterValue());
+  document.getElementById('niimbotSizeRow').style.display = show ? '' : 'none';
+}
+
 function onPrintPrinterChange() {
-  allLayouts[activeIdx].processing.printer_name = document.getElementById('printPrinter').value;
+  document.getElementById('printPrinterManual').value = '';
+  allLayouts[activeIdx].processing.printer_name = getPrinterValue();
+  _updateNiimbotRow();
+}
+
+function onPrintPrinterManualInput() {
+  allLayouts[activeIdx].processing.printer_name = getPrinterValue();
+  _updateNiimbotRow();
 }
 
 async function openPrinterPrefs() {
-  var printerName = document.getElementById('printPrinter').value;
+  var printerName = getPrinterValue();
   if (!printerName) { showToast('Pilih printer dulu.'); return; }
   try {
     var res = await fetch('/api/printer/open-preferences?printer_name=' + encodeURIComponent(printerName), {
@@ -1738,21 +2161,74 @@ async function openPrinterPrefs() {
   }
 }
 
+function _svgToPngBlob(svgStr, width, height) {
+  var svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  var svgUrl  = URL.createObjectURL(svgBlob);
+  return new Promise(function(resolve, reject) {
+    var img = new Image();
+    img.onload = function() {
+      URL.revokeObjectURL(svgUrl);
+      var cvs = document.createElement('canvas');
+      cvs.width = width; cvs.height = height;
+      var ctx = cvs.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      cvs.toBlob(resolve, 'image/png');
+    };
+    img.onerror = function() { URL.revokeObjectURL(svgUrl); reject(new Error('SVG render failed')); };
+    img.src = svgUrl;
+  });
+}
+
 async function doTestPrint() {
-  var printerName = document.getElementById('printPrinter').value;
+  var printerName = getPrinterValue();
   if (!printerName) { showToast('Pilih printer dulu.'); return; }
   var proc = allLayouts[activeIdx].processing;
   var copies = parseInt(document.getElementById('printCopies').value) || 1;
-  var params = new URLSearchParams({
-    printer_name:  printerName,
-    copies:        copies,
-    canvas_width:  proc.canvas_width  || canvasW,
-    canvas_height: proc.canvas_height || canvasH,
-    layout_name:   allLayouts[activeIdx].name || 'Test',
-  });
+  var isCom = /^COM\d+$/i.test(printerName);
+  var url;
+  if (isCom) {
+    // Use explicit label dimensions from the Niimbot size inputs.
+    // Canvas pixels are scaled to fit the physical label by niimbot_print.py.
+    var widthMm  = parseFloat(document.getElementById('niimbotWidth').value)  || 50;
+    var heightMm = parseFloat(document.getElementById('niimbotHeight').value) || 30;
+    var cw = proc.canvas_width  || canvasW;
+    var ch = proc.canvas_height || canvasH;
+    try {
+      showToast('Merender desain layout...');
+      var svgStr  = await _buildPrintSvg(allLayouts[activeIdx]);
+      var pngBlob = await _svgToPngBlob(svgStr, cw, ch);
+      var tmpName = 'test_preview_' + Date.now() + '.png';
+      var fd = new FormData();
+      fd.append('upload_target_folder', 'userdata/_layouts');
+      fd.append('uploaded_files', new File([pngBlob], tmpName, { type: 'image/png' }));
+      var upRes = await fetch('/api/admin/files/file/upload', {
+        method: 'POST', headers: { 'Authorization': 'Bearer ' + token }, body: fd
+      });
+      if (!upRes.ok) throw new Error('upload preview failed');
+      url = '/api/printer/test-niimbot?' + new URLSearchParams({
+        printer_name: printerName, copies: copies,
+        width_mm: widthMm, height_mm: heightMm,
+        frame_file: 'userdata/_layouts/' + tmpName
+      }).toString();
+    } catch(renderErr) {
+      var fb = { printer_name: printerName, copies: copies, width_mm: widthMm, height_mm: heightMm };
+      if (proc.canvas_img_front_file) fb.frame_file = proc.canvas_img_front_file;
+      url = '/api/printer/test-niimbot?' + new URLSearchParams(fb).toString();
+    }
+  } else {
+    url = '/api/printer/test-print?' + new URLSearchParams({
+      printer_name:  printerName,
+      copies:        copies,
+      canvas_width:  proc.canvas_width  || canvasW,
+      canvas_height: proc.canvas_height || canvasH,
+      layout_name:   allLayouts[activeIdx].name || 'Test',
+    }).toString();
+  }
   showToast('Mengirim test print...');
   try {
-    var res = await fetch('/api/printer/test-print?' + params.toString(), {
+    var res = await fetch(url, {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + token }
     });
@@ -1773,8 +2249,14 @@ function onPrintCopiesChange() {
 }
 
 function restorePrinterControls(proc) {
-  document.getElementById('printPrinter').value = proc.printer_name || '';
-  document.getElementById('printCopies').value  = proc.print_copies || 1;
+  var pname = proc.printer_name || '';
+  var sel   = document.getElementById('printPrinter');
+  sel.value = pname;
+  var savedBySelect = sel.value === pname;
+  document.getElementById('printPrinterManual').value = savedBySelect ? '' : pname;
+  if (!savedBySelect) sel.value = '';
+  document.getElementById('printCopies').value = proc.print_copies || 1;
+  _updateNiimbotRow();
 }
 
 // ── Canvas prop changes ────────────────────────────────────────────
@@ -1950,8 +2432,23 @@ function onDpiChange() {
 
 function onOrientationChange() {
   var paperVal = document.getElementById('paperSize').value;
-  if (!paperVal) return;
-  // Swap orientation suffix
+  if (!paperVal) {
+    // Custom canvas: swap W and H to apply orientation
+    var w = canvasW, h = canvasH;
+    if (w === h) return;
+    var newOrient = document.getElementById('printOrientation').value;
+    var isLandscape = (newOrient === 'L');
+    var wantW = isLandscape ? Math.max(w, h) : Math.min(w, h);
+    var wantH = isLandscape ? Math.min(w, h) : Math.max(w, h);
+    if (wantW === w && wantH === h) return;
+    canvasW = wantW; canvasH = wantH;
+    allLayouts[activeIdx].processing.canvas_width  = wantW;
+    allLayouts[activeIdx].processing.canvas_height = wantH;
+    _setCanvasInputs(wantW, wantH);
+    fitCanvas();
+    return;
+  }
+  // Swap orientation suffix on paper size
   var parsed = getPaperKey(paperVal);
   var newOrient = document.getElementById('printOrientation').value;
   var newVal = parsed.key + '_' + newOrient;
@@ -2093,85 +2590,94 @@ function resetFrameSize() {
 function removeFrame() {
   pushHistory();
   updateFrameOverlay('');
-  document.querySelectorAll('.file-item').forEach(function(el){ el.classList.remove('selected-file'); });
-}
-
-async function loadFrameList() {
-  var listEl = document.getElementById('frameFileList');
-  try {
-    var dirs = ['userdata/demoassets/frames', 'userdata'];
-    var files = [];
-    for (var d of dirs) {
-      try {
-        var res = await fetch('/api/admin/files/list/' + d, { headers: {'Authorization': 'Bearer ' + token} });
-        if (!res.ok) continue;
-        var items = await res.json();
-        items.filter(function(f){ return !f.is_dir && /\.(png|jpg|webp)$/i.test(f.name); }).forEach(function(f){
-          files.push({ name: f.name, path: f.filepath.replace(/\\/g,'/').replace(/^.*?userdata/, 'userdata') });
-        });
-      } catch(e) {}
-    }
-    listEl.innerHTML = '';
-    if (files.length === 0) {
-      listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:4px 0">Belum ada file frame.</div>';
-      return;
-    }
-    var proc = allLayouts[activeIdx].processing;
-    var activePath = normPath(proc.canvas_img_front_file || '');
-
-    files.forEach(function(f) {
-      var div = document.createElement('div');
-      var isActive = activePath && normPath(f.path) === activePath;
-      div.className = 'file-item' + (isActive ? ' selected-file' : '');
-      div.innerHTML = '<span>🖼</span><span class="file-item-name">' + esc(f.name) + '</span>';
-      div.addEventListener('click', function() {
-        document.querySelectorAll('.file-item').forEach(function(el){ el.classList.remove('selected-file'); });
-        div.classList.add('selected-file');
-        pushHistory();
-        updateFrameOverlay(f.path);
-      });
-      listEl.appendChild(div);
-    });
-  } catch(e) {
-    listEl.innerHTML = '<div style="font-size:12px;color:#fca5a5">Gagal memuat daftar file.</div>';
-  }
 }
 
 async function uploadFrame() {
   var input = document.getElementById('frameUploadInput');
   if (!input.files.length) return;
   var file = input.files[0];
-  var targetFolder = 'userdata/demoassets/frames';
+
+  // Auto-rename with unique name so each layout gets isolated storage. Old frame for
+  // this layout becomes orphan and is cleaned up on next save (see _cleanupOrphanFrames).
+  var ext = '.png';
+  var m = file.name.match(/\.([a-z0-9]+)$/i);
+  if (m) ext = '.' + m[1].toLowerCase();
+  var targetFolder = 'userdata/_layouts';
+  var newName = 'frame_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + ext;
+
+  var headers = (token && token !== '__bypass__') ? {'Authorization': 'Bearer ' + token} : {};
 
   try {
-    // Ensure the target directory exists (ignore 409 Conflict = already exists)
+    // Ensure target folder exists (409 = already exists = OK)
     await fetch('/api/admin/files/folder/new', {
       method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      headers: Object.assign({}, headers, {'Content-Type': 'application/json'}),
       body: JSON.stringify(targetFolder)
     });
 
+    var renamedFile = new File([file], newName, { type: file.type || 'image/png' });
     var formData = new FormData();
     formData.append('upload_target_folder', targetFolder);
-    formData.append('uploaded_files', file);
+    formData.append('uploaded_files', renamedFile);
 
     var res = await fetch('/api/admin/files/file/upload', {
       method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + token },
+      headers: headers,
       body: formData
     });
     if (!res.ok) {
       var errBody = await res.json().catch(function() { return {}; });
       throw new Error(errBody.detail || 'HTTP ' + res.status);
     }
-    showToast('Frame "' + file.name + '" berhasil diupload!');
-    await loadFrameList();
-    // Auto-select the uploaded frame
-    updateFrameOverlay(targetFolder + '/' + file.name);
+    pushHistory();
+    updateFrameOverlay(targetFolder + '/' + newName);
+    showToast('Frame "' + file.name + '" siap dipakai. Klik Simpan untuk menerapkan.');
   } catch(e) {
     showToast('Upload gagal: ' + e.message);
   }
   input.value = '';
+}
+
+async function _cleanupOrphanFrames() {
+  // Best-effort: scan userdata/_layouts/ and delete files not referenced by any
+  // collage/multiangle layout in the persisted config. Called after a successful save
+  // so we always operate on committed state.
+  var headers = (token && token !== '__bypass__') ? {'Authorization': 'Bearer ' + token} : {};
+  try {
+    var cfgRes = await fetch('/api/config');
+    if (!cfgRes.ok) return;
+    var cfg = await cfgRes.json();
+    var referenced = {};
+    function _collect(list) {
+      (list || []).forEach(function(layout) {
+        var p = ((layout.processing && layout.processing.canvas_img_front_file) || '').replace(/\\/g, '/');
+        if (p) referenced[p] = true;
+      });
+    }
+    _collect(cfg.actions && cfg.actions.collage);
+    _collect(cfg.actions && cfg.actions.multiangle);
+
+    var listRes = await fetch('/api/admin/files/list/userdata/_layouts', { headers: headers });
+    if (!listRes.ok) return;
+    var items = await listRes.json();
+    var orphans = items.filter(function(f) {
+      if (f.is_dir) return false;
+      var rel = f.filepath.replace(/\\/g, '/');
+      var idx = rel.indexOf('userdata/');
+      if (idx >= 0) rel = rel.slice(idx);
+      return !referenced[rel];
+    }).map(function(f) {
+      return { name: f.name, filepath: f.filepath, is_dir: !!f.is_dir, size: f.size || 0 };
+    });
+    if (orphans.length === 0) return;
+    await fetch('/api/admin/files/delete', {
+      method: 'POST',
+      headers: Object.assign({}, headers, {'Content-Type': 'application/json'}),
+      body: JSON.stringify(orphans)
+    });
+  } catch(e) {
+    // silent — cleanup is best-effort, not user-visible
+  }
 }
 
 // ── Utilities ──────────────────────────────────────────────────────

@@ -11,6 +11,16 @@ from ...services.session_service import session_service
 booth_router = APIRouter(prefix="/api/booth", tags=["booth"])
 
 
+def _path_to_userdata_url(path) -> str | None:
+    """Convert a FilePath/str config path to a /userdata/... URL for the front-end."""
+    if not path:
+        return None
+    rel = str(path).replace("\\", "/")
+    if rel.startswith("userdata/"):
+        rel = rel[len("userdata/"):]
+    return f"/userdata/{rel}"
+
+
 @booth_router.get("/status")
 def get_booth_status():
     """Public endpoint: returns whether booth is currently busy (active session exists)."""
@@ -30,7 +40,7 @@ def get_capture_options(action_type: str):
     for a given action type ('image' or 'collage'). Used by the frame selector modal."""
     from ...appconfig import appconfig
 
-    if action_type not in ("image", "collage"):
+    if action_type not in ("image", "collage", "multiangle"):
         return JSONResponse(content=[], status_code=200)
 
     configs = getattr(appconfig.actions, action_type, [])
@@ -45,19 +55,15 @@ def get_capture_options(action_type: str):
 
         if action_type == "image":
             if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
-                rel = str(cfg.processing.img_frame_file).replace("\\", "/")
-                if rel.startswith("userdata/"):
-                    rel = rel[len("userdata/"):]
-                frame_url = f"/userdata/{rel}"
+                frame_url = _path_to_userdata_url(cfg.processing.img_frame_file)
             if cfg.processing.fill_background_enable:
                 bg_color = cfg.processing.fill_background_color.as_hex()
 
-        elif action_type == "collage":
+        # multiangle shares the CollageProcessing schema (merge_definition + canvas),
+        # so it's rendered identically to collage in the picker.
+        elif action_type in ("collage", "multiangle"):
             if cfg.processing.canvas_img_front_enable and cfg.processing.canvas_img_front_file:
-                rel = str(cfg.processing.canvas_img_front_file).replace("\\", "/")
-                if rel.startswith("userdata/"):
-                    rel = rel[len("userdata/"):]
-                frame_url = f"/userdata/{rel}"
+                frame_url = _path_to_userdata_url(cfg.processing.canvas_img_front_file)
             if cfg.processing.canvas_fill_background_enable:
                 bg_color = cfg.processing.canvas_fill_background_color.as_hex()
             num_captures = sum(1 for m in cfg.processing.merge_definition if not m.predefined_image)
@@ -67,7 +73,7 @@ def get_capture_options(action_type: str):
                     "pos_y": m.pos_y,
                     "width": m.width,
                     "height": m.height,
-                    "predefined_image": bool(m.predefined_image),
+                    "predefined_image": _path_to_userdata_url(m.predefined_image),
                 }
                 for m in cfg.processing.merge_definition
             ]
@@ -105,23 +111,17 @@ def _capture_options_with_frames(action_type: str) -> list[dict]:
 
         if action_type == "image":
             if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
-                rel = str(cfg.processing.img_frame_file).replace("\\", "/")
-                if rel.startswith("userdata/"):
-                    rel = rel[len("userdata/"):]
-                frame_url = f"/userdata/{rel}"
+                frame_url = _path_to_userdata_url(cfg.processing.img_frame_file)
             if cfg.processing.fill_background_enable:
                 bg_color = cfg.processing.fill_background_color.as_hex()
             # single image: portrait 3:4, one full-canvas photo slot
-            slots = [{"pos_x": 0, "pos_y": 0, "width": 3, "height": 4, "predefined_image": False}]
+            slots = [{"pos_x": 0, "pos_y": 0, "width": 3, "height": 4, "predefined_image": None}]
             canvas_width = 3
             canvas_height = 4
 
-        elif action_type == "collage":
+        elif action_type in ("collage", "multiangle"):
             if cfg.processing.canvas_img_front_enable and cfg.processing.canvas_img_front_file:
-                rel = str(cfg.processing.canvas_img_front_file).replace("\\", "/")
-                if rel.startswith("userdata/"):
-                    rel = rel[len("userdata/"):]
-                frame_url = f"/userdata/{rel}"
+                frame_url = _path_to_userdata_url(cfg.processing.canvas_img_front_file)
             if cfg.processing.canvas_fill_background_enable:
                 bg_color = cfg.processing.canvas_fill_background_color.as_hex()
             canvas_width = cfg.processing.canvas_width or 1920
@@ -132,7 +132,7 @@ def _capture_options_with_frames(action_type: str) -> list[dict]:
                     "pos_y": m.pos_y,
                     "width": m.width,
                     "height": m.height,
-                    "predefined_image": bool(m.predefined_image),
+                    "predefined_image": _path_to_userdata_url(m.predefined_image),
                 }
                 for m in cfg.processing.merge_definition
             ]
@@ -165,7 +165,7 @@ async def delete_layout(action_type: str, index: int):
     from ...appconfig import appconfig
     from ...container import container
 
-    if action_type not in ("image", "collage"):
+    if action_type not in ("image", "collage", "multiangle"):
         raise HTTPException(status_code=400, detail="Invalid action type")
 
     current: dict = appconfig.get_current(secrets_is_allowed=True)

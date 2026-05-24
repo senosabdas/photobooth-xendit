@@ -119,21 +119,57 @@
     }
     .btn-add-profile:hover { background:rgba(124,58,237,.25); }
 
+    /* Cards grid */
+    #aiProfilesList { display:grid;grid-template-columns:repeat(2,1fr);gap:14px; }
+    @media(max-width:900px){ #aiProfilesList { grid-template-columns:1fr; } }
+
     .ai-profile-item {
       background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
-      border-radius:14px;margin-bottom:10px;overflow:hidden;
-      transition:border-color .2s;
+      border-radius:16px;overflow:hidden;
+      transition:border-color .2s,transform .15s;
+      display:flex;flex-direction:column;
     }
-    .ai-profile-item.expanded { border-color:rgba(124,58,237,.3); }
-    .ai-profile-header {
-      display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;
+    .ai-profile-item:hover { border-color:rgba(124,58,237,.25); }
+    .ai-profile-item.expanded { border-color:rgba(124,58,237,.45);grid-column:1/-1; }
+
+    /* Cover image */
+    .ai-card-cover {
+      position:relative;aspect-ratio:16/9;width:100%;
+      background:linear-gradient(135deg,#1f1b3a,#0d1a2e);
+      overflow:hidden;cursor:pointer;
     }
-    .ai-profile-header:hover { background:rgba(255,255,255,.02); }
-    .ai-ph-icon { font-size:22px; flex-shrink:0; }
+    .ai-card-cover img { width:100%;height:100%;object-fit:cover;display:block; }
+    .ai-card-cover.empty::after {
+      content:'';position:absolute;inset:0;
+      background:radial-gradient(circle at 30% 30%,rgba(124,58,237,.35),transparent 60%),
+                 radial-gradient(circle at 75% 70%,rgba(37,99,235,.3),transparent 60%);
+    }
+    .ai-card-cover-icon {
+      position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+      font-size:46px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5));pointer-events:none;
+    }
+    .ai-card-toggle {
+      position:absolute;top:10px;right:10px;z-index:2;
+      background:rgba(0,0,0,.45);backdrop-filter:blur(6px);
+      border-radius:14px;padding:3px;
+    }
+    .ai-card-status {
+      position:absolute;top:10px;left:10px;z-index:2;
+      font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+      padding:3px 9px;border-radius:20px;backdrop-filter:blur(6px);
+    }
+    .ai-card-status.on  { background:rgba(34,197,94,.25);color:#4ade80;border:1px solid rgba(34,197,94,.4); }
+    .ai-card-status.off { background:rgba(0,0,0,.45);color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.15); }
+
+    .ai-card-content {
+      padding:13px 16px;cursor:pointer;
+      display:flex;align-items:center;gap:10px;
+      border-top:1px solid rgba(255,255,255,.05);
+    }
+    .ai-card-content:hover { background:rgba(255,255,255,.02); }
     .ai-ph-info { flex:1; min-width:0; }
-    .ai-ph-name { font-size:13px;font-weight:700;margin-bottom:2px; }
-    .ai-ph-meta { font-size:11px;color:rgba(255,255,255,.35); }
-    .ai-ph-toggle { flex-shrink:0; }
+    .ai-ph-name { font-size:14px;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .ai-ph-meta { font-size:11px;color:rgba(255,255,255,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
     .ai-ph-chevron { flex-shrink:0;font-size:12px;color:rgba(255,255,255,.3);transition:transform .2s; }
     .ai-profile-item.expanded .ai-ph-chevron { transform:rotate(90deg); }
 
@@ -142,6 +178,27 @@
       border-top:1px solid rgba(255,255,255,.05);
     }
     .ai-profile-item.expanded .ai-profile-body { display:block; }
+
+    /* Cover picker inside body */
+    .ai-cover-picker { display:flex;gap:10px;align-items:flex-start;margin-bottom:12px; }
+    .ai-cover-preview {
+      width:96px;height:54px;border-radius:8px;flex-shrink:0;
+      background:linear-gradient(135deg,#1f1b3a,#0d1a2e);
+      border:1px solid rgba(255,255,255,.08);overflow:hidden;
+      display:flex;align-items:center;justify-content:center;font-size:22px;
+    }
+    .ai-cover-preview img { width:100%;height:100%;object-fit:cover; }
+    .ai-cover-controls { flex:1;display:flex;flex-direction:column;gap:6px; }
+    .ai-cover-row { display:flex;gap:6px;align-items:center;flex-wrap:wrap; }
+    .ai-cover-row select { flex:1;min-width:0; }
+    .btn-ai-cover {
+      padding:6px 11px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;
+      border:1px solid rgba(124,58,237,.3);background:rgba(124,58,237,.12);
+      color:#a78bfa;transition:background .15s;
+    }
+    .btn-ai-cover:hover { background:rgba(124,58,237,.22); }
+    .btn-ai-cover.clear { border-color:rgba(239,68,68,.25);background:rgba(239,68,68,.1);color:#f87171; }
+    .btn-ai-cover.clear:hover { background:rgba(239,68,68,.2); }
 
     .ai-field-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px; }
     @media(max-width:640px){.ai-field-grid{grid-template-columns:1fr;}}
@@ -213,6 +270,10 @@
       <span class="nav-icon">🎬</span>
       <span class="nav-label">Video</span>
     </div>
+    <div class="nav-item" data-section="flipbook" onclick="switchSection('flipbook',this)">
+      <span class="nav-icon">📖</span>
+      <span class="nav-label">Flipbook</span>
+    </div>
     <div class="sec-head">Global</div>
     <div class="nav-item" data-section="global" onclick="switchSection('global',this)">
       <span class="nav-icon">⚙️</span>
@@ -253,9 +314,17 @@
     <!-- VIDEO -->
     <div class="section" id="section-video">
       <div class="page-title">Video Processing</div>
-      <div class="page-desc">Duration, boomerang and framerate settings for video captures.</div>
+      <div class="page-desc">Duration, boomerang and framerate settings for video captures (excludes flipbook).</div>
       <div class="action-tabs" id="tabs-video"></div>
       <div id="fields-video"></div>
+    </div>
+
+    <!-- FLIPBOOK -->
+    <div class="section" id="section-flipbook">
+      <div class="page-title">Flipbook Processing</div>
+      <div class="page-desc">Sequence-based capture for printed flipbook. Action diidentifikasi dari nama yang mengandung "flipbook".</div>
+      <div class="action-tabs" id="tabs-flipbook"></div>
+      <div id="fields-flipbook"></div>
     </div>
 
     <!-- GLOBAL -->
@@ -307,13 +376,52 @@
 var cfg = null;
 var userfiles = [];
 var activeSection = 'image';
-var activeActionIdx = {image:0, collage:0, animation:0, video:0};
+var activeActionIdx = {image:0, collage:0, animation:0, video:0, flipbook:0};
+
+/* Maps a UI section to where its data lives in cfg.actions and an optional filter.
+   Flipbook & Video both read from cfg.actions.video — split by action name. */
+function isFlipbookAction(a){
+  return ((a && a.name) || '').toLowerCase().indexOf('flipbook') !== -1;
+}
+var SECTION_MAP = {
+  image:     { source: 'image' },
+  collage:   { source: 'collage' },
+  animation: { source: 'animation' },
+  video:     { source: 'video', filter: function(a){ return !isFlipbookAction(a); } },
+  flipbook:  { source: 'video', filter: function(a){ return  isFlipbookAction(a); } },
+};
+function getFilteredActions(viewType){
+  var info = SECTION_MAP[viewType] || { source: viewType };
+  var all = (cfg.actions && cfg.actions[info.source]) || [];
+  var indexMap = [], filtered = [];
+  all.forEach(function(a, i){
+    if(!info.filter || info.filter(a)){ indexMap.push(i); filtered.push(a); }
+  });
+  return { actions: filtered, indexMap: indexMap, source: info.source };
+}
 
 /* ── Auth ── */
 var token = null;
 // reuse token from Quasar admin session if available
 try{var _c=sessionStorage.getItem('credentials');if(_c){var _p=JSON.parse(_c);token=_p.access_token||null;}}catch(e){}
-if(token) document.getElementById('loginOverlay').style.display='none';
+
+// Bootstrap: bypass login if admin password is disabled
+(function bootAuth(){
+  fetch('/api/config').then(function(r){return r.json();}).then(function(data){
+    if((data.common || {}).admin_password_enabled === false){
+      if(!token) token = '__bypass__';
+    }
+    if(token){
+      document.getElementById('loginOverlay').style.display='none';
+      loadAll();
+    }
+  }).catch(function(){
+    if(token){
+      document.getElementById('loginOverlay').style.display='none';
+      loadAll();
+    }
+  });
+})();
 
 function doLogin(){
   var pwd = document.getElementById('loginPwd').value;
@@ -345,10 +453,8 @@ function loadAll(){
 }
 
 function authHeaders(){
-  return token ? {Authorization:'Bearer '+token} : {};
+  return (token && token !== '__bypass__') ? {Authorization:'Bearer '+token} : {};
 }
-
-if(token) loadAll();
 
 /* ── Section switch ── */
 function switchSection(name, el){
@@ -365,43 +471,49 @@ function renderAll(){
   renderActionSection('collage', collageFields);
   renderActionSection('animation', animationFields);
   renderActionSection('video', videoFields);
+  renderActionSection('flipbook', flipbookFields);
   renderGlobal();
 }
 
-function renderActionSection(type, fieldsDef){
-  var actions = (cfg.actions && cfg.actions[type]) || [];
-  var tabsEl = document.getElementById('tabs-'+type);
-  var fieldsEl = document.getElementById('fields-'+type);
+function renderActionSection(viewType, fieldsDef){
+  var data = getFilteredActions(viewType);
+  var tabsEl = document.getElementById('tabs-'+viewType);
+  var fieldsEl = document.getElementById('fields-'+viewType);
   tabsEl.innerHTML = '';
   fieldsEl.innerHTML = '';
 
-  if(!actions.length){
-    fieldsEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>No '+type+' actions configured</div>';
+  if(!data.actions.length){
+    fieldsEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>No '+viewType+' actions configured</div>';
     return;
   }
 
-  actions.forEach(function(action, i){
+  // Reset stale active index if out of range
+  if(activeActionIdx[viewType] >= data.actions.length) activeActionIdx[viewType] = 0;
+
+  data.actions.forEach(function(action, vi){
     var tab = document.createElement('div');
-    tab.className = 'action-tab' + (i===activeActionIdx[type]?' active':'');
-    tab.textContent = action.name || (type+' '+(i+1));
+    tab.className = 'action-tab' + (vi===activeActionIdx[viewType]?' active':'');
+    tab.textContent = action.name || (viewType+' '+(vi+1));
     tab.onclick = (function(idx){return function(){
-      activeActionIdx[type] = idx;
-      document.querySelectorAll('#tabs-'+type+' .action-tab').forEach(function(t,ti){
+      activeActionIdx[viewType] = idx;
+      document.querySelectorAll('#tabs-'+viewType+' .action-tab').forEach(function(t,ti){
         t.classList.toggle('active', ti===idx);
       });
-      renderActionFields(type, fieldsDef, idx);
-    };})(i);
+      renderActionFields(viewType, fieldsDef, idx);
+    };})(vi);
     tabsEl.appendChild(tab);
   });
 
-  renderActionFields(type, fieldsDef, activeActionIdx[type]);
+  renderActionFields(viewType, fieldsDef, activeActionIdx[viewType]);
 }
 
-function renderActionFields(type, fieldsDef, idx){
-  var fieldsEl = document.getElementById('fields-'+type);
-  var actions = cfg.actions[type];
-  if(!actions||!actions[idx]) return;
-  var proc = actions[idx].processing;
+function renderActionFields(viewType, fieldsDef, vi){
+  var fieldsEl = document.getElementById('fields-'+viewType);
+  var data = getFilteredActions(viewType);
+  if(!data.actions[vi]) return;
+  var realIdx = data.indexMap[vi];
+  var source = data.source;
+  var proc = cfg.actions[source][realIdx].processing;
   fieldsEl.innerHTML = '';
 
   fieldsDef.forEach(function(group){
@@ -413,7 +525,7 @@ function renderActionFields(type, fieldsDef, idx){
       if(!(f.key in proc)) return;
       hasFields = true;
       card.appendChild(buildField(f, proc, function(key,val){
-        cfg.actions[type][idx].processing[key] = val;
+        cfg.actions[source][realIdx].processing[key] = val;
       }));
     });
     if(hasFields) fieldsEl.appendChild(card);
@@ -439,9 +551,6 @@ var imageFields = [
 ];
 
 var collageFields = [
-  { title: 'Dual Camera', fields: [
-    { key:'camera_slot_per_capture', label:'Camera per Capture', desc:'Indeks kamera (backend) untuk tiap capture, pisahkan koma. Contoh: "0,1" → capture 1 pakai kamera 0, capture 2 pakai kamera 1. Kosongkan untuk selalu pakai kamera default.', type:'intlist' },
-  ]},
   { title: 'Per-Capture Background Removal', fields: [
     { key:'capture_remove_background', label:'Remove Background (per capture)', desc:'AI background removal applied to each individual photo before compositing. High CPU.', type:'toggle', warn:true },
     { key:'capture_fill_background_enable', label:'Fill Capture with Color', desc:'Solid color fill after per-capture background removal.', type:'toggle' },
@@ -476,6 +585,13 @@ var videoFields = [
     { key:'boomerang', label:'Boomerang', desc:'Reverse and loop the video like Instagram boomerang.', type:'toggle' },
     { key:'boomerang_speed', label:'Boomerang Speed', desc:'Playback speed multiplier for boomerang (0.5–2×).', type:'range', min:0.5, max:2, step:0.1 },
     { key:'video_framerate', label:'Framerate', desc:'Frames per second for recording (1–30).', type:'number', min:1, max:30 },
+  ]},
+];
+
+var flipbookFields = [
+  { title: 'Capture Settings', fields: [
+    { key:'video_duration', label:'Max Duration (s)', desc:'Total durasi rekam untuk diambil framenya jadi flipbook.', type:'number', min:1, max:60 },
+    { key:'video_framerate', label:'Framerate', desc:'Frames per second saat rekam — semakin tinggi semakin halus animasi flipbook.', type:'number', min:1, max:30 },
   ]},
   { title: 'Flipbook Script', fields: [
     { key:'flipbook_script_path', label:'Script Path', desc:'Path ke Python script untuk flipbook post-processing. Kosongkan jika tidak digunakan. Contoh: C:/scripts/make_flipbook.py', type:'text' },
@@ -710,10 +826,17 @@ function saveAiProfiles(profiles){
 }
 function defaultAiProfiles(){
   return [
-    {id:'profile_1',name:'Image Generator',enabled:true, type:'image_generator',provider:'replicate',model:'black-forest-labs/flux-schnell',api_key:'',prompt:'a photobooth portrait of {subject}, cinematic lighting, 4k',description:'Buat gambar baru dari prompt + foto referensi.'},
-    {id:'profile_2',name:'Image to Video', enabled:false,type:'image_to_video', provider:'replicate',model:'stability-ai/stable-video-diffusion',api_key:'',prompt:'',description:'Ubah foto jadi video animasi singkat.'},
+    {id:'profile_1',name:'Image Generator',enabled:true, type:'image_generator',provider:'replicate',model:'black-forest-labs/flux-schnell',api_key:'',prompt:'a photobooth portrait of {subject}, cinematic lighting, 4k',description:'Buat gambar baru dari prompt + foto referensi.',cover_image:''},
+    {id:'profile_2',name:'Image to Video', enabled:false,type:'image_to_video', provider:'replicate',model:'stability-ai/stable-video-diffusion',api_key:'',prompt:'',description:'Ubah foto jadi video animasi singkat.',cover_image:''},
   ];
 }
+
+function aiCoverUrl(p){
+  if(!p) return '';
+  if(/^https?:\/\//i.test(p) || p.indexOf('data:')===0) return p;
+  return '/' + String(p).replace(/^\/+/, '');
+}
+function isImagePath(p){ return /\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(p||''); }
 
 function renderAiSection(){
   var profiles = loadAiProfiles();
@@ -730,38 +853,71 @@ function buildAiProfileItem(p, idx, profiles){
   wrap.className = 'ai-profile-item';
   wrap.id = 'ai-profile-item-' + idx;
 
-  // Header
-  var hdr = document.createElement('div');
-  hdr.className = 'ai-profile-header';
-  hdr.innerHTML = '<div class="ai-ph-icon">' + typeInfo.icon + '</div>'
-    + '<div class="ai-ph-info">'
-    + '<div class="ai-ph-name">' + escStr(p.name) + '</div>'
-    + '<div class="ai-ph-meta">' + escStr(p.provider) + ' · ' + escStr(p.model) + '</div>'
-    + '</div>'
-    + '<div class="ai-ph-toggle">'
-    + '<div class="pill' + (p.enabled?' on':'') + '" id="ai-toggle-'+idx+'"></div>'
-    + '</div>'
-    + '<div class="ai-ph-chevron">▶</div>';
-  hdr.onclick = function(e){
+  // Cover image
+  var coverUrl = aiCoverUrl(p.cover_image);
+  var cover = document.createElement('div');
+  cover.className = 'ai-card-cover' + (coverUrl ? '' : ' empty');
+  cover.id = 'ai-cover-display-' + idx;
+  cover.innerHTML = (coverUrl
+      ? '<img src="'+escStr(coverUrl)+'" alt="" onerror="this.remove();this.parentElement.classList.add(\'empty\')"/>'
+      : '')
+    + '<span class="ai-card-status ' + (p.enabled?'on':'off') + '" id="ai-status-'+idx+'">' + (p.enabled?'Active':'Off') + '</span>'
+    + '<div class="ai-card-toggle"><div class="pill' + (p.enabled?' on':'') + '" id="ai-toggle-'+idx+'"></div></div>'
+    + (coverUrl ? '' : '<span class="ai-card-cover-icon">' + typeInfo.icon + '</span>');
+  cover.onclick = function(e){
     var tgl = document.getElementById('ai-toggle-'+idx);
-    if(e.target===tgl||tgl.contains(e.target)){
-      // Toggle enabled
+    if(tgl && (e.target===tgl || tgl.contains(e.target))){
       profiles[idx].enabled = !profiles[idx].enabled;
       tgl.classList.toggle('on', profiles[idx].enabled);
+      var st = document.getElementById('ai-status-'+idx);
+      if(st){ st.textContent = profiles[idx].enabled?'Active':'Off'; st.className = 'ai-card-status '+(profiles[idx].enabled?'on':'off'); }
       saveAiProfiles(profiles);
       return;
     }
     wrap.classList.toggle('expanded');
   };
-  wrap.appendChild(hdr);
+  wrap.appendChild(cover);
+
+  // Content row (name, meta, chevron)
+  var content = document.createElement('div');
+  content.className = 'ai-card-content';
+  content.innerHTML = '<div class="ai-ph-info">'
+    + '<div class="ai-ph-name">' + escStr(p.name) + '</div>'
+    + '<div class="ai-ph-meta">' + typeInfo.icon + ' ' + escStr(typeInfo.l.replace(/^.\s*/,'')) + ' · ' + escStr(p.provider) + '</div>'
+    + '</div>'
+    + '<div class="ai-ph-chevron">▶</div>';
+  content.onclick = function(){ wrap.classList.toggle('expanded'); };
+  wrap.appendChild(content);
 
   // Body
   var body = document.createElement('div');
   body.className = 'ai-profile-body';
 
   var modelOpts = AI_MODELS[p.provider] || [];
+  var imageFiles = (userfiles||[]).filter(isImagePath);
 
-  body.innerHTML = '<div class="ai-field-grid">'
+  body.innerHTML = '<div class="ai-cover-picker">'
+    + '<div class="ai-cover-preview" id="ai-cover-prev-'+idx+'">'
+    + (coverUrl ? '<img src="'+escStr(coverUrl)+'"/>' : typeInfo.icon)
+    + '</div>'
+    + '<div class="ai-cover-controls">'
+    + '<label style="font-size:11px;font-weight:700;color:rgba(255,255,255,.4)">Cover Image</label>'
+    + '<div class="ai-cover-row">'
+    + '<select id="ai-cover-sel-'+idx+'" onchange="onAiCoverPick('+idx+')">'
+    + '<option value="">— Pilih dari userdata —</option>'
+    + imageFiles.map(function(f){
+        return '<option value="'+escStr(f)+'"'+(p.cover_image===f?' selected':'')+'>'+escStr(f.replace(/^userdata\//,''))+'</option>';
+      }).join('')
+    + '</select>'
+    + '<input type="file" id="ai-cover-file-'+idx+'" accept="image/*" style="display:none" onchange="uploadAiCover('+idx+',this)"/>'
+    + '<button class="btn-ai-cover" onclick="document.getElementById(\'ai-cover-file-'+idx+'\').click()">⬆ Upload</button>'
+    + (p.cover_image ? '<button class="btn-ai-cover clear" onclick="clearAiCover('+idx+')">✕ Clear</button>' : '')
+    + '</div>'
+    + '<small style="color:rgba(255,255,255,.25);font-size:10px">Upload disimpan ke <code>userdata/frames/</code>. Atau pilih file existing.</small>'
+    + '</div>'
+    + '</div>'
+
+    + '<div class="ai-field-grid">'
     + aiField('text',   'ai-name-'+idx,   'Nama Profile', p.name)
     + aiFieldSelect('ai-type-'+idx, 'Tipe AI', AI_TYPES.map(function(t){return {v:t.v,l:t.l};}), p.type)
     + aiFieldSelect('ai-prov-'+idx, 'Provider', AI_PROVIDERS, p.provider, 'onAiProviderChange('+idx+')')
@@ -783,6 +939,46 @@ function buildAiProfileItem(p, idx, profiles){
 
   wrap.appendChild(body);
   return wrap;
+}
+
+/* ── Cover image handlers ── */
+function onAiCoverPick(idx){
+  var sel = document.getElementById('ai-cover-sel-'+idx);
+  setAiCoverPath(idx, sel.value || '');
+}
+function clearAiCover(idx){
+  setAiCoverPath(idx, '');
+}
+function uploadAiCover(idx, input){
+  if(!input.files || !input.files[0]) return;
+  var file = input.files[0];
+  var fd = new FormData();
+  fd.append('upload_target_folder', 'userdata/frames');
+  fd.append('uploaded_files', file);
+  var st = document.getElementById('status');
+  st.textContent = 'Uploading cover…'; st.className = 'topbar-status';
+  fetch('/api/admin/files/file/upload', { method:'POST', headers:authHeaders(), body:fd })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r; })
+    .then(function(){
+      var path = 'userdata/frames/' + file.name;
+      // Make sure new file shows up in userfiles list / dropdown
+      if(userfiles.indexOf(path) === -1) userfiles.push(path);
+      setAiCoverPath(idx, path);
+      st.textContent = 'Cover uploaded ✓'; st.className = 'topbar-status saved';
+      setTimeout(function(){st.textContent='';st.className='topbar-status';}, 2000);
+    })
+    .catch(function(e){
+      st.textContent = 'Upload gagal: '+e.message; st.className = 'topbar-status error';
+    });
+  input.value = '';
+}
+function setAiCoverPath(idx, path){
+  var profiles = loadAiProfiles();
+  profiles[idx].cover_image = path || '';
+  saveAiProfiles(profiles);
+  // Re-render to refresh cover image, dropdown selection, clear button visibility
+  renderAiSection();
+  document.getElementById('ai-profile-item-'+idx).classList.add('expanded');
 }
 
 function aiField(type, id, label, val, placeholder){
@@ -859,6 +1055,7 @@ function addAiProfile(){
     id:'profile_'+Date.now(), name:'AI Profile '+(profiles.length+1),
     enabled:false, type:'image_generator', provider:'replicate',
     model:'black-forest-labs/flux-schnell', api_key:'', prompt:'', description:'',
+    cover_image:'',
   });
   saveAiProfiles(profiles);
   renderAiSection();

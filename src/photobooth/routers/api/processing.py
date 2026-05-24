@@ -74,6 +74,7 @@ class RetakeSlotRequest(BaseModel):
     action_index: int
     slot_index: int
     kept_item_ids: list[Optional[UUID]]
+    action_type: str = "collage"
 
 
 @router.post("/retake-slot")
@@ -87,6 +88,7 @@ def api_retake_slot(req: RetakeSlotRequest):
             req.action_index,
             req.slot_index,
             req.kept_item_ids,
+            action_type=req.action_type,
         )
         return "OK"
     except Exception as exc:

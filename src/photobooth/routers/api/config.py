@@ -16,6 +16,7 @@ _ACTION_VISIBILITY_FLAGS = {
     "video": "show_action_video",
     "multicamera": "show_action_multicamera",
     "livemode": "show_action_livemode",
+    "multiangle": "show_action_multiangle",
 }
 
 

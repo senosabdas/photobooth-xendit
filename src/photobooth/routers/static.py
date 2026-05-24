@@ -169,7 +169,7 @@ _FRAME_SELECTOR_SCRIPT = """<script>
   var _of=(typeof window.fetch==='function')?window.fetch:null;
   var _cache={};
   var _modalOpen=false;
-  var _actionRe=/\/api\/actions\/(image|collage)\/0(\?.*)?$/;
+  var _actionRe=/\/api\/actions\/(image|collage|multiangle)\/0(\?.*)?$/;
 
   // Use raw XHR (original send) to avoid any intercept loops
   function _getOpts(type,cb){
@@ -204,8 +204,12 @@ _FRAME_SELECTOR_SCRIPT = """<script>
     p.push('<rect x="0" y="0" width="'+cw+'" height="'+ch+'" fill="'+(bgColor||'#1a1a2e')+'"/>');
     (slots||[]).forEach(function(s){
       if(s.predefined_image){
-        p.push('<rect x="'+s.pos_x+'" y="'+s.pos_y+'" width="'+s.width+'" height="'+s.height
-          +'" rx="'+rx.toFixed(1)+'" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.15)" stroke-width="'+sw.toFixed(1)+'"/>');
+        if(typeof s.predefined_image==='string'){
+          p.push('<image href="'+s.predefined_image+'" x="'+s.pos_x+'" y="'+s.pos_y+'" width="'+s.width+'" height="'+s.height+'" preserveAspectRatio="xMidYMid meet"/>');
+        } else {
+          p.push('<rect x="'+s.pos_x+'" y="'+s.pos_y+'" width="'+s.width+'" height="'+s.height
+            +'" rx="'+rx.toFixed(1)+'" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.15)" stroke-width="'+sw.toFixed(1)+'"/>');
+        }
       } else {
         var col=_SC[pn%_SC.length];pn++;
         var fs=(Math.min(s.width,s.height)*0.28).toFixed(1);
@@ -230,13 +234,14 @@ _FRAME_SELECTOR_SCRIPT = """<script>
     var thumb=document.createElement('div');
     thumb.style.cssText='width:100%;aspect-ratio:4/3;border-radius:10px;background:rgba(0,0,0,0.4);'
       +'position:relative;overflow:hidden;';
-    var svgHtml=actionType==='collage'&&opt.slots&&opt.slots.length
+    var _hasLayout=(actionType==='collage'||actionType==='multiangle');
+    var svgHtml=_hasLayout&&opt.slots&&opt.slots.length
       ?_makeSvg(opt.slots,opt.canvas_width||1920,opt.canvas_height||1080):null;
     if(svgHtml){thumb.innerHTML=svgHtml;}
     else{
       var ic=document.createElement('div');
       ic.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;';
-      ic.textContent=actionType==='collage'?'\\uD83D\\uDDBC\\uFE0F':'\\uD83D\\uDCF7';
+      ic.textContent=actionType==='multiangle'?'\\uD83D\\uDCF8\\uD83D\\uDCF7':(actionType==='collage'?'\\uD83D\\uDDBC\\uFE0F':'\\uD83D\\uDCF7');
       thumb.appendChild(ic);
     }
     if(opt.frame_url){
@@ -426,7 +431,7 @@ _FRAME_SELECTOR_SCRIPT = """<script>
         startOv.appendChild(camBg);
         // Dark vignette over camera so button is readable
         var vignette=document.createElement('div');
-        vignette.style.cssText='position:absolute;inset:0;background:rgba(0,0,0,0.45);';
+        vignette.style.cssText='position:absolute;inset:0;background:rgba(0,0,0,0.35);';
         startOv.appendChild(vignette);
         // Content layer
         var startContent=document.createElement('div');
@@ -594,8 +599,26 @@ _FRAME_SELECTOR_SCRIPT = """<script>
     _renderPickerLayout([{label:'Kolase',type:'collage',opts:opts}],onSelect);
   }
 
+  // Pure render function — shows multiangle-only modal
+  function _renderMultiAngleModal(opts,onSelect){
+    _renderPickerLayout([{label:'Multi-Angle',type:'multiangle',opts:opts}],onSelect);
+  }
+
   // Show picker then fire the appropriate action
   function _showPicker(triggerType,onFire){
+    // Multi-angle has its own dedicated picker (no mixing with image/collage).
+    // Always show picker — even with a single layout — so user can review the
+    // camera-per-slot mapping (preview thumbnail) before committing to capture.
+    if(triggerType==='multiangle'){
+      _getOpts('multiangle',function(d){
+        var opts=d||[];
+        if(opts.length===0){onFire('multiangle',0);return;}
+        if(_modalOpen)return;
+        _modalOpen=true;
+        _renderMultiAngleModal(opts,function(opt,actionType){onFire(actionType,opt.index);});
+      });
+      return;
+    }
     var imgOpts=null,colOpts=null;
     function _tryRender(){
       if(imgOpts===null||colOpts===null)return;
@@ -711,7 +734,7 @@ _TUTORIAL_SCRIPT = """<script>
   var _tof=(typeof window.fetch==='function')?window.fetch:null;
 
   var _tutRe=/\/api\/actions\/(\w+)\/0(\?.*)?$/;
-  var _needsPicker=['image','collage'];
+  var _needsPicker=['image','collage','multiangle'];
   var _tutOpen=false;
   var _tutFeatures=[];
   var _tutUi={};
@@ -726,6 +749,11 @@ _TUTORIAL_SCRIPT = """<script>
       {title:'Pilih Layout',text:'Pilih susunan kolase yang kamu inginkan dari berbagai pilihan.'},
       {title:'Ambil Beberapa Foto',text:'Setiap slot kolase diambil satu per satu secara otomatis.'},
       {title:'Kolase Selesai',text:'Semua foto digabungkan menjadi satu kolase indah siap unduh.'}
+    ],
+    multiangle:[
+      {title:'Pilih Layout',text:'Pilih komposisi multi-angle: tiap slot terhubung ke kamera berbeda.'},
+      {title:'Capture Per Kamera',text:'Tiap angle diambil berurutan dari kamera yang berbeda.'},
+      {title:'Foto Multi-Angle Siap',text:'Semua angle digabung jadi satu komposisi siap unduh.'}
     ],
     animation:[
       {title:'Berekspresi Berbeda',text:'Ganti ekspresi atau pose setiap jepret agar animasi hidup.'},
@@ -769,8 +797,8 @@ _TUTORIAL_SCRIPT = """<script>
   function _getTutData(act){
     var f=_featureForAction(act);
     var steps=_tutSteps[act]||_defSteps;
-    var icon=({image:'📷',collage:'🗂️',animation:'🎞️',video:'🎬',flipbook:'📖',multicamera:'👁️',livemode:'📹'})[act]||'📷';
-    var title=({image:'Foto',collage:'Kolase',animation:'Animasi',video:'Boomerang',flipbook:'Flipbook',multicamera:'Wigglegram',livemode:'Live Video'})[act]||act;
+    var icon=({image:'📷',collage:'🗂️',animation:'🎞️',video:'🎬',flipbook:'📖',multicamera:'👁️',multiangle:'📸',livemode:'📹'})[act]||'📷';
+    var title=({image:'Foto',collage:'Kolase',animation:'Animasi',video:'Boomerang',flipbook:'Flipbook',multicamera:'Wigglegram',multiangle:'Multi-Angle',livemode:'Live Video'})[act]||act;
     var sub='',mediaSrc='';
     var iconKey='action_icon_'+act,labelKey='action_label_'+act,mediaKey=act+'_learn_media';
     if(_tutUi[iconKey])icon=_tutUi[iconKey];
@@ -1648,7 +1676,7 @@ _RESULT_THUMBS_SCRIPT = """<script>
         fetch('/api/processing/retake-slot',{
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({action_index:actionInfo.idx,slot_index:selIdx,kept_item_ids:keptIds})
+          body:JSON.stringify({action_index:actionInfo.idx,action_type:actionInfo.type||'collage',slot_index:selIdx,kept_item_ids:keptIds})
         }).catch(function(){window._pbRetaking=false;});
       } else {
         // Single photo: abort + restart full job
@@ -2363,13 +2391,13 @@ def index(request: Request):
     if appconfig.misc.event_mode:
         html = _SPA_INDEX.read_text(encoding="utf-8")
         event_script = _make_event_mode_script(appconfig.misc.event_mode_return_delay_seconds, appconfig.misc.event_mode_idle_timeout_seconds)
-        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + event_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
+        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + event_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
         return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
     # If session paywall is not active, serve SPA directly with QR button injected
     if not (appconfig.xendit.enabled and appconfig.xendit.session_payment_enabled):
         html = _SPA_INDEX.read_text(encoding="utf-8")
-        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
+        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
         return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
     session_token = request.cookies.get("pb_session", "")
@@ -2423,7 +2451,7 @@ _AI_BUTTON_SCRIPT = """<script>
 (function(){
   var _AI_KEY = 'pb_ai_profiles';
   var _cfg = null;
-  var _injected = false;
+  var _uiCfg = null;
 
   /* ── Load config + profiles ── */
   function _loadCfg(cb){
@@ -2458,15 +2486,14 @@ _AI_BUTTON_SCRIPT = """<script>
     return btn;
   }
 
-  /* ── Inject button ── */
+  /* ── Inject button — checks DOM each time so Vue re-renders are handled ── */
   function _inject(cfg){
-    if(_injected) return;
-    var ui = (cfg && cfg.uisettings) || {};
+    if(cfg) _uiCfg = (cfg.uisettings) || {};
+    var ui = _uiCfg || {};
     if(ui.show_action_ai === false) return;
     var container = document.querySelector('.action-buttons');
     if(!container) return;
     if(document.getElementById('_pb_ai_action_btn')) return;
-    _injected = true;
     container.appendChild(_buildBtn());
   }
 
@@ -2554,10 +2581,77 @@ _AI_BUTTON_SCRIPT = """<script>
     _loadCfg(function(cfg){
       _cfg = cfg;
       _inject(cfg);
-      // MutationObserver in case Vue hasn't rendered yet
+      // MutationObserver — re-inject after every Vue DOM update (route change, abort, retake)
       var obs = new MutationObserver(function(){
-        if(!_injected && document.querySelector('.action-buttons')){
-          _inject(cfg);
+        if(document.querySelector('.action-buttons') && !document.getElementById('_pb_ai_action_btn')){
+          _inject(null);
+        }
+      });
+      obs.observe(document.body,{childList:true,subtree:true});
+    });
+  }
+
+  if(document.body) _init();
+  else document.addEventListener('DOMContentLoaded',_init);
+})();
+</script>"""
+
+_MULTIANGLE_BUTTON_SCRIPT = """<script>
+/* Multi-Angle action button — injected into Vue SPA home action-buttons row.
+   Tapping triggers /api/actions/multiangle/0 which the frame selector intercepts
+   to show the multi-angle layout picker. Multi-angle uses the same collage layout
+   schema but assigns different cameras per slot via camera_slot_per_capture. */
+(function(){
+  var _cfg = null;
+  var _uiCfg = null;
+
+  function _loadCfg(cb){
+    fetch('/api/config').then(function(r){return r.json();}).then(cb).catch(function(){});
+  }
+
+  function _buildBtn(){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = '_pb_multiangle_action_btn';
+    btn.className = 'q-btn q-btn-item non-selectable no-outline q-btn--rounded q-btn--actionable q-focusable q-hoverable no-caps action-button col-auto glass-effect bg-primary';
+    btn.style.cssText = 'background:color-mix(in srgb,#0ea5e9 40%,transparent)!important;';
+    btn.innerHTML =
+      '<span class="q-focus-helper"></span>'
+      +'<span class="q-btn__content text-center col items-center q-anchor--skip justify-center row" style="flex-direction:column;gap:4px">'
+      +'<span style="font-size:5.5rem;line-height:1;display:block">📸</span>'
+      +'<div style="font-size:1rem">Multi Angle</div>'
+      +'</span>';
+    btn.onclick = function(){
+      if (typeof window._pbFireAction === 'function') {
+        var r = new XMLHttpRequest();
+        r.open('GET', '/api/actions/multiangle/0');
+        r.send(null);
+      } else {
+        fetch('/api/actions/multiangle/0');
+      }
+    };
+    return btn;
+  }
+
+  /* ── Inject button — checks DOM each time so Vue re-renders are handled ── */
+  function _inject(cfg){
+    if(cfg) _uiCfg = (cfg.uisettings) || {};
+    var ui = _uiCfg || {};
+    if(ui.show_action_multiangle === false) return;
+    var container = document.querySelector('.action-buttons');
+    if(!container) return;
+    if(document.getElementById('_pb_multiangle_action_btn')) return;
+    container.appendChild(_buildBtn());
+  }
+
+  function _init(){
+    _loadCfg(function(cfg){
+      _cfg = cfg;
+      _inject(cfg);
+      // MutationObserver — re-inject after every Vue DOM update (route change, abort, retake)
+      var obs = new MutationObserver(function(){
+        if(document.querySelector('.action-buttons') && !document.getElementById('_pb_multiangle_action_btn')){
+          _inject(null);
         }
       });
       obs.observe(document.body,{childList:true,subtree:true});
@@ -2879,8 +2973,20 @@ def admin_page():
 
 @static_router.get("/layout-editor")
 def layout_editor():
-    """Serve visual layout editor — always accessible for admin use."""
-    return FileResponse(path=_LAYOUT_EDITOR_INDEX, headers={"Cache-Control": "no-cache"})
+    """Serve visual layout editor — inject server-side bypass when admin password is disabled."""
+    from ..appconfig import appconfig
+
+    html = _LAYOUT_EDITOR_INDEX.read_text(encoding="utf-8")
+
+    if not appconfig.common.admin_password_enabled:
+        # Password disabled — pre-set bypass token so JS skips the login screen immediately.
+        inject = '<script>sessionStorage.setItem("pb_admin_token","__bypass__");</script>'
+    else:
+        # Password enabled — clear any stale bypass token so login is required.
+        inject = '<script>if(sessionStorage.getItem("pb_admin_token")==="__bypass__")sessionStorage.removeItem("pb_admin_token");</script>'
+
+    html = html.replace("</head>", inject + "</head>", 1)
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
 
 @static_router.get("/flipbook_learn")
@@ -3291,8 +3397,20 @@ def _serve_spa_with_timer(remaining_seconds: int) -> HTMLResponse:
     box.querySelector('#__pb_end_yes__').onclick=function(){{
       var btn=box.querySelector('#__pb_end_yes__');
       btn.disabled=true; btn.style.opacity='0.6'; btn.textContent='Mengakhiri\\u2026';
-      document.cookie='pb_session=;path=/;max-age=0';
-      location.replace('/');
+      /* Server-side: abort any running job + invalidate token. Without this,
+         a quick "End → New session" cycle while in photo-preview replays the
+         old workflow state via SSE into the fresh session. */
+      var _done=function(){{
+        document.cookie='pb_session=;path=/;max-age=0';
+        location.replace('/');
+      }};
+      try{{
+        fetch('/payment/session/end',{{method:'POST',credentials:'include'}})
+          .then(_done).catch(_done);
+        /* Safety net: if the fetch hangs (e.g. server slow to abort), still
+           redirect after 2.5s so the user is never stuck on the popup. */
+        setTimeout(_done,2500);
+      }}catch(e){{ _done(); }}
     }};
   }}
 
@@ -3319,8 +3437,15 @@ def _serve_spa_with_timer(remaining_seconds: int) -> HTMLResponse:
       if(timeLeft<=0){{
         clearInterval(iv);
         stopExtendPoll();
-        document.cookie='pb_session=;path=/;max-age=0';
-        location.replace('/');
+        var _expDone=function(){{
+          document.cookie='pb_session=;path=/;max-age=0';
+          location.replace('/');
+        }};
+        try{{
+          fetch('/payment/session/end',{{method:'POST',credentials:'include'}})
+            .then(_expDone).catch(_expDone);
+          setTimeout(_expDone,2500);
+        }}catch(e){{ _expDone(); }}
         return;
       }}
       /* Re-grab element each tick — guard against it being removed */
@@ -3355,5 +3480,5 @@ def _serve_spa_with_timer(remaining_seconds: int) -> HTMLResponse:
         _print_pay_script = _make_print_payment_script(appconfig.xendit.print_price_per_copy, 1, appconfig.xendit.dev_bypass_payment)
     else:
         _print_pay_script = _make_print_confirm_script(1)
-    html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + timer_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + "</body>", 1)
+    html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + timer_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + "</body>", 1)
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})

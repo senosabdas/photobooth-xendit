@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Gallery – Photobooth</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0d0d1a 0%, #1a1030 60%, #0d1520 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+    }
+    body::before, body::after {
+      content: ''; position: fixed; border-radius: 50%;
+      filter: blur(100px); opacity: 0.18; pointer-events: none;
+    }
+    body::before { width:520px;height:520px;background:#7c3aed;top:-180px;left:-180px; }
+    body::after  { width:380px;height:380px;background:#2563eb;bottom:-120px;right:-120px; }
+
+    /* ── Nav bar ── */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(13,13,26,0.85); backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding: 0 24px;
+      display: flex; align-items: center; gap: 16px; height: 54px;
+    }
+    .nav-back {
+      display: flex; align-items: center; gap: 6px;
+      color: rgba(255,255,255,0.45); font-size: 13px; text-decoration: none;
+    }
+    .nav-back:hover { color: #fff; }
+    .nav-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .nav-title span { font-size: 18px; }
+
+    /* ── Page ── */
+    .page { max-width: 800px; margin: 0 auto; padding: 32px 20px 80px; }
+    .page-hero { text-align: center; margin-bottom: 32px; }
+    .page-hero h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .page-hero p  { font-size: 13px; color: rgba(255,255,255,0.45); line-height: 1.6; max-width: 520px; margin: 0 auto; }
+
+    .section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      color: rgba(255,255,255,0.3); margin: 28px 0 12px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid rgba(255,255,255,0.09);
+      border-radius: 20px; padding: 22px 22px;
+      margin-bottom: 16px;
+    }
+    .card.ok    { border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.05); }
+    .card.warn  { border-color: rgba(251,191,36,0.40); background: rgba(251,191,36,0.05); }
+    .card.error { border-color: rgba(239,68,68,0.40);  background: rgba(239,68,68,0.05); }
+
+    .card-row { display:flex; align-items:flex-start; gap:14px; }
+    .card-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(124,58,237,0.18); border: 1px solid rgba(124,58,237,0.32);
+      display: flex; align-items: center; justify-content: center; font-size: 22px;
+      flex-shrink: 0;
+    }
+    .card.ok    .card-icon { background: rgba(52,211,153,0.18); border-color: rgba(52,211,153,0.32); }
+    .card.warn  .card-icon { background: rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.32); }
+    .card.error .card-icon { background: rgba(239,68,68,0.18);  border-color: rgba(239,68,68,0.32); }
+    .card-body { flex: 1; }
+    .card-title { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+    .card-sub { font-size: 13px; color: rgba(255,255,255,0.55); line-height: 1.55; }
+    .card-link {
+      display: inline-block; margin-top: 10px;
+      color: #a78bfa; font-size: 12px; font-weight: 600; text-decoration: none;
+    }
+    .card-link:hover { text-decoration: underline; }
+
+    /* ── Form fields ── */
+    .field { margin-bottom: 18px; }
+    .field-label {
+      display: block; font-size: 13px; font-weight: 700;
+      color: rgba(255,255,255,0.85); margin-bottom: 4px;
+    }
+    .field-hint {
+      font-size: 12px; color: rgba(255,255,255,0.4);
+      margin-bottom: 10px; line-height: 1.5;
+    }
+    .field-row {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .toggle {
+      position: relative; width: 48px; height: 26px;
+      background: rgba(255,255,255,0.1); border-radius: 999px;
+      cursor: pointer; flex-shrink: 0; transition: background .2s;
+    }
+    .toggle::after {
+      content: ''; position: absolute; top: 3px; left: 3px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: #fff; transition: transform .2s;
+    }
+    .toggle.on { background: linear-gradient(135deg, #7c3aed, #2563eb); }
+    .toggle.on::after { transform: translateX(22px); }
+    .input-text {
+      width: 100%; padding: 11px 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color: #fff; font-size: 14px;
+    }
+    .input-text:focus { outline: none; border-color: rgba(124,58,237,0.55); }
+
+    /* ── Save bar ── */
+    .save-bar {
+      position: sticky; bottom: 16px; z-index: 30;
+      background: rgba(13,13,26,0.92); backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 14px 18px; margin-top: 24px;
+      display: flex; align-items: center; gap: 14px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+    }
+    .save-status { flex: 1; font-size: 13px; color: rgba(255,255,255,0.5); }
+    .save-status.ok { color: #34d399; }
+    .save-status.err { color: #f87171; }
+    .btn-save {
+      padding: 11px 22px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn-save:disabled { opacity: 0.55; cursor: default; }
+
+    .stat-row { display:flex; gap:14px; flex-wrap:wrap; margin-top: 8px; }
+    .stat {
+      flex:1; min-width: 140px;
+      padding: 12px 14px;
+      background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+    }
+    .stat-label { font-size: 11px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; }
+    .stat-value { font-size: 18px; font-weight: 800; margin-top: 4px; }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(13,13,26,0.95); border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 20px; border-radius: 12px; font-size: 13px;
+      opacity: 0; pointer-events: none; transition: opacity .25s;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; }
+    .toast.ok { border-color: rgba(52,211,153,0.45); }
+    .toast.error { border-color: rgba(239,68,68,0.45); }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a class="nav-back" href="/">
+      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      Kembali
+    </a>
+    <div class="nav-title"><span>🌐</span> Online Gallery</div>
+  </nav>
+
+  <div class="page">
+    <div class="page-hero">
+      <h1>Online Gallery (Session ZIP)</h1>
+      <p>Upload session ZIP ke R2 cloud storage. Link share/email jadi permanen — user tetap bisa download walau server photobooth dimatikan.</p>
+    </div>
+
+    <!-- R2 status card -->
+    <div class="section-label">Status Cloud Storage</div>
+    <div class="card" id="r2StatusCard">
+      <div class="card-row">
+        <div class="card-icon" id="r2StatusIcon">⏳</div>
+        <div class="card-body">
+          <div class="card-title" id="r2StatusTitle">Memuat status R2…</div>
+          <div class="card-sub" id="r2StatusSub">Sedang cek konfigurasi…</div>
+          <a class="card-link" href="/admin#/r2-settings">Buka R2 Settings →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main toggle -->
+    <div class="section-label">Pengaturan</div>
+    <div class="card">
+      <div class="field">
+        <div class="field-row">
+          <div style="flex:1;">
+            <div class="field-label">Aktifkan Upload ZIP ke R2</div>
+            <div class="field-hint">Saat user klik Share/Email di gallery, sistem otomatis upload ZIP ke R2 dan kirim link permanennya.</div>
+          </div>
+          <div class="toggle" id="togEnabled" onclick="toggleField('enabled')"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="inpPrefix">Path prefix di bucket</label>
+        <div class="field-hint">Folder dalam R2 bucket untuk session ZIP. Contoh: <code>session-zips</code> → <code>bucket/session-zips/&lt;id&gt;.zip</code></div>
+        <input class="input-text" id="inpPrefix" type="text" placeholder="session-zips" oninput="markDirty()">
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <div style="flex:1;">
+            <div class="field-label">Simpan ZIP lokal setelah upload</div>
+            <div class="field-hint">Default off — file lokal di tmp/ dihapus setelah upload R2 sukses untuk hemat disk space.</div>
+          </div>
+          <div class="toggle" id="togKeepLocal" onclick="toggleField('keep_local_after_upload')"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <div style="flex:1;">
+            <div class="field-label">Fallback ke link lokal jika R2 gagal</div>
+            <div class="field-hint">Jika upload R2 error, sistem balik pakai link lokal. Disable kalau mau force fail dan tampilin error.</div>
+          </div>
+          <div class="toggle" id="togFallback" onclick="toggleField('fallback_to_local')"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Test section -->
+    <div class="section-label">Test Koneksi</div>
+    <div class="card">
+      <div class="card-row">
+        <div class="card-icon">🧪</div>
+        <div class="card-body">
+          <div class="card-title">Test Upload</div>
+          <div class="card-sub">Upload file ZIP kosong (~1KB) ke R2 untuk verifikasi konfigurasi. File akan dihapus otomatis setelah berhasil.</div>
+          <button class="btn-save" style="margin-top:12px;padding:9px 16px;font-size:13px;" onclick="testUpload()" id="btnTest">Jalankan Test</button>
+          <div id="testResult" style="margin-top:10px;font-size:13px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="save-bar">
+      <div class="save-status" id="saveStatus"></div>
+      <button class="btn-save" id="btnSave" onclick="saveConfig()" disabled>💾 Simpan</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var dirty = false;
+    var state = {
+      enabled: false,
+      upload_path_prefix: 'session-zips',
+      keep_local_after_upload: false,
+      fallback_to_local: true,
+    };
+
+    function showToast(msg, kind) {
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show ' + (kind || 'ok');
+      setTimeout(function(){ t.classList.remove('show'); }, 2400);
+    }
+
+    function markDirty() {
+      dirty = true;
+      document.getElementById('saveStatus').textContent = 'Ada perubahan yang belum disimpan.';
+      document.getElementById('saveStatus').className = 'save-status';
+      document.getElementById('btnSave').disabled = false;
+    }
+
+    function setToggle(id, on) {
+      document.getElementById(id).classList.toggle('on', !!on);
+    }
+
+    function toggleField(field) {
+      state[field] = !state[field];
+      if (field === 'enabled') setToggle('togEnabled', state[field]);
+      if (field === 'keep_local_after_upload') setToggle('togKeepLocal', state[field]);
+      if (field === 'fallback_to_local') setToggle('togFallback', state[field]);
+      markDirty();
+    }
+
+    function setR2Status(kind, icon, title, sub) {
+      var card = document.getElementById('r2StatusCard');
+      card.className = 'card ' + kind;
+      document.getElementById('r2StatusIcon').textContent = icon;
+      document.getElementById('r2StatusTitle').textContent = title;
+      document.getElementById('r2StatusSub').textContent = sub;
+    }
+
+    function checkR2Status(cfg) {
+      var r2 = cfg.r2 || {};
+      if (!r2.enabled) {
+        setR2Status('warn', '⚠️', 'R2 belum diaktifkan',
+          'Online Gallery butuh R2 untuk berjalan. Aktifkan R2 di settings dulu.');
+        return false;
+      }
+      var missing = [];
+      if (!r2.account_id) missing.push('account_id');
+      if (!r2.access_key_id) missing.push('access_key_id');
+      if (!r2.secret_access_key) missing.push('secret_access_key');
+      if (!r2.bucket_name) missing.push('bucket_name');
+      if (!r2.public_base_url) missing.push('public_base_url');
+      if (missing.length) {
+        setR2Status('error', '❌', 'Konfigurasi R2 tidak lengkap',
+          'Field yang masih kosong: ' + missing.join(', ') + '. Lengkapi di R2 settings.');
+        return false;
+      }
+      setR2Status('ok', '✅', 'R2 siap dipakai',
+        'Bucket: ' + r2.bucket_name + ' • Public URL: ' + r2.public_base_url);
+      return true;
+    }
+
+    async function init() {
+      try {
+        var r = await fetch('/api/config');
+        var cfg = await r.json();
+        var og = cfg.online_gallery || {};
+        state.enabled = !!og.enabled;
+        state.upload_path_prefix = og.upload_path_prefix || 'session-zips';
+        state.keep_local_after_upload = !!og.keep_local_after_upload;
+        state.fallback_to_local = og.fallback_to_local !== false;
+
+        setToggle('togEnabled', state.enabled);
+        setToggle('togKeepLocal', state.keep_local_after_upload);
+        setToggle('togFallback', state.fallback_to_local);
+        document.getElementById('inpPrefix').value = state.upload_path_prefix;
+
+        checkR2Status(cfg);
+      } catch (e) {
+        showToast('Gagal load config: ' + e.message, 'error');
+      }
+    }
+
+    async function saveConfig() {
+      var btn = document.getElementById('btnSave');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan…';
+
+      state.upload_path_prefix = (document.getElementById('inpPrefix').value || 'session-zips').trim();
+
+      var payload = {
+        online_gallery: {
+          enabled: state.enabled,
+          upload_path_prefix: state.upload_path_prefix,
+          keep_local_after_upload: state.keep_local_after_upload,
+          fallback_to_local: state.fallback_to_local,
+        }
+      };
+
+      try {
+        var res = await fetch('/api/admin/config/app', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          dirty = false;
+          var st = document.getElementById('saveStatus');
+          st.textContent = '✓ Tersimpan.';
+          st.className = 'save-status ok';
+          showToast('Pengaturan disimpan!', 'ok');
+          btn.textContent = '💾 Simpan';
+          setTimeout(function(){ if (!dirty){ st.textContent=''; st.className='save-status'; } }, 3000);
+        } else {
+          var err = await res.json().catch(function(){ return {}; });
+          throw new Error(err.detail || 'HTTP ' + res.status);
+        }
+      } catch (e) {
+        var st = document.getElementById('saveStatus');
+        st.textContent = '⚠️ Gagal: ' + e.message;
+        st.className = 'save-status err';
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan';
+        showToast('Gagal menyimpan', 'error');
+      }
+    }
+
+    async function testUpload() {
+      var btn = document.getElementById('btnTest');
+      var result = document.getElementById('testResult');
+      btn.disabled = true; btn.textContent = 'Testing…';
+      result.innerHTML = '';
+      try {
+        var r = await fetch('/api/admin/online-gallery/test-upload', { method: 'POST' });
+        var data = await r.json();
+        if (r.ok) {
+          result.innerHTML = '<span style="color:#34d399">✅ Berhasil!</span> Public URL: <a href="' + data.url + '" target="_blank" style="color:#a78bfa;word-break:break-all;">' + data.url + '</a>';
+        } else {
+          result.innerHTML = '<span style="color:#f87171">❌ Gagal:</span> ' + (data.detail || r.statusText);
+        }
+      } catch (e) {
+        result.innerHTML = '<span style="color:#f87171">❌ Error:</span> ' + e.message;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Jalankan Test';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

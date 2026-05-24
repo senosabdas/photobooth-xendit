@@ -172,6 +172,10 @@ class GroupUiSettings(BaseModel):
         default=True,
         description="Show Live Video capture button(s) in the photobooth UI.",
     )
+    show_action_multiangle: bool = Field(
+        default=True,
+        description="Show Multi-Angle capture button in the photobooth UI. Multi-angle uses the same layout as collage but assigns different cameras per slot via the layout editor's camera picker.",
+    )
 
     # ── Button icon / label customization ──────────────────────────────────────
     action_icon_image: str = Field(default="📷", description="Icon/emoji for the Image capture button.")

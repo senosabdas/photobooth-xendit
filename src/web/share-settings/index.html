@@ -635,11 +635,22 @@
   }
 
   function tryGetToken() {
+    if (authToken) return;
     try {
       var creds = sessionStorage.getItem('credentials');
       if (creds) {
         var p = JSON.parse(creds);
         if (p && p.access_token) authToken = p.access_token;
+      }
+    } catch(e) {}
+  }
+
+  async function checkAdminPasswordBypass() {
+    try {
+      var res = await fetch('/api/config');
+      var data = await res.json();
+      if ((data.common || {}).admin_password_enabled === false) {
+        authToken = '__bypass__';
       }
     } catch(e) {}
   }
@@ -892,9 +903,11 @@
       fullCfg.email = cfg.email;
       fullCfg.share = cfg.share;
 
+      var pHeaders = { 'Content-Type': 'application/json' };
+      if (authToken && authToken !== '__bypass__') pHeaders['Authorization'] = 'Bearer ' + authToken;
       var res = await fetch('/api/admin/config/app', {
         method: 'PATCH',
-        headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + authToken },
+        headers: pHeaders,
         body: JSON.stringify(fullCfg),
       });
       if (res.status === 401) {
@@ -934,9 +947,11 @@
     var orig = btn.textContent;
     btn.textContent = 'Mengirim...';
     try {
+      var tHeaders = { 'Content-Type': 'application/json' };
+      if (authToken && authToken !== '__bypass__') tHeaders['Authorization'] = 'Bearer ' + authToken;
       var res = await fetch('/api/admin/email/test', {
         method: 'POST',
-        headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + authToken },
+        headers: tHeaders,
         body: JSON.stringify({ recipient: emailVal }),
       });
       if (res.status === 401) {
@@ -989,7 +1004,7 @@
 
   /* ── Init ── */
   bindEmailFields();
-  loadConfig();
+  (async function(){ await checkAdminPasswordBypass(); loadConfig(); })();
 </script>
 </body>
 </html>

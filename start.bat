@@ -25,7 +25,7 @@ if %errorlevel% neq 0 (
 
 :: Kill any process already using port 8000
 echo [INFO] Checking port 8000...
-powershell -Command "Get-Process -Id (Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue).OwningProcess -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue"
+powershell -Command "$c = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue; if ($c -and $c.OwningProcess) { Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }"
 echo [INFO] Port 8000 cleared.
 
 :: Launch digiCamControl if installed and not already running
@@ -33,8 +33,8 @@ set "DCC_EXE=C:\Program Files (x86)\digiCamControl\CameraControl.exe"
 if exist "%DCC_EXE%" (
     tasklist /FI "IMAGENAME eq CameraControl.exe" 2>nul | find /I "CameraControl.exe" >nul
     if %errorlevel% neq 0 (
-        echo [INFO] Starting digiCamControl...
-        start "" "%DCC_EXE%"
+        echo [INFO] Starting digiCamControl minimized...
+        start /min "" "%DCC_EXE%"
         :: Wait 5 seconds for digiCamControl to initialize and start web server
         timeout /t 5 /nobreak >nul
         echo [INFO] digiCamControl started.

@@ -26,6 +26,14 @@ class AcquisitionService(BaseService):
         super().__init__()
 
         self._backends: list[AbstractBackend] = []
+        # When set, gen_stream sources frames from this backend instead of the
+        # client-requested index_device. Used by multi-angle countdown to align
+        # the live view with the upcoming capture's backend.
+        self._active_live_backend_override: int | None = None
+        # Backend currently used by start_recording — pinned at start time so
+        # stop_recording targets the same one even if override changes mid-clip
+        # (e.g. user aborts and a new slot's countdown begins).
+        self._recording_backend: AbstractBackend | None = None
 
     def start(self):
         super().start()
@@ -121,7 +129,16 @@ class AcquisitionService(BaseService):
 
         while self.is_running():
             try:
-                output_jpeg_bytes = self._backends[index_device].wait_for_lores_image(index_subdevice=index_subdevice)
+                # Multi-angle override: if set, re-route to the active capture's
+                # backend regardless of what the client originally requested. The
+                # client's WS stays connected; frames just start coming from a
+                # different physical camera during the countdown.
+                override = self._active_live_backend_override
+                if override is not None and 0 <= override < len(self._backends):
+                    effective_index = override
+                else:
+                    effective_index = index_device
+                output_jpeg_bytes = self._backends[effective_index].wait_for_lores_image(index_subdevice=index_subdevice)
             except StopIteration:
                 return  # if backend is stopped but still requesting stream, StopIteration is sent when device is not alive any more
             except Exception as exc:
@@ -135,6 +152,17 @@ class AcquisitionService(BaseService):
                 time.sleep(0.5)  # rate limit if it fails
 
             yield output_jpeg_bytes
+
+    def set_active_live_backend(self, index: int | None) -> None:
+        """Override which backend gen_stream sources frames from. Pass None to
+        restore default routing (use the client-requested index_device)."""
+        if index == self._active_live_backend_override:
+            return
+        self._active_live_backend_override = index
+        if index is None:
+            logger.info("active live backend override cleared")
+        else:
+            logger.info(f"active live backend override set to index {index}")
 
     def wait_for_still_file(self):
         """
@@ -190,15 +218,26 @@ class AcquisitionService(BaseService):
         pluggy_pm.hook.acq_before_shot()
         pluggy_pm.hook.acq_before_get_video()
 
-        return self._video_backend.start_recording(video_framerate)
+        # Multi-angle live photo: route recording through the active capture's
+        # backend so each slot's clip matches its still camera. DSLR liveview is
+        # typically ~10-15fps; the resulting clip will be capped at that rate.
+        override = self._active_live_backend_override
+        if override is not None and 0 <= override < len(self._backends):
+            self._recording_backend = self._backends[override]
+        else:
+            self._recording_backend = self._video_backend
+        return self._recording_backend.start_recording(video_framerate)
 
     def stop_recording(self):
         pluggy_pm.hook.acq_after_shot()
 
-        self._video_backend.stop_recording()
+        backend = self._recording_backend or self._video_backend
+        backend.stop_recording()
+        self._recording_backend = None
 
     def is_recording(self):
-        return self._video_backend.is_recording()
+        backend = self._recording_backend or self._video_backend
+        return backend.is_recording()
 
     def signalbackend_configure_optimized_for_idle(self):
         """

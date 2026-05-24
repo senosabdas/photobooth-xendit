@@ -24,7 +24,7 @@ from .sse import sse_service
 from .sse.sse_ import SseEventQrTrigger, SseEventTranslateableFrontendNotification
 
 logger = logging.getLogger(__name__)
-TIMEOUT_PROCESS_RUN = 6  # command to print needs to complete within 6 seconds.
+TIMEOUT_PROCESS_RUN = 120  # increased for Niimbot thermal print jobs (can take 30-60s)
 
 
 class ShareService(BaseService):

@@ -48,10 +48,18 @@ class WebcamPyavBackend(AbstractBackend):
         self._version_codec_info()
 
     def start(self):
-        super().start()
-
-        # not supported platform, will raise exception during startup. no exception during init to not break the overall app
+        # Validate before spawning the thread so failures surface immediately
+        # instead of looping forever in resilientservice.
         assert input_ffmpeg_device is not None, "the platform is not supported"
+
+        if not (self._config.device_identifier or "").strip():
+            raise RuntimeError(
+                "WebcamPyav backend has empty device_identifier. "
+                "Open Camera Settings, pick a webcam device from the dropdown, save, and restart. "
+                "Alternatively, disable this camera entry."
+            )
+
+        super().start()
 
     def stop(self):
         super().stop()
@@ -106,6 +114,7 @@ class WebcamPyavBackend(AbstractBackend):
     def teardown_resource(self): ...
 
     def run_service(self):
+        av.logging.set_level(av.logging.ERROR)
         reformatter = VideoReformatter()
         options = {
             "video_size": f"{self._config.cam_resolution_width}x{self._config.cam_resolution_height}",

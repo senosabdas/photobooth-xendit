@@ -207,6 +207,21 @@
     .toast.ok    { border-color: rgba(74,222,128,0.4); color: #4ade80; }
     .toast.error { border-color: rgba(248,113,113,0.4); color: #f87171; }
     .toast.info  { border-color: rgba(96,165,250,0.4); color: #60a5fa; }
+
+    /* ── Manual port input ── */
+    .com-input {
+      width: 100%; padding: 8px 12px; border-radius: 9px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      color: #fff; font-size: 12px; font-family: inherit;
+      margin-bottom: 14px; display: block;
+    }
+    .com-input::placeholder { color: rgba(255,255,255,0.25); }
+    .com-input:focus { outline: none; border-color: rgba(59,130,246,0.5); background: rgba(255,255,255,0.07); }
+    .btn-test {
+      background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.25);
+      color: #4ade80;
+    }
+    .btn-test:hover:not(:disabled) { background: rgba(74,222,128,0.18); }
   </style>
 </head>
 <body>
@@ -252,12 +267,16 @@
         <select class="printer-select" id="select1" onchange="onSelectChange(1)">
           <option value="">– Tidak ada –</option>
         </select>
+        <input class="com-input" id="manualPort1" type="text" placeholder="Atau ketik port manual, mis: COM3" oninput="onManualInput(1)">
         <div class="card-actions">
           <button class="btn btn-primary" id="btnPref1" onclick="openPreferences(1)" disabled>
             ⚙️ Buka Printing Preferences
           </button>
           <button class="btn btn-secondary" id="btnCheck1" onclick="checkStatus(1)" disabled>
             🔄 Cek Status Printer
+          </button>
+          <button class="btn btn-secondary btn-test" id="btnTest1" onclick="testPrint(1)" disabled>
+            🖨️ Test Print
           </button>
         </div>
       </div>
@@ -279,6 +298,7 @@
         <select class="printer-select" id="select2" onchange="onSelectChange(2)">
           <option value="">– Tidak ada –</option>
         </select>
+        <input class="com-input" id="manualPort2" type="text" placeholder="Atau ketik port manual, mis: COM3" oninput="onManualInput(2)">
         <div class="card-actions">
           <button class="btn btn-primary" id="btnPref2" onclick="openPreferences(2)" disabled
             style="background:linear-gradient(135deg,#5b21b6,#1d4ed8);box-shadow:0 4px 18px rgba(109,40,217,0.35)">
@@ -286,6 +306,9 @@
           </button>
           <button class="btn btn-secondary" id="btnCheck2" onclick="checkStatus(2)" disabled>
             🔄 Cek Status Printer
+          </button>
+          <button class="btn btn-secondary btn-test" id="btnTest2" onclick="testPrint(2)" disabled>
+            🖨️ Test Print
           </button>
         </div>
       </div>
@@ -340,6 +363,11 @@
   <script>
     var printerList = [];
     var dirty = false;
+
+    function getPortValue(slot) {
+      var manual = document.getElementById('manualPort' + slot).value.trim();
+      return manual || document.getElementById('select' + slot).value;
+    }
 
     /* ── Toast helper ── */
     var toastTimer = null;
@@ -398,19 +426,27 @@
     }
 
     function onSelectChange(slot) {
+      document.getElementById('manualPort' + slot).value = '';
+      markDirty();
+      updateCard(slot);
+      setStatusUnknown(slot);
+    }
+
+    function onManualInput(slot) {
       markDirty();
       updateCard(slot);
       setStatusUnknown(slot);
     }
 
     function updateCard(slot) {
-      var val = document.getElementById('select' + slot).value;
+      var val = getPortValue(slot);
       var hasPrinter = !!val;
 
       document.getElementById('card' + slot).classList.toggle('has-printer', hasPrinter);
       document.getElementById('card' + slot + 'Name').textContent = val || 'Belum dipilih';
       document.getElementById('btnPref' + slot).disabled = !hasPrinter;
       document.getElementById('btnCheck' + slot).disabled = !hasPrinter;
+      document.getElementById('btnTest' + slot).disabled = !hasPrinter;
     }
 
     function setStatusUnknown(slot) {
@@ -433,7 +469,7 @@
 
     /* ── Check printer status ── */
     async function checkStatus(slot) {
-      var pname = document.getElementById('select' + slot).value;
+      var pname = getPortValue(slot);
       if (!pname) return;
 
       var btn = document.getElementById('btnCheck' + slot);
@@ -454,7 +490,7 @@
 
     /* ── Open printer preferences ── */
     async function openPreferences(slot) {
-      var pname = document.getElementById('select' + slot).value;
+      var pname = getPortValue(slot);
       if (!pname) return;
 
       var btn = document.getElementById('btnPref' + slot);
@@ -477,6 +513,36 @@
       }
     }
 
+    /* ── Test print ── */
+    async function testPrint(slot) {
+      var pname = getPortValue(slot);
+      if (!pname) return;
+
+      var btn = document.getElementById('btnTest' + slot);
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Mencetak...';
+
+      var isCom = /^COM\d+$/i.test(pname);
+      var url = isCom
+        ? '/api/printer/test-niimbot?printer_name=' + encodeURIComponent(pname)
+        : '/api/printer/test-print?printer_name=' + encodeURIComponent(pname) + '&canvas_width=1800&canvas_height=1200';
+
+      try {
+        var res = await fetch(url, { method: 'POST' });
+        var data = await res.json().catch(function() { return {}; });
+        if (res.ok) {
+          showToast('Test print berhasil ke "' + pname + '"!', 'ok');
+        } else {
+          showToast('Gagal: ' + (data.detail || 'HTTP ' + res.status), 'error');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '🖨️ Test Print';
+      }
+    }
+
     /* ── Save config ── */
     async function saveConfig() {
       var btn = document.getElementById('btnSave');
@@ -485,8 +551,8 @@
 
       var payload = {
         printer: {
-          printer_name:             document.getElementById('select1').value,
-          printer_name_2:           document.getElementById('select2').value,
+          printer_name:             getPortValue(1),
+          printer_name_2:           getPortValue(2),
           check_if_printer_is_idle: document.getElementById('chkIdle').checked,
         }
       };

@@ -32,6 +32,21 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
         return self._get_number_of_captures_from_merge_definition(self._configuration_set.processing.merge_definition)
 
     def on_enter_counting(self):
+        # Multi-angle: align live view with upcoming capture's backend so user
+        # sees the camera that's about to shoot during the countdown. captures_taken
+        # is the index of the next capture (0 for first, N for the Nth). When the
+        # slot has no override (-1 or out of range), we leave the live view on
+        # whatever the client requested.
+        camera_slots = self._configuration_set.processing.camera_slot_per_capture
+        if camera_slots and self.captures_taken < len(camera_slots):
+            slot = camera_slots[self.captures_taken]
+            if slot is not None and slot >= 0:
+                self._acquisition_service.set_active_live_backend(slot)
+            else:
+                self._acquisition_service.set_active_live_backend(None)
+        else:
+            self._acquisition_service.set_active_live_backend(None)
+
         self._acquisition_service.thrill_still()
         self._acquisition_service.signalbackend_configure_optimized_for_hq_preview()
 
@@ -46,8 +61,13 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
         self._acquisition_service.signalbackend_configure_optimized_for_hq_capture()
 
         camera_slots = self._configuration_set.processing.camera_slot_per_capture
+        backend_index = None
         if camera_slots and self.captures_taken < len(camera_slots):
-            backend_index = camera_slots[self.captures_taken]
+            slot = camera_slots[self.captures_taken]
+            if slot is not None and slot >= 0:
+                backend_index = slot
+
+        if backend_index is not None:
             logger.info(f"dual-cam: capture {self.captures_taken + 1} using backend index {backend_index}")
             still_file = self._acquisition_service.wait_for_still_file_from_index(backend_index)
         else:
@@ -72,6 +92,9 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
         self._approval_id = None  # unset again to avoid showing old imgs accidentally
 
     def on_enter_completed(self):
+        # Restore default live backend — all captures done, no more per-slot
+        # routing needed.
+        self._acquisition_service.set_active_live_backend(None)
         super().on_enter_completed()
 
         ## PHASE 1:

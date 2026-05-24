@@ -221,7 +221,15 @@ class AbstractBackend(ResilientService, ABC):
             exif_dict = piexif.load(maybe_image)
             exif_dict["0th"][piexif.ImageIFD.Orientation] = orientation
 
-            return piexif.dump(exif_dict)
+            try:
+                return piexif.dump(exif_dict)
+            except (ValueError, TypeError, AttributeError) as exc:
+                # Some sources (e.g. Logitech BRIO MJPEG) emit EXIF that piexif can load
+                # but can't roundtrip — typically tags with wrong types (Software/305 as int,
+                # tuples where strings are expected). Fall back to a minimal dict containing
+                # only Orientation; we don't need the camera's other metadata downstream.
+                logger.warning(f"piexif.dump failed ({exc}); rebuilding minimal EXIF with orientation only")
+                return piexif.dump({"0th": {piexif.ImageIFD.Orientation: orientation}})
 
         if isinstance(jpeg_image, Path):
             # File case: update in place

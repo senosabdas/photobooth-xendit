@@ -34,8 +34,11 @@ from .sse.sse_ import SseEventLivePhotoReady, SseEventProcessStateinfo, SseEvent
 logger = logging.getLogger(__name__)
 
 
-ActionType = Literal["image", "collage", "animation", "video", "multicamera", "livemode"]
+ActionType = Literal["image", "collage", "animation", "video", "multicamera", "livemode", "multiangle"]
 JobModelType = JobModelImage | JobModelCollage | JobModelAnimation | JobModelVideo | JobModelMulticamera | JobModelLiveMode
+# multiangle reuses JobModelCollage logic; the separate list exists so the UX can present
+# it as a distinct action while the per-slot camera_slot_per_capture override drives the
+# actual multi-camera capture behaviour.
 ACTION_TO_MODEL: Mapping[ActionType, type[JobModelType]] = {
     "image": JobModelImage,
     "collage": JobModelCollage,
@@ -43,6 +46,7 @@ ACTION_TO_MODEL: Mapping[ActionType, type[JobModelType]] = {
     "video": JobModelVideo,
     "multicamera": JobModelMulticamera,
     "livemode": JobModelLiveMode,
+    "multiangle": JobModelCollage,
 }
 
 
@@ -396,6 +400,13 @@ class ProcessingService(BaseService):
                     self._generate_auto_gif(completed_jobmodel)
                 except Exception as exc:
                     logger.error(f"auto_gif: failed to generate: {exc}")
+
+            # Multi-angle: ensure live-view override is cleared on error/abort paths
+            # too. on_enter_completed clears it on the happy path; this is the safety net.
+            try:
+                self._acquisition_service.set_active_live_backend(None)
+            except Exception:
+                pass
 
             # Release machine AFTER all post-processing — prevents race conditions
             self._workflow_jobmodel = None
@@ -781,8 +792,11 @@ class ProcessingService(BaseService):
         self._workflow_jobmodel._status_sm.add_listener(DbListenter(self._mediacollection_service))
 
         # Live Photo: record video during photo countdown (not for video/livemode/multicamera jobs)
+        # Multi-angle is included so each slot's countdown records a clip from that slot's
+        # active backend (DSLR or webcam) — AcquisitionService.start_recording follows the
+        # _active_live_backend_override that JobModelCollage.on_enter_counting sets.
         self._live_recorder = None
-        if appconfig.misc.livemode_auto_enabled and action_type in ("image", "collage", "animation"):
+        if appconfig.misc.livemode_auto_enabled and action_type in ("image", "collage", "animation", "multiangle"):
             _fps = 25
             try:
                 _fps = appconfig.actions.livemode[appconfig.misc.livemode_auto_config_index].processing.video_framerate
@@ -815,11 +829,13 @@ class ProcessingService(BaseService):
         slot_index: int,
         kept_item_ids: list[UUID | None],
         consent_share: bool = False,
+        action_type: str = "collage",
     ):
         """Start a collage job that only re-captures slot_index; pre-fills all other slots from kept items."""
         self._check_occupied()
 
-        base_config = appconfig.actions.collage[action_index]
+        _action_list = getattr(appconfig.actions, action_type if action_type in ("collage", "multiangle") else "collage")
+        base_config = _action_list[action_index]
         config = base_config.model_copy(deep=True)
 
         # Map capture-order indices to merge_definition indices (skip predefined/qr slots)
@@ -933,3 +949,55 @@ class ProcessingService(BaseService):
 
     def abort_process(self):
         self.queue_external_event("abort")
+
+    def force_end_session(self, wait_seconds: float = 3.0) -> bool:
+        """Forcefully terminate any in-flight job and reset workflow state.
+
+        Used by explicit end-session flow so the next session starts fresh.
+        Returns True if state was cleared, False if nothing was running.
+
+        Strategy:
+        - If user input is awaited (approval/present state), send "abort" so the
+          job thread unwinds cleanly through its finally block (saves nothing,
+          clears _workflow_jobmodel).
+        - Otherwise (mid-capture/countdown), null out _workflow_jobmodel and
+          dispatch a state-reset SSE so frontend forgets the old job. The
+          worker thread will raise AttributeError on its next loop, log it,
+          and exit through the finally (which is idempotent).
+        - Always emit SseEventProcessStateinfo(None, None, None) so any client
+          (including one that just reconnected) sees a clean workflow.
+        """
+        if self._workflow_jobmodel is None:
+            return False
+
+        try:
+            if self._external_cmd_required.is_set():
+                try:
+                    self.abort_process()
+                except Exception as exc:
+                    logger.warning(f"force_end_session: abort_process raised {exc}, falling back to direct clear")
+                    self._workflow_jobmodel = None
+                else:
+                    if self._process_thread and self._process_thread.is_alive():
+                        self._process_thread.join(timeout=wait_seconds)
+            else:
+                logger.info("force_end_session: no user input awaited, clearing workflow directly")
+                self._workflow_jobmodel = None
+        finally:
+            # Reset queue/event so the next trigger_action starts clean.
+            self._external_cmd_required.clear()
+            self._external_cmd_queue = Queue(1)
+            self._aborted_from_present = False
+            self._live_recorder = None
+            # Clear any multi-angle live-view override so the next session
+            # starts on the default backend.
+            try:
+                self._acquisition_service.set_active_live_backend(None)
+            except Exception:
+                pass
+            try:
+                sse_service.dispatch_event(SseEventProcessStateinfo(None, None, None))
+            except Exception as exc:
+                logger.warning(f"force_end_session: dispatch reset event failed: {exc}")
+
+        return True

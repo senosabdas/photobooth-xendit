@@ -123,7 +123,17 @@ def _get_printers_windows() -> list[str]:
         None,
         2,
     )
-    return [p["pPrinterName"] for p in printers]
+    names = [p["pPrinterName"] for p in printers]
+
+    try:
+        import serial.tools.list_ports
+        for p in serial.tools.list_ports.comports():
+            if p.device not in names:
+                names.append(p.device)
+    except Exception:
+        pass
+
+    return names
 
 
 def _get_printers_unix() -> list[str]:
