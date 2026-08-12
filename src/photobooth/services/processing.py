@@ -27,6 +27,7 @@ from .processor.image import JobModelImage
 from .processor.machine.processingmachine import ProcessingMachine, userEvents
 from .processor.multicamera import JobModelMulticamera
 from .processor.livemode import JobModelLiveMode
+from .processor.superzoom import JobModelSuperzoom
 from .processor.video import JobModelVideo
 from .sse import sse_service
 from .sse.sse_ import SseEventLivePhotoReady, SseEventProcessStateinfo, SseEventTranslateableFrontendNotification
@@ -34,8 +35,14 @@ from .sse.sse_ import SseEventLivePhotoReady, SseEventProcessStateinfo, SseEvent
 logger = logging.getLogger(__name__)
 
 
-ActionType = Literal["image", "collage", "animation", "video", "multicamera", "livemode", "multiangle"]
-JobModelType = JobModelImage | JobModelCollage | JobModelAnimation | JobModelVideo | JobModelMulticamera | JobModelLiveMode
+class NoUserInputRequestedError(RuntimeError):
+    """A confirm/reject/abort command arrived while the state machine wasn't waiting for input.
+    Benign (double-tap or late click after auto-confirm) — callers may treat it as a no-op.
+    Distinct from a generic RuntimeError (e.g. command queue full), which is a real failure."""
+
+
+ActionType = Literal["image", "collage", "animation", "video", "multicamera", "livemode", "multiangle", "superzoom"]
+JobModelType = JobModelImage | JobModelCollage | JobModelAnimation | JobModelVideo | JobModelMulticamera | JobModelLiveMode | JobModelSuperzoom
 # multiangle reuses JobModelCollage logic; the separate list exists so the UX can present
 # it as a distinct action while the per-slot camera_slot_per_capture override drives the
 # actual multi-camera capture behaviour.
@@ -47,12 +54,15 @@ ACTION_TO_MODEL: Mapping[ActionType, type[JobModelType]] = {
     "multicamera": JobModelMulticamera,
     "livemode": JobModelLiveMode,
     "multiangle": JobModelCollage,
+    "superzoom": JobModelSuperzoom,
 }
 
 
 def _extract_layout_info(completed_jobmodel: JobModelBase) -> LiveModeLayoutInfo | None:
     """Extract the print layout from the completed job so livemode can composite into it."""
-    if isinstance(completed_jobmodel, JobModelCollage):
+    # JobModelSuperzoom subclasses JobModelCollage but its SuperzoomProcessing has no
+    # merge_definition, so it must be excluded from collage-specific layout extraction.
+    if isinstance(completed_jobmodel, JobModelCollage) and not isinstance(completed_jobmodel, JobModelSuperzoom):
         processing = completed_jobmodel._configuration_set.processing
         override_slots = getattr(completed_jobmodel, "_livemode_photo_slots", None)
         slot_item_ids = getattr(completed_jobmodel, "_slot_item_ids", [])
@@ -423,7 +433,9 @@ class ProcessingService(BaseService):
 
         if not appconfig.misc.auto_gif_from_collage:
             return
-        if not isinstance(completed_jobmodel, JobModelCollage):
+        # Superzoom subclasses JobModelCollage but already emits its own MP4; skip the
+        # collage auto-GIF path so it doesn't produce a spurious GIF from wide+tele stills.
+        if not isinstance(completed_jobmodel, JobModelCollage) or isinstance(completed_jobmodel, JobModelSuperzoom):
             return
 
         phase1_mediaitems = getattr(completed_jobmodel, "_phase1_mediaitems", [])
@@ -796,7 +808,7 @@ class ProcessingService(BaseService):
         # active backend (DSLR or webcam) — AcquisitionService.start_recording follows the
         # _active_live_backend_override that JobModelCollage.on_enter_counting sets.
         self._live_recorder = None
-        if appconfig.misc.livemode_auto_enabled and action_type in ("image", "collage", "animation", "multiangle"):
+        if appconfig.misc.livemode_auto_enabled and action_type in ("image", "collage", "animation", "multiangle", "superzoom"):
             _fps = 25
             try:
                 _fps = appconfig.actions.livemode[appconfig.misc.livemode_auto_config_index].processing.video_framerate
@@ -933,7 +945,7 @@ class ProcessingService(BaseService):
 
     def queue_external_event(self, event: userEvents):
         if not self._external_cmd_required.is_set():
-            raise RuntimeError("currently no user input is requested!")
+            raise NoUserInputRequestedError("currently no user input is requested!")
 
         try:
             self._external_cmd_queue.put_nowait(event)

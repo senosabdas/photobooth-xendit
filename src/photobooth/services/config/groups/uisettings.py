@@ -89,6 +89,10 @@ class GroupUiSettings(BaseModel):
         default=False,
         description="Flip the frame overlaid horizontally to create a mirror effect. Useful to flip also if video is flipped when people shall align to the frame. If there is text in the frame it's also mirrored.",
     )
+    livestream_start_overlay_use_slot0_camera: bool = Field(
+        default=True,
+        description="On the 'Mulai Sekarang' (start capture) overlay shown after picking a frame, the live preview switches to the camera assigned to the first slot of the layout (via camera_slot_per_capture). Useful for multi-angle / multi-camera setups so users see exactly which camera will shoot the first photo. Falls back to default camera when the layout does not specify a per-slot camera.",
+    )
 
     FRONTPAGE_TEXT: str = Field(
         default='<div class="fixed-center text-h2 text-weight-bold text-center text-white" style="text-shadow: 4px 4px 4px #666;">Hey!<br>Let\'s take some pictures! <br>📷</div>',

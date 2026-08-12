@@ -1,0 +1,2518 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Super Zoom Settings</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{min-height:100vh;background:#0a0a14;font-family:'Segoe UI',system-ui,sans-serif;color:#fff;display:flex;flex-direction:column;}
+
+    .topbar{height:54px;background:#0d0d1a;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;padding:0 20px;gap:14px;flex-shrink:0;position:sticky;top:0;z-index:100;}
+    .topbar-back{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.45);font-size:13px;text-decoration:none;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);transition:all 0.15s;}
+    .topbar-back:hover{color:#fff;border-color:rgba(255,255,255,0.25);}
+    .topbar-title{font-size:15px;font-weight:700;flex:1;color:rgba(255,255,255,0.9);}
+    .topbar-status{font-size:12px;color:rgba(255,255,255,0.35);transition:color 0.3s;}
+    .topbar-status.saved{color:#22c55e;}
+    .topbar-status.error{color:#ef4444;}
+    .btn-save{padding:8px 22px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:opacity 0.15s,transform 0.1s;}
+    .btn-save:hover{opacity:0.9;}.btn-save:active{transform:scale(0.97);}.btn-save:disabled{opacity:0.4;cursor:default;}
+
+    .main{display:flex;flex:1;overflow:hidden;height:calc(100vh - 54px);}
+
+    .sidebar{width:220px;flex-shrink:0;background:#0d0d1a;border-right:1px solid rgba(255,255,255,0.07);overflow-y:auto;padding:16px 10px 40px;}
+    .sec-head{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,0.3);margin:16px 0 8px;padding-left:6px;}
+    .sec-head:first-child{margin-top:0;}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;transition:all 0.15s;border:1px solid transparent;margin-bottom:3px;text-decoration:none;color:inherit;}
+    .nav-item:hover{background:rgba(255,255,255,0.05);}
+    .nav-item.active{background:rgba(124,58,237,0.15);border-color:rgba(124,58,237,0.3);}
+    .nav-icon{font-size:16px;width:24px;text-align:center;}
+    .nav-label{font-size:13px;font-weight:600;color:rgba(255,255,255,0.8);}
+    .nav-item.active .nav-label{color:#a78bfa;}
+    .nav-badge{margin-left:auto;font-size:10px;background:rgba(124,58,237,0.3);color:#a78bfa;padding:1px 7px;border-radius:20px;font-weight:700;}
+
+    .content{flex:1;overflow-y:auto;padding:24px;}
+    .section{display:none;}
+    .section.active{display:block;}
+
+    .page-title{font-size:18px;font-weight:700;margin-bottom:4px;}
+    .page-desc{font-size:13px;color:rgba(255,255,255,0.4);margin-bottom:20px;line-height:1.5;}
+
+    .card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:16px 18px;margin-bottom:12px;}
+    .card-title{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,0.3);margin-bottom:14px;}
+
+    .field-row{display:flex;align-items:flex-start;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);}
+    .field-row:last-child{border-bottom:none;padding-bottom:0;}
+    .field-info{flex:1;}
+    .field-label{font-size:13px;font-weight:600;color:rgba(255,255,255,0.85);}
+    .field-desc{font-size:11px;color:rgba(255,255,255,0.3);margin-top:2px;line-height:1.4;}
+    .field-control{flex-shrink:0;display:flex;align-items:center;}
+
+    input[type=number],select{padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:13px;outline:none;transition:border-color 0.15s;}
+    input[type=number]:focus,select:focus{border-color:#7c3aed;}
+    select option{background:#1a1a2e;}
+    input[type=range]{accent-color:#7c3aed;width:160px;}
+    .range-wrap{display:flex;align-items:center;gap:8px;}
+    .range-val{font-size:12px;color:rgba(255,255,255,0.5);min-width:40px;text-align:right;}
+
+    /* ── Capture bar ── */
+    .capture-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center;}
+    .cam-select-group{display:flex;align-items:center;gap:6px;}
+    .cam-select{padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:12px;outline:none;max-width:210px;cursor:pointer;}
+    .cam-select:focus{border-color:#f97316;}
+    .cam-select option{background:#1a1a2e;}
+    .btn-capture{
+      padding:8px 16px;border:1px solid rgba(249,115,22,0.4);background:rgba(249,115,22,0.1);
+      border-radius:10px;color:#fb923c;font-size:13px;font-weight:700;cursor:pointer;
+      transition:all 0.15s;display:flex;align-items:center;gap:6px;
+    }
+    .btn-capture:hover{background:rgba(249,115,22,0.22);border-color:#f97316;}
+    .btn-capture:disabled{opacity:0.4;cursor:default;}
+    .btn-capture.captured{border-color:rgba(34,197,94,0.5);background:rgba(34,197,94,0.1);color:#4ade80;}
+    .btn-capture.clear-btn{border-color:rgba(255,255,255,0.15);color:rgba(255,255,255,0.4);background:transparent;}
+    .btn-capture.clear-btn:hover{border-color:rgba(255,255,255,0.3);color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.04);}
+    .capture-err{font-size:11px;color:#ef4444;margin-top:4px;}
+
+    /* ── Zoom Canvas ── */
+    .canvas-wrap{position:relative;margin-bottom:12px;}
+    .canvas-label{font-size:11px;color:rgba(255,255,255,0.25);margin-top:6px;text-align:center;}
+    #canvasContainer{
+      position:relative;
+      background:#111;
+      background-size:cover;
+      background-position:center;
+      border:2px dashed rgba(124,58,237,0.4);
+      border-radius:10px;
+      overflow:hidden;
+      cursor:crosshair;
+      margin:0 auto;
+      display:block;
+    }
+    .canvas-wide-label{
+      position:absolute;top:8px;left:10px;
+      font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);
+      letter-spacing:1px;text-transform:uppercase;pointer-events:none;
+      background:rgba(0,0,0,0.45);padding:2px 8px;border-radius:6px;
+    }
+    #teleRegion{
+      position:absolute;
+      border:2px solid #f97316;
+      background:rgba(249,115,22,0.08);
+      cursor:move;
+      box-shadow:0 0 0 1px rgba(249,115,22,0.3);
+      border-radius:3px;
+      overflow:hidden;
+    }
+    #teleRegion img.tele-preview{
+      position:absolute;inset:0;width:100%;height:100%;
+      object-fit:cover;border-radius:1px;opacity:0.9;pointer-events:none;transition:opacity 0.1s;
+    }
+
+    /* ── Nudge + Opacity bar ── */
+    .nudge-opacity-bar{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:14px;}
+    .nudge-group{display:flex;flex-direction:column;gap:6px;}
+    .nudge-group-label{font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:rgba(255,255,255,0.3);}
+    .nudge-pad{display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:3px;}
+    .nudge-btn{
+      width:30px;height:30px;background:rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.12);border-radius:7px;
+      color:rgba(255,255,255,0.65);font-size:12px;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      transition:background 0.1s,transform 0.08s;user-select:none;
+    }
+    .nudge-btn:hover{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.25);}
+    .nudge-btn:active{transform:scale(0.86);}
+    .nudge-center{background:rgba(249,115,22,0.08);border-color:rgba(249,115,22,0.25);color:#fb923c;font-size:10px;font-weight:700;cursor:default;}
+    .nudge-center:hover{background:rgba(249,115,22,0.08);border-color:rgba(249,115,22,0.25);}
+    .nudge-empty{background:transparent;border-color:transparent;cursor:default;pointer-events:none;}
+    .nudge-step-row{display:flex;align-items:center;gap:6px;margin-top:4px;}
+    .opacity-group{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;justify-content:flex-start;}
+    #teleRegion .rh{
+      position:absolute;
+      width:10px;height:10px;
+      background:#f97316;
+      border-radius:2px;
+      border:1px solid rgba(0,0,0,0.4);
+      z-index:2;
+    }
+    #teleRegion .rh[data-h="nw"]{top:-5px;left:-5px;cursor:nw-resize;}
+    #teleRegion .rh[data-h="ne"]{top:-5px;right:-5px;cursor:ne-resize;}
+    #teleRegion .rh[data-h="sw"]{bottom:-5px;left:-5px;cursor:sw-resize;}
+    #teleRegion .rh[data-h="se"]{bottom:-5px;right:-5px;cursor:se-resize;}
+    #teleRegion .rh[data-h="n"]{top:-5px;left:50%;transform:translateX(-50%);cursor:n-resize;}
+    #teleRegion .rh[data-h="s"]{bottom:-5px;left:50%;transform:translateX(-50%);cursor:s-resize;}
+    #teleRegion .rh[data-h="w"]{top:50%;left:-5px;transform:translateY(-50%);cursor:w-resize;}
+    #teleRegion .rh[data-h="e"]{top:50%;right:-5px;transform:translateY(-50%);cursor:e-resize;}
+    #teleLabel{
+      position:absolute;top:6px;left:8px;
+      font-size:10px;font-weight:700;color:#f97316;
+      pointer-events:none;white-space:nowrap;
+      text-shadow:0 1px 3px rgba(0,0,0,0.9);
+      background:rgba(0,0,0,0.5);padding:1px 6px;border-radius:4px;
+      z-index:2;
+    }
+    .readout{
+      display:flex;gap:20px;flex-wrap:wrap;margin-top:10px;padding:10px 14px;
+      background:rgba(249,115,22,0.07);border:1px solid rgba(249,115,22,0.2);
+      border-radius:10px;font-size:12px;
+    }
+    .readout span{color:rgba(255,255,255,0.5);}
+    .readout strong{color:#fb923c;font-weight:700;}
+
+    .preset-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+    .preset-btn{padding:5px 14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);
+      border-radius:8px;color:rgba(255,255,255,0.65);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s;}
+    .preset-btn:hover{border-color:#7c3aed;color:#a78bfa;background:rgba(124,58,237,0.1);}
+
+    /* ── Preview section ── */
+    .cam-status{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+    .cam-badge{
+      padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;
+      background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);
+      color:rgba(255,255,255,0.35);
+    }
+    .cam-badge.captured{background:rgba(34,197,94,0.1);border-color:rgba(34,197,94,0.3);color:#4ade80;}
+    #previewCanvasWrap{position:relative;background:#111;border-radius:10px;border:1px solid rgba(255,255,255,0.08);overflow:hidden;}
+    #previewCanvas{display:block;width:100%;height:auto;}
+    .preview-overlay-hint{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      flex-direction:column;gap:10px;pointer-events:none;
+    }
+    .preview-controls{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;}
+    .btn-play{
+      padding:8px 20px;background:linear-gradient(135deg,#7c3aed,#2563eb);
+      border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;
+      transition:opacity 0.15s;min-width:90px;
+    }
+    .btn-play:hover{opacity:0.9;}.btn-play:disabled{opacity:0.35;cursor:default;}
+    .toggle-btn{
+      padding:6px 14px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);
+      border-radius:8px;color:rgba(255,255,255,0.55);font-size:12px;font-weight:700;cursor:pointer;transition:all 0.15s;
+    }
+    .toggle-btn.on{border-color:rgba(124,58,237,0.5);background:rgba(124,58,237,0.15);color:#a78bfa;}
+    .progress-track{
+      flex:1;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;
+      min-width:80px;cursor:pointer;position:relative;
+    }
+    .progress-fill{height:100%;background:linear-gradient(90deg,#7c3aed,#f97316);border-radius:3px;width:0%;}
+    .preview-hint{
+      padding:30px 20px;text-align:center;color:rgba(255,255,255,0.3);font-size:13px;
+      border:1px dashed rgba(255,255,255,0.1);border-radius:10px;line-height:1.7;
+    }
+    .preview-hint strong{color:rgba(255,255,255,0.5);}
+
+    /* ── Dual canvas layout ── */
+    .dual-canvas-row{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;}
+    .dual-canvas-col{flex:1 1 calc(33.333% - 8px);min-width:280px;}
+    .dual-canvas-col-label{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;padding:3px 8px;border-radius:6px;display:inline-block;}
+    .wide-col-label{color:#60a5fa;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);}
+    .tele-col-label{color:#4ade80;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);}
+    .comp-col-label{color:#fb923c;background:rgba(249,115,22,0.1);border:1px solid rgba(249,115,22,0.2);}
+    #compositePreviewContainer{
+      position:relative;
+      background:#111;
+      border:2px solid rgba(249,115,22,0.3);
+      border-radius:10px;
+      overflow:hidden;
+      margin:0 auto;
+      display:block;
+    }
+    #compositePreviewCanvas{display:block;width:100%;height:100%;}
+    .composite-placeholder{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      flex-direction:column;gap:6px;pointer-events:none;
+      color:rgba(249,115,22,0.3);font-size:12px;text-align:center;
+    }
+    #compTeleRegion{
+      position:absolute;
+      border:2px solid #f97316;
+      background:rgba(249,115,22,0.06);
+      cursor:move;
+      box-shadow:0 0 0 1px rgba(249,115,22,0.3);
+      border-radius:3px;
+      z-index:5;
+    }
+    #compTeleRegion .rh-comp{
+      position:absolute;width:10px;height:10px;
+      background:#f97316;border-radius:2px;
+      border:1px solid rgba(0,0,0,0.4);z-index:6;
+    }
+    #compTeleRegion .rh-comp[data-ch="nw"]{top:-5px;left:-5px;cursor:nw-resize;}
+    #compTeleRegion .rh-comp[data-ch="ne"]{top:-5px;right:-5px;cursor:ne-resize;}
+    #compTeleRegion .rh-comp[data-ch="sw"]{bottom:-5px;left:-5px;cursor:sw-resize;}
+    #compTeleRegion .rh-comp[data-ch="se"]{bottom:-5px;right:-5px;cursor:se-resize;}
+    #compTeleRegion .rh-comp[data-ch="n"]{top:-5px;left:50%;transform:translateX(-50%);cursor:n-resize;}
+    #compTeleRegion .rh-comp[data-ch="s"]{bottom:-5px;left:50%;transform:translateX(-50%);cursor:s-resize;}
+    #compTeleRegion .rh-comp[data-ch="w"]{top:50%;left:-5px;transform:translateY(-50%);cursor:w-resize;}
+    #compTeleRegion .rh-comp[data-ch="e"]{top:50%;right:-5px;transform:translateY(-50%);cursor:e-resize;}
+    #compTeleLabel{
+      position:absolute;top:5px;left:7px;
+      font-size:10px;font-weight:700;color:#fb923c;
+      pointer-events:none;
+      text-shadow:0 1px 3px rgba(0,0,0,0.9);
+      background:rgba(0,0,0,0.5);padding:1px 6px;border-radius:4px;z-index:6;
+    }
+    .comp-fs-btn{
+      position:absolute;top:6px;right:8px;
+      padding:5px 11px;background:rgba(0,0,0,0.55);
+      border:1px solid rgba(249,115,22,0.4);border-radius:8px;
+      color:#fb923c;font-size:11px;font-weight:700;cursor:pointer;
+      transition:background 0.15s;z-index:8;display:flex;align-items:center;gap:4px;
+    }
+    .comp-fs-btn:hover{background:rgba(249,115,22,0.2);}
+    /* ── Composite Fullscreen Modal ── */
+    #compFullscreenOverlay{
+      position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:300;
+      display:none;flex-direction:column;
+    }
+    #compFullscreenOverlay.open{display:flex;}
+    .comp-fs-toolbar{
+      flex-shrink:0;height:52px;background:#0d0d1a;
+      border-bottom:1px solid rgba(255,255,255,0.08);
+      display:flex;align-items:center;gap:14px;padding:0 18px;
+    }
+    .comp-fs-title{font-size:14px;font-weight:700;color:#fb923c;display:flex;align-items:center;gap:6px;}
+    .comp-fs-spacer{flex:1;}
+    .comp-fs-group{display:flex;align-items:center;gap:8px;padding:4px 10px;background:rgba(255,255,255,0.05);border-radius:8px;}
+    .comp-fs-group label{font-size:11px;color:rgba(255,255,255,0.5);font-weight:700;letter-spacing:0.5px;}
+    .comp-fs-group input[type=range]{accent-color:#f97316;width:120px;}
+    .comp-fs-group .val{font-size:11px;color:rgba(255,255,255,0.6);min-width:36px;text-align:right;}
+    .comp-fs-zoom-btn{
+      width:32px;height:32px;background:rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.12);border-radius:7px;
+      color:rgba(255,255,255,0.7);font-size:14px;font-weight:700;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .comp-fs-zoom-btn:hover{background:rgba(249,115,22,0.15);border-color:rgba(249,115,22,0.4);color:#fb923c;}
+    .comp-fs-close{
+      width:34px;height:34px;background:rgba(239,68,68,0.1);
+      border:1px solid rgba(239,68,68,0.3);border-radius:8px;
+      color:#f87171;font-size:16px;font-weight:700;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .comp-fs-close:hover{background:rgba(239,68,68,0.25);}
+    .comp-fs-stage{
+      flex:1;overflow:auto;background:#000;
+      display:flex;align-items:center;justify-content:center;padding:20px;
+    }
+    #compFsCanvasContainer{
+      position:relative;background:#111;
+      border:2px solid rgba(249,115,22,0.3);border-radius:6px;overflow:hidden;
+      flex-shrink:0;
+    }
+    #compFsCanvas{display:block;}
+    #compFsTeleRegion{
+      position:absolute;
+      border:2px solid #f97316;
+      background:rgba(249,115,22,0.06);
+      cursor:move;box-shadow:0 0 0 1px rgba(249,115,22,0.3);
+      border-radius:3px;z-index:5;
+    }
+    #compFsTeleRegion .rh-fs{
+      position:absolute;width:14px;height:14px;
+      background:#f97316;border-radius:3px;
+      border:1px solid rgba(0,0,0,0.5);z-index:6;
+    }
+    #compFsTeleRegion .rh-fs[data-fh="nw"]{top:-7px;left:-7px;cursor:nw-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="ne"]{top:-7px;right:-7px;cursor:ne-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="sw"]{bottom:-7px;left:-7px;cursor:sw-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="se"]{bottom:-7px;right:-7px;cursor:se-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="n"]{top:-7px;left:50%;transform:translateX(-50%);cursor:n-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="s"]{bottom:-7px;left:50%;transform:translateX(-50%);cursor:s-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="w"]{top:50%;left:-7px;transform:translateY(-50%);cursor:w-resize;}
+    #compFsTeleRegion .rh-fs[data-fh="e"]{top:50%;right:-7px;transform:translateY(-50%);cursor:e-resize;}
+    #compFsTeleLabel{
+      position:absolute;top:6px;left:8px;
+      font-size:12px;font-weight:700;color:#fb923c;
+      pointer-events:none;
+      text-shadow:0 1px 3px rgba(0,0,0,0.9);
+      background:rgba(0,0,0,0.6);padding:2px 8px;border-radius:5px;z-index:6;
+    }
+    .comp-fs-readout{
+      padding:6px 12px;background:rgba(0,0,0,0.5);
+      border:1px solid rgba(255,255,255,0.08);border-radius:6px;
+      font-size:11px;color:rgba(255,255,255,0.6);display:flex;gap:14px;
+    }
+    .comp-fs-readout strong{color:#fb923c;}
+    #teleCropContainer{
+      position:relative;
+      background:#111;
+      background-size:cover;
+      background-position:center;
+      border:2px dashed rgba(34,197,94,0.4);
+      border-radius:10px;
+      overflow:hidden;
+      cursor:crosshair;
+      margin:0 auto;
+      display:block;
+    }
+    .canvas-tele-placeholder{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      flex-direction:column;gap:6px;pointer-events:none;
+      color:rgba(34,197,94,0.25);font-size:12px;text-align:center;
+    }
+
+    /* ── Wide crop region (blue) ── */
+    #wideCropRegion{
+      position:absolute;
+      border:2px solid #3b82f6;
+      background:rgba(59,130,246,0.05);
+      cursor:move;
+      box-shadow:0 0 0 1px rgba(59,130,246,0.2);
+      border-radius:3px;
+      display:none;
+      z-index:2;
+    }
+    #wideCropRegion.active-crop{border-color:#60a5fa;box-shadow:0 0 0 2px rgba(59,130,246,0.5);}
+    #wideCropRegion .rh-wc{
+      position:absolute;width:10px;height:10px;
+      background:#3b82f6;border-radius:2px;border:1px solid rgba(0,0,0,0.4);z-index:3;
+    }
+    #wideCropRegion .rh-wc[data-wh="nw"]{top:-5px;left:-5px;cursor:nw-resize;}
+    #wideCropRegion .rh-wc[data-wh="ne"]{top:-5px;right:-5px;cursor:ne-resize;}
+    #wideCropRegion .rh-wc[data-wh="sw"]{bottom:-5px;left:-5px;cursor:sw-resize;}
+    #wideCropRegion .rh-wc[data-wh="se"]{bottom:-5px;right:-5px;cursor:se-resize;}
+    #wideCropRegion .rh-wc[data-wh="n"]{top:-5px;left:50%;transform:translateX(-50%);cursor:n-resize;}
+    #wideCropRegion .rh-wc[data-wh="s"]{bottom:-5px;left:50%;transform:translateX(-50%);cursor:s-resize;}
+    #wideCropRegion .rh-wc[data-wh="w"]{top:50%;left:-5px;transform:translateY(-50%);cursor:w-resize;}
+    #wideCropRegion .rh-wc[data-wh="e"]{top:50%;right:-5px;transform:translateY(-50%);cursor:e-resize;}
+    #wideCropLabel{
+      position:absolute;top:5px;left:7px;
+      font-size:10px;font-weight:700;color:#60a5fa;
+      pointer-events:none;white-space:nowrap;
+      text-shadow:0 1px 3px rgba(0,0,0,0.9);
+      background:rgba(0,0,0,0.5);padding:1px 6px;border-radius:4px;z-index:3;
+    }
+    /* ── Tele crop region (green) ── */
+    #teleCropRegion{
+      position:absolute;
+      border:2px solid #22c55e;
+      background:rgba(34,197,94,0.05);
+      cursor:move;
+      box-shadow:0 0 0 1px rgba(34,197,94,0.2);
+      border-radius:3px;
+      display:none;
+      z-index:3;
+    }
+    #teleCropRegion.active-crop{border-color:#4ade80;box-shadow:0 0 0 2px rgba(34,197,94,0.5);}
+    #teleCropRegion .rh-tc{
+      position:absolute;width:10px;height:10px;
+      background:#22c55e;border-radius:2px;border:1px solid rgba(0,0,0,0.4);z-index:4;
+    }
+    #teleCropRegion .rh-tc[data-th="nw"]{top:-5px;left:-5px;cursor:nw-resize;}
+    #teleCropRegion .rh-tc[data-th="ne"]{top:-5px;right:-5px;cursor:ne-resize;}
+    #teleCropRegion .rh-tc[data-th="sw"]{bottom:-5px;left:-5px;cursor:sw-resize;}
+    #teleCropRegion .rh-tc[data-th="se"]{bottom:-5px;right:-5px;cursor:se-resize;}
+    #teleCropRegion .rh-tc[data-th="n"]{top:-5px;left:50%;transform:translateX(-50%);cursor:n-resize;}
+    #teleCropRegion .rh-tc[data-th="s"]{bottom:-5px;left:50%;transform:translateX(-50%);cursor:s-resize;}
+    #teleCropRegion .rh-tc[data-th="w"]{top:50%;left:-5px;transform:translateY(-50%);cursor:w-resize;}
+    #teleCropRegion .rh-tc[data-th="e"]{top:50%;right:-5px;transform:translateY(-50%);cursor:e-resize;}
+    #teleCropBoxLabel{
+      position:absolute;bottom:5px;right:7px;
+      font-size:10px;font-weight:700;color:#4ade80;
+      pointer-events:none;white-space:nowrap;
+      text-shadow:0 1px 3px rgba(0,0,0,0.9);
+      background:rgba(0,0,0,0.5);padding:1px 6px;border-radius:4px;z-index:4;
+    }
+
+    /* ── Misc ── */
+    .info-box{background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.6;color:rgba(255,255,255,0.65);}
+    .info-box a{color:#60a5fa;text-decoration:none;}
+    .info-box a:hover{text-decoration:underline;}
+
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;}
+    .login-box{background:#1a1a2e;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:36px;width:320px;text-align:center;}
+    .login-box h2{font-size:18px;margin-bottom:6px;}
+    .login-box p{font-size:13px;color:rgba(255,255,255,0.4);margin-bottom:18px;}
+    .login-box input{width:100%;padding:10px 14px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:14px;outline:none;margin-bottom:12px;}
+    .btn-login{width:100%;padding:10px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;}
+    .login-err{color:#ef4444;font-size:12px;margin-top:8px;min-height:16px;}
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <a href="/admin" class="topbar-back">← Admin</a>
+  <span class="topbar-title">🔭 Super Zoom Settings</span>
+  <span class="topbar-status" id="status"></span>
+  <a href="/superzoom-booth" style="padding:7px 14px;background:rgba(124,58,237,0.15);border:1px solid rgba(124,58,237,0.35);border-radius:9px;color:#a78bfa;font-size:12px;font-weight:700;text-decoration:none;display:flex;align-items:center;gap:5px;">▶ Booth</a>
+  <button class="btn-save" id="btnSave" onclick="saveConfig()">Simpan</button>
+</div>
+
+<div class="main">
+  <nav class="sidebar">
+    <div class="sec-head">Konfigurasi</div>
+    <div class="nav-item active" id="nav-zoom" onclick="switchSection('zoom',this)">
+      <span class="nav-icon">🎯</span>
+      <span class="nav-label">Zoom Region</span>
+    </div>
+    <div class="nav-item" id="nav-preview" onclick="switchSection('preview',this)">
+      <span class="nav-icon">▶️</span>
+      <span class="nav-label">Preview</span>
+    </div>
+    <div class="nav-item" onclick="switchSection('timing',this)">
+      <span class="nav-icon">⏱</span>
+      <span class="nav-label">Timing</span>
+    </div>
+    <div class="nav-item" onclick="switchSection('output',this)">
+      <span class="nav-icon">📹</span>
+      <span class="nav-label">Output</span>
+    </div>
+    <div class="nav-item" onclick="switchSection('camera',this)">
+      <span class="nav-icon">📷</span>
+      <span class="nav-label">Kamera</span>
+    </div>
+    <div class="nav-item" onclick="switchSection('cammanu',this)">
+      <span class="nav-icon">🎛</span>
+      <span class="nav-label">Manual Cam</span>
+    </div>
+    <div class="sec-head">Navigasi</div>
+    <a href="/superzoom-booth" class="nav-item" style="text-decoration:none;background:rgba(124,58,237,0.12);border:1px solid rgba(124,58,237,0.3);">
+      <span class="nav-icon">▶️</span>
+      <span class="nav-label" style="color:#a78bfa;">Buka Booth</span>
+      <span class="nav-badge">↗</span>
+    </a>
+    <a href="/processing-settings" class="nav-item" style="text-decoration:none;">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Processing</span>
+      <span class="nav-badge">↗</span>
+    </a>
+  </nav>
+
+  <div class="content">
+
+    <!-- ═══ ZOOM REGION ═══ -->
+    <div class="section active" id="section-zoom">
+      <div class="page-title">Zoom Region</div>
+      <div class="page-desc">Capture kedua kamera lalu atur posisi kotak tele di atas foto wide. Drag kotak oranye = ubah posisi, tarik sudut = ubah zoom factor.</div>
+
+      <div class="card">
+        <div class="card-title">Capture Kamera</div>
+
+        <div class="capture-bar">
+          <div class="cam-select-group">
+            <select id="selWide" class="cam-select" onchange="syncSlotsFromSelects()"></select>
+            <button class="btn-capture" id="btnCaptureWide" onclick="captureCamera(getSelIdx('selWide'),'wide')">
+              <span>📷</span><span id="lblWide">Capture Wide</span>
+            </button>
+          </div>
+          <div class="cam-select-group">
+            <select id="selTele" class="cam-select" onchange="syncSlotsFromSelects()"></select>
+            <button class="btn-capture" id="btnCaptureTele" onclick="captureCamera(getSelIdx('selTele'),'tele')">
+              <span>🔭</span><span id="lblTele">Capture Tele</span>
+            </button>
+          </div>
+          <button class="btn-capture clear-btn" onclick="clearImages()">🗑 Hapus Gambar</button>
+        </div>
+        <div class="capture-err" id="captureErr"></div>
+
+        <div class="dual-canvas-row">
+          <!-- Wide canvas: zoom region (orange) + wide output crop (blue) -->
+          <div class="dual-canvas-col">
+            <div class="dual-canvas-col-label wide-col-label">📷 Wide Camera</div>
+            <div class="canvas-wrap">
+              <div id="canvasContainer">
+                <span class="canvas-wide-label" id="wideLabel">📷 WIDE</span>
+                <div id="teleRegion">
+                  <div class="rh" data-h="nw"></div>
+                  <div class="rh" data-h="n"></div>
+                  <div class="rh" data-h="ne"></div>
+                  <div class="rh" data-h="w"></div>
+                  <div class="rh" data-h="e"></div>
+                  <div class="rh" data-h="sw"></div>
+                  <div class="rh" data-h="s"></div>
+                  <div class="rh" data-h="se"></div>
+                  <div id="teleLabel">🔭 TELE</div>
+                </div>
+                <div id="wideCropRegion">
+                  <div class="rh-wc" data-wh="nw"></div>
+                  <div class="rh-wc" data-wh="n"></div>
+                  <div class="rh-wc" data-wh="ne"></div>
+                  <div class="rh-wc" data-wh="w"></div>
+                  <div class="rh-wc" data-wh="e"></div>
+                  <div class="rh-wc" data-wh="sw"></div>
+                  <div class="rh-wc" data-wh="s"></div>
+                  <div class="rh-wc" data-wh="se"></div>
+                  <div id="wideCropLabel">📷 WIDE</div>
+                </div>
+              </div>
+              <div class="canvas-label" id="canvasLabel"></div>
+            </div>
+          </div>
+          <!-- Tele canvas: tele output crop (green) on tele image -->
+          <div class="dual-canvas-col">
+            <div class="dual-canvas-col-label tele-col-label">🔭 Tele Camera</div>
+            <div class="canvas-wrap">
+              <div id="teleCropContainer">
+                <div class="canvas-tele-placeholder" id="telePlaceholder">
+                  <span style="font-size:24px;">🔭</span>
+                  <span>Capture Tele dulu</span>
+                </div>
+                <div id="teleCropRegion" style="display:none;">
+                  <div class="rh-tc" data-th="nw"></div>
+                  <div class="rh-tc" data-th="n"></div>
+                  <div class="rh-tc" data-th="ne"></div>
+                  <div class="rh-tc" data-th="w"></div>
+                  <div class="rh-tc" data-th="e"></div>
+                  <div class="rh-tc" data-th="sw"></div>
+                  <div class="rh-tc" data-th="s"></div>
+                  <div class="rh-tc" data-th="se"></div>
+                  <div id="teleCropBoxLabel">🔭 TELE</div>
+                </div>
+              </div>
+              <div class="canvas-label" id="teleCropCanvasLabel"></div>
+            </div>
+          </div>
+          <!-- Composite preview: wide + tele stitched at zoom region (read-only) -->
+          <div class="dual-canvas-col">
+            <div class="dual-canvas-col-label comp-col-label">🎬 Composite (Stitched)</div>
+            <div class="canvas-wrap">
+              <div id="compositePreviewContainer">
+                <canvas id="compositePreviewCanvas"></canvas>
+                <button class="comp-fs-btn" onclick="openCompFullscreen()" title="Buka editor fullscreen dengan zoom + opacity">⛶ Fullscreen</button>
+                <div class="composite-placeholder" id="compositePlaceholder">
+                  <span style="font-size:24px;">🎬</span>
+                  <span>Capture wide + tele<br/>untuk preview</span>
+                </div>
+                <div id="compTeleRegion" style="display:none;">
+                  <div class="rh-comp" data-ch="nw"></div>
+                  <div class="rh-comp" data-ch="n"></div>
+                  <div class="rh-comp" data-ch="ne"></div>
+                  <div class="rh-comp" data-ch="w"></div>
+                  <div class="rh-comp" data-ch="e"></div>
+                  <div class="rh-comp" data-ch="sw"></div>
+                  <div class="rh-comp" data-ch="s"></div>
+                  <div class="rh-comp" data-ch="se"></div>
+                  <div id="compTeleLabel">🔭 TELE</div>
+                </div>
+              </div>
+              <div class="canvas-label" id="compositeCanvasLabel"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="readout" id="readout">
+          <span>Focus X: <strong id="ro-fx">50%</strong></span>
+          <span>Focus Y: <strong id="ro-fy">50%</strong></span>
+          <span>Zoom: <strong id="ro-zoom">2.0×</strong></span>
+          <span>Tele region: <strong id="ro-size">960 × 540 px</strong></span>
+        </div>
+
+        <div class="nudge-opacity-bar">
+          <!-- D-pad nudge -->
+          <div class="nudge-group">
+            <div class="nudge-group-label">Geser Presisi</div>
+            <div class="nudge-pad">
+              <button class="nudge-btn nudge-empty"></button>
+              <button class="nudge-btn" onmousedown="startNudge(0,-1,event)" onmouseup="stopNudge()" onmouseleave="stopNudge()" ontouchstart="startNudge(0,-1,event)" ontouchend="stopNudge()">▲</button>
+              <button class="nudge-btn nudge-empty"></button>
+              <button class="nudge-btn" onmousedown="startNudge(-1,0,event)" onmouseup="stopNudge()" onmouseleave="stopNudge()" ontouchstart="startNudge(-1,0,event)" ontouchend="stopNudge()">◄</button>
+              <span class="nudge-btn nudge-center" id="nudgeStepDisplay">5px</span>
+              <button class="nudge-btn" onmousedown="startNudge(1,0,event)" onmouseup="stopNudge()" onmouseleave="stopNudge()" ontouchstart="startNudge(1,0,event)" ontouchend="stopNudge()">►</button>
+              <button class="nudge-btn nudge-empty"></button>
+              <button class="nudge-btn" onmousedown="startNudge(0,1,event)" onmouseup="stopNudge()" onmouseleave="stopNudge()" ontouchstart="startNudge(0,1,event)" ontouchend="stopNudge()">▼</button>
+              <button class="nudge-btn nudge-empty"></button>
+            </div>
+            <div class="nudge-step-row">
+              <span style="font-size:11px;color:rgba(255,255,255,0.3);">Step:</span>
+              <select id="nudgeStep" class="cam-select" style="width:72px;padding:4px 8px;font-size:12px;" onchange="onNudgeStepChange(this.value)">
+                <option value="1">1 px</option>
+                <option value="5" selected>5 px</option>
+                <option value="10">10 px</option>
+                <option value="20">20 px</option>
+              </select>
+              <span style="font-size:10px;color:rgba(255,255,255,0.2);">↑↓←→</span>
+            </div>
+          </div>
+
+          <!-- Opacity -->
+          <div class="opacity-group">
+            <div class="nudge-group-label">Opacity Tele Preview</div>
+            <div class="range-wrap">
+              <input type="range" id="teleOpacity" min="0" max="100" step="5" value="90" oninput="onOpacityChange(this.value)"/>
+              <span class="range-val" id="teleOpacityVal">90%</span>
+            </div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.25);line-height:1.5;">Transparansi foto tele di canvas untuk memudahkan alignment.</div>
+          </div>
+        </div>
+
+        <div class="field-row" style="margin-top:14px;">
+          <div class="field-info">
+            <div class="field-label">Zoom Factor</div>
+            <div class="field-desc">Berapa kali tele lebih zoom dari wide. 2× = tele lihat setengah lebar wide.</div>
+          </div>
+          <div class="field-control">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="zoomSlider" min="1" step="0.1" value="2.0"
+                style="width:90px;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:13px;outline:none;"
+                oninput="onZoomSlider(this.value)" onchange="onZoomSlider(this.value)"/>
+              <span style="font-size:13px;color:rgba(255,255,255,0.5);">×</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="preset-row">
+          <span style="font-size:12px;color:rgba(255,255,255,0.3);line-height:28px;margin-right:4px;">Preset:</span>
+          <button class="preset-btn" onclick="setFocus(0.5,0.5)">Tengah</button>
+          <button class="preset-btn" onclick="setFocus(0.33,0.5)">Kiri</button>
+          <button class="preset-btn" onclick="setFocus(0.67,0.5)">Kanan</button>
+          <button class="preset-btn" onclick="setFocus(0.5,0.33)">Atas</button>
+          <button class="preset-btn" onclick="setFocus(0.5,0.67)">Bawah</button>
+        </div>
+      </div>
+
+      <!-- ── Dual Output Crop Card ── -->
+      <div class="card">
+        <div class="card-title">Output Crop per Frame</div>
+
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Aktifkan Output Crop</div>
+            <div class="field-desc">🔵 Wide (frame awal) dan 🟢 Tele (frame akhir) punya crop area sendiri. Animasi otomatis interpolasi antara keduanya.</div>
+          </div>
+          <div class="field-control">
+            <button id="btnOutCropToggle" class="toggle-btn" onclick="toggleOutCrop()">✂ Dual Crop</button>
+          </div>
+        </div>
+
+        <div id="outCropControls" style="display:none;">
+          <div class="field-row" style="margin-top:10px;padding-top:4px;border-bottom:none;">
+            <div class="field-info">
+              <div class="field-label">Lock Aspect Ratio</div>
+              <div class="field-desc">Pertahankan rasio W:H saat resize kotak di canvas.</div>
+            </div>
+            <div class="field-control" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btnOutCropLockAR" class="toggle-btn" onclick="toggleOutCropLockAR()">🔒 Lock AR</button>
+              <button id="btnOutCropLinkSize" class="toggle-btn on" onclick="toggleOutCropLinkSize()" title="Kunci W×H sama antara wide dan tele — ukuran output video konsisten">🔗 Link W/H</button>
+              <button class="preset-btn" onclick="syncTeleCropToZoom()" style="font-size:11px;padding:5px 10px;" title="Set tele crop ke posisi tele region saat ini">🔄 Sync Tele</button>
+              <button class="preset-btn" onclick="matchCropToZoomAR()" style="font-size:11px;padding:5px 10px;" title="Auto-resize wide+tele crop ke aspect ratio zoom region — hilangkan stretch saat zoom in">📐 Match Zoom AR</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:6px;margin-top:14px;">
+            <button id="tabWide" class="toggle-btn on" style="flex:1;justify-content:center;font-size:12px;" onclick="switchCropTab('wide')">🔵 Wide Frame</button>
+            <button id="tabTele" class="toggle-btn" style="flex:1;justify-content:center;font-size:12px;" onclick="switchCropTab('tele')">🟢 Tele Frame</button>
+          </div>
+
+          <!-- Wide crop panel -->
+          <div id="panelWide">
+            <div style="font-size:11px;color:rgba(96,165,250,0.9);margin:10px 0 8px;font-weight:700;letter-spacing:0.5px;">VIEWPORT FRAME AWAL / WIDE HOLD</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">WIDTH</div>
+                <input type="number" id="wideW" min="1" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(59,130,246,0.4);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onWideCropChange()"/></div>
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">HEIGHT</div>
+                <input type="number" id="wideH" min="1" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(59,130,246,0.4);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onWideCropChange()"/></div>
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">X (dari kiri)</div>
+                <input type="number" id="wideX" min="0" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onWideCropChange()"/></div>
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">Y (dari atas)</div>
+                <input type="number" id="wideY" min="0" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onWideCropChange()"/></div>
+            </div>
+            <div class="preset-row" style="margin-top:10px;">
+              <span style="font-size:12px;color:rgba(255,255,255,0.3);line-height:28px;margin-right:4px;">Preset:</span>
+              <button class="preset-btn" onclick="setWideCropFull()">Full</button>
+              <button class="preset-btn" onclick="setCropAspect('wide',1,1)">1:1</button>
+              <button class="preset-btn" onclick="setCropAspect('wide',4,5)">4:5</button>
+              <button class="preset-btn" onclick="setCropAspect('wide',9,16)">9:16</button>
+            </div>
+            <div class="readout" style="margin-top:10px;border-color:rgba(59,130,246,0.35);background:rgba(59,130,246,0.07);">
+              <span>Size: <strong id="wideReadoutSize" style="color:#60a5fa;">—</strong></span>
+              <span>Pos: <strong id="wideReadoutPos" style="color:#60a5fa;">—</strong></span>
+            </div>
+          </div>
+
+          <!-- Tele crop panel -->
+          <div id="panelTele" style="display:none;">
+            <div style="font-size:11px;color:rgba(74,222,128,0.9);margin:10px 0 8px;font-weight:700;letter-spacing:0.5px;">VIEWPORT FRAME AKHIR / TELE HOLD</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">WIDTH</div>
+                <input type="number" id="teleW" min="1" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(34,197,94,0.4);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onTeleCropChange()"/></div>
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">HEIGHT</div>
+                <input type="number" id="teleH" min="1" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(34,197,94,0.4);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onTeleCropChange()"/></div>
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">X (dari kiri)</div>
+                <input type="number" id="teleX" min="0" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onTeleCropChange()"/></div>
+              <div><div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:4px;font-weight:700;">Y (dari atas)</div>
+                <input type="number" id="teleY" min="0" style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:8px;color:#fff;font-size:13px;outline:none;" oninput="onTeleCropChange()"/></div>
+            </div>
+            <div class="preset-row" style="margin-top:10px;">
+              <span style="font-size:12px;color:rgba(255,255,255,0.3);line-height:28px;margin-right:4px;">Preset:</span>
+              <button class="preset-btn" onclick="setTeleCropFull()">Full</button>
+              <button class="preset-btn" onclick="setCropAspect('tele',1,1)">1:1</button>
+              <button class="preset-btn" onclick="setCropAspect('tele',4,5)">4:5</button>
+              <button class="preset-btn" onclick="setCropAspect('tele',9,16)">9:16</button>
+            </div>
+            <div class="readout" style="margin-top:10px;border-color:rgba(34,197,94,0.35);background:rgba(34,197,94,0.07);">
+              <span>Size: <strong id="teleReadoutSize" style="color:#4ade80;">—</strong></span>
+              <span>Pos: <strong id="teleReadoutPos" style="color:#4ade80;">—</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PREVIEW ═══ -->
+    <div class="section" id="section-preview">
+      <div class="page-title">Preview Animasi</div>
+      <div class="page-desc">Preview animasi superzoom menggunakan gambar yang sudah dicapture. Zoom masuk dari wide → tele dengan efek sinematik.</div>
+
+      <div class="card">
+        <div class="card-title">Status Kamera</div>
+        <div class="cam-status">
+          <span class="cam-badge" id="badgeWide">📷 Wide — belum dicapture</span>
+          <span class="cam-badge" id="badgeTele">🔭 Tele — belum dicapture</span>
+        </div>
+
+        <div id="previewCropBadge" style="display:none;align-items:center;gap:8px;margin-bottom:8px;padding:6px 14px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:8px;font-size:12px;color:#4ade80;font-weight:700;">
+          ✂ Preview Crop View — <span id="previewCropBadgeText" style="font-weight:400;color:rgba(255,255,255,0.5);"></span>
+        </div>
+        <div id="previewCanvasWrap">
+          <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+          <div class="preview-overlay-hint" id="previewHint">
+            <span style="font-size:2rem;">🔭</span>
+            <span style="font-size:13px;color:rgba(255,255,255,0.35);text-align:center;">Capture <strong style="color:rgba(255,255,255,0.55)">Wide</strong> dan <strong style="color:rgba(255,255,255,0.55)">Tele</strong> di<br/>bagian Zoom Region terlebih dahulu</span>
+          </div>
+        </div>
+
+        <div class="preview-controls">
+          <button class="btn-play" id="btnPlay" onclick="togglePlay()" disabled>▶ Play</button>
+          <button class="toggle-btn on" id="btnLoop" onclick="toggleLoop()">🔁 Loop</button>
+          <button class="toggle-btn" id="btnPreviewCrop" onclick="togglePreviewCrop()" title="Tampilkan preview sesuai area crop output">✂ Crop View</button>
+          <select id="speedSelect" style="padding:6px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:12px;outline:none;" onchange="onSpeedChange(this.value)">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+          <div class="progress-track" id="progressTrack" onclick="onProgressClick(event)">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <span style="font-size:11px;color:rgba(255,255,255,0.3);white-space:nowrap;" id="progressTime">0.0s / 0.0s</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Info Animasi</div>
+        <div id="animInfo" style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.8;"></div>
+      </div>
+    </div>
+
+    <!-- ═══ TIMING ═══ -->
+    <div class="section" id="section-timing">
+      <div class="page-title">Timing Animasi</div>
+      <div class="page-desc">Kontrol durasi tiap fase: hold pertama → zoom → hold akhir.</div>
+
+      <div class="card">
+        <div class="card-title">Durasi Fase</div>
+
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Hold Wide (ms)</div>
+            <div class="field-desc">Durasi wide image di awal sebelum zoom dimulai.</div>
+          </div>
+          <div class="field-control">
+            <div class="range-wrap">
+              <input type="range" id="holdMs" min="0" max="3000" step="100" oninput="syncRange('holdMs','holdMsVal',this.value,'ms')"/>
+              <span class="range-val" id="holdMsVal">1000ms</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Zoom Duration (ms)</div>
+            <div class="field-desc">Durasi animasi zoom-in. Ease-in-out cubic.</div>
+          </div>
+          <div class="field-control">
+            <div class="range-wrap">
+              <input type="range" id="zoomMs" min="100" max="5000" step="100" oninput="syncRange('zoomMs','zoomMsVal',this.value,'ms')"/>
+              <span class="range-val" id="zoomMsVal">1500ms</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Arah Animasi</div>
+            <div class="field-desc">Frame pertama = wide (zoom in ke tele) atau tele (zoom out ke wide).</div>
+          </div>
+          <div class="field-control">
+            <div style="display:flex;gap:6px;">
+              <button id="btnDirWide" class="toggle-btn on" onclick="setDirection(false)">📷 Wide Dulu</button>
+              <button id="btnDirTele" class="toggle-btn" onclick="setDirection(true)">🔭 Tele Dulu</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Bounce</div>
+            <div class="field-desc">Setelah sampai di ujung, zoom balik ke titik awal. Durasi total: 3× hold + 2× zoom.</div>
+          </div>
+          <div class="field-control">
+            <button id="btnBounce" class="toggle-btn" onclick="setBounce(!bounce)">🔄 Zoom Balik</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Mulai Fade Tele</div>
+            <div class="field-desc">Di % zoom berapa foto tele asli mulai muncul. 0% = langsung dari awal, 50% = setengah jalan (default), 100% = tidak ada fade.</div>
+          </div>
+          <div class="field-control">
+            <div class="range-wrap">
+              <input type="range" id="dissolveStartSlider" min="0" max="100" step="5" value="50" oninput="onDissolveStartChange(this.value)"/>
+              <span class="range-val" id="dissolveStartVal">50%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Estimasi Total Durasi</div>
+        <div id="durationEstimate" style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.7;"></div>
+      </div>
+    </div>
+
+    <!-- ═══ OUTPUT ═══ -->
+    <div class="section" id="section-output">
+      <div class="page-title">Output Video</div>
+      <div class="page-desc">Resolusi dan frame rate video MP4 hasil superzoom.</div>
+
+      <div class="card">
+        <div class="card-title">Resolusi Canvas</div>
+        <div class="field-row">
+          <div class="field-info"><div class="field-label">Canvas Width</div><div class="field-desc">Lebar output video dalam pixel.</div></div>
+          <div class="field-control"><input type="number" id="canvasW" min="320" max="4096" step="2" style="width:110px;" oninput="onCanvasSizeChange()"/></div>
+        </div>
+        <div class="field-row">
+          <div class="field-info"><div class="field-label">Canvas Height</div><div class="field-desc">Tinggi output video dalam pixel.</div></div>
+          <div class="field-control"><input type="number" id="canvasH" min="180" max="2160" step="2" style="width:110px;" oninput="onCanvasSizeChange()"/></div>
+        </div>
+        <div class="preset-row">
+          <span style="font-size:12px;color:rgba(255,255,255,0.3);line-height:28px;margin-right:4px;">Preset:</span>
+          <button class="preset-btn" onclick="setCanvasPreset(1920,1080)">1920×1080</button>
+          <button class="preset-btn" onclick="setCanvasPreset(1280,720)">1280×720</button>
+          <button class="preset-btn" onclick="setCanvasPreset(3840,2160)">4K</button>
+          <button class="preset-btn" onclick="setCanvasPreset(1080,1920)">Portrait</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Frame Rate</div>
+        <div class="field-row">
+          <div class="field-info"><div class="field-label">FPS</div><div class="field-desc">Frame per detik output. Lebih tinggi = lebih smooth.</div></div>
+          <div class="field-control">
+            <select id="fps" onchange="updateDurationEstimate()">
+              <option value="24">24 FPS</option>
+              <option value="30">30 FPS</option>
+              <option value="60">60 FPS</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CAMERA ═══ -->
+    <div class="section" id="section-camera">
+      <div class="page-title">Kamera</div>
+      <div class="page-desc">Konfigurasi backend kamera untuk capture wide dan tele.</div>
+
+      <div class="card">
+        <div class="card-title">Urutan Capture</div>
+        <div class="info-box">
+          <strong>Capture 1 (Wide)</strong> → Backend index <strong id="slotWide">0</strong><br/>
+          <strong>Capture 2 (Tele)</strong> → Backend index <strong id="slotTele">1</strong><br/><br/>
+          Atur backend kamera di <a href="/camera-settings">Camera Settings</a>.<br/>
+          Backend 0 = kamera wide, Backend 1 = kamera tele.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">camera_slot_per_capture</div>
+        <div class="field-row">
+          <div class="field-info">
+            <div class="field-label">Slot per Capture</div>
+            <div class="field-desc">Contoh: [0,1] = capture 1 dari backend 0, capture 2 dari backend 1.</div>
+          </div>
+          <div class="field-control">
+            <input type="text" id="cameraSlots" placeholder="0, 1"
+              style="width:120px;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:13px;outline:none;"
+              oninput="onCameraSlotsChange()"/>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CAMERA MANUAL ═══ -->
+    <div class="section" id="section-cammanu">
+      <div class="page-title">Manual Camera Settings</div>
+      <div class="page-desc">Fine-tune exposure per kamera. Tersedia untuk backend yang mendukung (Gphoto2, WebcamPyAV). Perubahan disimpan ke konfigurasi backend.</div>
+
+      <div id="camManuCards"></div>
+
+      <div class="card" style="margin-top:8px;">
+        <div class="info-box" style="font-size:12px;">
+          <strong>Tips:</strong> Gphoto2 butuh kamera dalam <em>mode manual</em> untuk ISO/shutter aktif.
+          digiCamControl dan CanonCCAPI: atur langsung di kamera atau aplikasinya.
+          WebcamPyAV: resolusi &amp; framerate diterapkan saat restart backend.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- Composite Fullscreen Editor Modal -->
+<div id="compFullscreenOverlay">
+  <div class="comp-fs-toolbar">
+    <span class="comp-fs-title">🎬 Composite Editor</span>
+    <div class="comp-fs-readout">
+      <span>Zoom Region: <strong id="compFsReadoutSize">—</strong></span>
+      <span>Pos: <strong id="compFsReadoutPos">—</strong></span>
+    </div>
+    <div class="comp-fs-spacer"></div>
+    <div class="comp-fs-group">
+      <label>Opacity Tele</label>
+      <input type="range" id="compFsOpacity" min="0" max="100" step="5" value="90" oninput="onOpacityChange(this.value)"/>
+      <span class="val" id="compFsOpacityVal">90%</span>
+    </div>
+    <div class="comp-fs-group">
+      <label>UI Zoom</label>
+      <button class="comp-fs-zoom-btn" onclick="compFsZoom(-1)" title="Zoom out">−</button>
+      <span class="val" id="compFsZoomVal">100%</span>
+      <button class="comp-fs-zoom-btn" onclick="compFsZoom(1)" title="Zoom in">+</button>
+      <button class="comp-fs-zoom-btn" onclick="compFsZoom(0)" title="Fit to window" style="font-size:11px;">Fit</button>
+    </div>
+    <button class="comp-fs-close" onclick="closeCompFullscreen()" title="Tutup (Esc)">✕</button>
+  </div>
+  <div class="comp-fs-stage" id="compFsStage">
+    <div id="compFsCanvasContainer">
+      <canvas id="compFsCanvas"></canvas>
+      <div id="compFsTeleRegion">
+        <div class="rh-fs" data-fh="nw"></div>
+        <div class="rh-fs" data-fh="n"></div>
+        <div class="rh-fs" data-fh="ne"></div>
+        <div class="rh-fs" data-fh="w"></div>
+        <div class="rh-fs" data-fh="e"></div>
+        <div class="rh-fs" data-fh="sw"></div>
+        <div class="rh-fs" data-fh="s"></div>
+        <div class="rh-fs" data-fh="se"></div>
+        <div id="compFsTeleLabel">🔭 TELE</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Login overlay -->
+<div class="overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>Admin Login</h2>
+    <p>Masukkan password admin</p>
+    <input type="password" id="loginPwd" placeholder="••••" onkeydown="if(event.key==='Enter')doLogin()"/>
+    <button class="btn-login" onclick="doLogin()">Login</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════
+   State
+══════════════════════════════════════════════ */
+var cfg = null;
+var canvasW = 1920, canvasH = 1080;
+var scale   = 1;
+var drag    = null;
+var cropX = 0, cropY = 0, cropW = 960, cropH = 540;
+
+/* Camera list */
+var availableCameras = [];
+
+/* Direction / Bounce */
+var startFromTele = false;
+var dissolveStart = 0.5;
+var bounce = false;
+
+/* Nudge */
+var nudgeTimer = null;
+
+/* Opacity */
+var teleOpacity = 0.9;
+
+/* Output crop (dual: wide + tele) */
+var outCropEnabled = false;
+var outCropLockAR = false;
+var outCropLinkSize = true;  /* lock W×H between wide and tele — output video size stays consistent */
+var activeCropTab = 'wide';
+/* Wide crop = viewport for first/wide frame */
+var wideCropX = 0, wideCropY = 0, wideCropW = 1920, wideCropH = 1080;
+/* Tele crop = viewport for last/tele frame */
+var teleCropX = 480, teleCropY = 270, teleCropW = 960, teleCropH = 540;
+
+/* Preview crop */
+var previewCropEnabled = false;
+
+/* Offscreen canvases */
+var compositeCanvas = null;  /* wide + tele stitched, for zoom transition */
+var wideOnlyCanvas  = null;  /* wide image only at canvasW×canvasH */
+var teleOnlyCanvas  = null;  /* tele image resized to canvasW×canvasH */
+
+/* Camera images */
+var wideImageDataUrl = null;
+var teleImageDataUrl = null;
+var wideImg = new Image();
+var teleImg = new Image();
+/* Rebuild composite once each image actually finishes loading */
+wideImg.onload = function(){ if(wideImageDataUrl&&teleImageDataUrl) buildComposite(); };
+teleImg.onload = function(){ if(wideImageDataUrl&&teleImageDataUrl) buildComposite(); };
+
+/* Animation */
+var animRunning   = false;
+var animRAF       = null;
+var animStartTime = null;
+var animPausedAt  = 0;   /* elapsed ms when paused */
+var loopEnabled   = true;
+var speedMult     = 1;
+var totalAnimMs   = 0;
+
+/* ══════════════════════════════════════════════
+   Auth
+══════════════════════════════════════════════ */
+var token = null;
+try{var _c=sessionStorage.getItem('credentials');if(_c){var _p=JSON.parse(_c);token=_p.access_token||null;}}catch(e){}
+
+(function bootAuth(){
+  fetch('/api/config').then(function(r){return r.json();}).then(function(data){
+    cfg=data;
+    if((data.common||{}).admin_password_enabled===false){ if(!token) token='__bypass__'; }
+    if(token){
+      document.getElementById('loginOverlay').style.display='none';
+      applyConfig(data);
+    }
+  }).catch(function(){ if(token){ document.getElementById('loginOverlay').style.display='none'; } });
+})();
+
+function authHeaders(){
+  return (token&&token!=='__bypass__')?{Authorization:'Bearer '+token}:{};
+}
+
+function doLogin(){
+  var pwd=document.getElementById('loginPwd').value;
+  var err=document.getElementById('loginErr');
+  err.textContent='';
+  var fd=new FormData(); fd.append('username','admin'); fd.append('password',pwd);
+  fetch('/api/admin/auth/token',{method:'POST',body:fd}).then(function(r){
+    if(!r.ok) throw new Error('wrong');
+    return r.json();
+  }).then(function(d){
+    token=d.access_token;
+    document.getElementById('loginOverlay').style.display='none';
+    if(!cfg) fetch('/api/config').then(function(r){return r.json();}).then(applyConfig);
+    else applyConfig(cfg);
+  }).catch(function(){ err.textContent='Password salah.'; });
+}
+
+/* ══════════════════════════════════════════════
+   Section switch
+══════════════════════════════════════════════ */
+function switchSection(name,el){
+  document.querySelectorAll('.section').forEach(function(s){s.classList.remove('active');});
+  document.getElementById('section-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active');});
+  el.classList.add('active');
+  if(name==='preview') onEnterPreview();
+  if(name==='cammanu') buildCamManuCards();
+}
+
+/* ══════════════════════════════════════════════
+   Apply config
+══════════════════════════════════════════════ */
+function applyConfig(data){
+  cfg=data;
+  var set=((data.actions||{}).superzoom||[{}])[0]||{};
+  var p=set.processing||{};
+
+  canvasW=p.canvas_width||1920;
+  canvasH=p.canvas_height||1080;
+
+  var zf=p.zoom_factor||2.0;
+  var fx=p.focus_x!=null?p.focus_x:0.5;
+  var fy=p.focus_y!=null?p.focus_y:0.5;
+  cropW=canvasW/zf; cropH=canvasH/zf;
+  cropX=fx*canvasW-cropW/2; cropY=fy*canvasH-cropH/2;
+  clampCrop();
+
+  setRangeVal('holdMs','holdMsVal',p.hold_duration_ms!=null?p.hold_duration_ms:1000,'ms');
+  setRangeVal('zoomMs','zoomMsVal',p.zoom_duration_ms!=null?p.zoom_duration_ms:1500,'ms');
+  var ds=p.dissolve_start!=null?p.dissolve_start:0.5;
+  dissolveStart=ds;
+  document.getElementById('dissolveStartSlider').value=Math.round(ds*100);
+  document.getElementById('dissolveStartVal').textContent=Math.round(ds*100)+'%';
+  setBounce(p.bounce===true);
+  setDirection(p.start_from_tele===true);
+
+  document.getElementById('canvasW').value=canvasW;
+  document.getElementById('canvasH').value=canvasH;
+  var fpsEl=document.getElementById('fps');
+  var fpsVal=String(p.fps||30);
+  Array.from(fpsEl.options).forEach(function(o){if(o.value===fpsVal)o.selected=true;});
+
+  var slots=p.camera_slot_per_capture||[0,1];
+  populateCameraSelects(data, slots);
+
+  document.getElementById('zoomSlider').value=zf;
+
+  outCropEnabled=p.output_crop_enabled===true;
+  wideCropX=p.wide_crop_x!=null?p.wide_crop_x:0;
+  wideCropY=p.wide_crop_y!=null?p.wide_crop_y:0;
+  wideCropW=p.wide_crop_w!=null?p.wide_crop_w:canvasW;
+  wideCropH=p.wide_crop_h!=null?p.wide_crop_h:canvasH;
+  teleCropX=p.tele_crop_x!=null?p.tele_crop_x:Math.round(fx*canvasW-cw/2);
+  teleCropY=p.tele_crop_y!=null?p.tele_crop_y:Math.round(fy*canvasH-ch/2);
+  teleCropW=p.tele_crop_w!=null?p.tele_crop_w:Math.round(cw);
+  teleCropH=p.tele_crop_h!=null?p.tele_crop_h:Math.round(ch);
+  document.getElementById('btnOutCropToggle').classList.toggle('on',outCropEnabled);
+  document.getElementById('outCropControls').style.display=outCropEnabled?'block':'none';
+
+  fitCanvas();
+  updateDurationEstimate();
+  buildCamManuCards();
+}
+
+function setRangeVal(id,lid,val,sfx){
+  document.getElementById(id).value=val;
+  document.getElementById(lid).textContent=val+sfx;
+}
+
+/* ══════════════════════════════════════════════
+   Canvas sizing
+══════════════════════════════════════════════ */
+function fitCanvas(){
+  /* Size all three canvases to one-third available width */
+  var wideCol=document.querySelector('.dual-canvas-col');
+  var maxW=Math.min((wideCol?wideCol.clientWidth:400)-10,500);
+  scale=maxW/canvasW;
+  var maxH=Math.round(canvasH*scale);
+  var cc=document.getElementById('canvasContainer');
+  cc.style.width=maxW+'px'; cc.style.height=maxH+'px';
+  var tc=document.getElementById('teleCropContainer');
+  tc.style.width=maxW+'px'; tc.style.height=maxH+'px';
+  var cp=document.getElementById('compositePreviewContainer');
+  cp.style.width=maxW+'px'; cp.style.height=maxH+'px';
+  document.getElementById('canvasLabel').textContent=
+    canvasW+' × '+canvasH+' px (skala '+Math.round(scale*100)+'%)';
+  document.getElementById('teleCropCanvasLabel').textContent=
+    canvasW+' × '+canvasH+' px (tele image)';
+  document.getElementById('compositeCanvasLabel').textContent=
+    canvasW+' × '+canvasH+' px (wide + tele @ zoom region)';
+  renderTeleRegion();
+  renderCropBoxes();
+  renderCompositePreview();
+  resizePreviewCanvas();
+}
+window.addEventListener('resize',fitCanvas);
+
+/* ══════════════════════════════════════════════
+   Nudge (precise position)
+══════════════════════════════════════════════ */
+function nudge(dx,dy){
+  var step=parseInt(document.getElementById('nudgeStep').value)||5;
+  cropX+=dx*step; cropY+=dy*step;
+  clampCrop(); renderTeleRegion(); buildComposite();
+}
+
+var _nudgeDx=0, _nudgeDy=0;
+function startNudge(dx,dy,e){
+  e.preventDefault();
+  nudge(dx,dy);
+  _nudgeDx=dx; _nudgeDy=dy;
+  /* accelerate while held */
+  nudgeTimer=setTimeout(function repeat(){
+    nudge(_nudgeDx,_nudgeDy);
+    nudgeTimer=setTimeout(repeat,80);
+  },400);
+}
+function stopNudge(){ clearTimeout(nudgeTimer); nudgeTimer=null; }
+
+function onNudgeStepChange(val){
+  document.getElementById('nudgeStepDisplay').textContent=val+'px';
+}
+
+/* Keyboard arrows when zoom section is active */
+document.addEventListener('keydown',function(e){
+  if(!document.getElementById('section-zoom').classList.contains('active')) return;
+  var map={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  if(map[e.key]){ nudge(map[e.key][0],map[e.key][1]); e.preventDefault(); }
+});
+document.addEventListener('keyup',function(){ stopNudge(); });
+
+/* ══════════════════════════════════════════════
+   Opacity
+══════════════════════════════════════════════ */
+function onOpacityChange(val){
+  teleOpacity=parseInt(val)/100;
+  document.getElementById('teleOpacityVal').textContent=val+'%';
+  var img=document.querySelector('#teleRegion img.tele-preview');
+  if(img) img.style.opacity=teleOpacity;
+  /* Mirror to the fullscreen modal slider if present */
+  var fsSlider=document.getElementById('compFsOpacity');
+  var fsLabel=document.getElementById('compFsOpacityVal');
+  if(fsSlider&&parseInt(fsSlider.value)!==parseInt(val)){ fsSlider.value=val; }
+  if(fsLabel) fsLabel.textContent=val+'%';
+  /* Composite preview uses canvas-level alpha — must re-render */
+  if(typeof renderCompositePreview==='function') renderCompositePreview();
+}
+
+/* ══════════════════════════════════════════════
+   Direction toggle
+══════════════════════════════════════════════ */
+function setDirection(tele){
+  startFromTele=tele;
+  document.getElementById('btnDirWide').classList.toggle('on',!tele);
+  document.getElementById('btnDirTele').classList.toggle('on',tele);
+  updateDurationEstimate();
+}
+
+function setBounce(val){
+  bounce=val;
+  document.getElementById('btnBounce').classList.toggle('on',val);
+  updateDurationEstimate();
+}
+
+function onDissolveStartChange(val){
+  dissolveStart=parseInt(val)/100;
+  document.getElementById('dissolveStartVal').textContent=val+'%';
+}
+
+/* ══════════════════════════════════════════════
+   Composite stitching
+══════════════════════════════════════════════ */
+function buildComposite(){
+  if(!wideImageDataUrl||!teleImageDataUrl){
+    compositeCanvas=null; wideOnlyCanvas=null; teleOnlyCanvas=null;
+    if(typeof renderCompositePreview==='function') renderCompositePreview();
+    return;
+  }
+  /* Wide-only canvas */
+  var wo=document.createElement('canvas'); wo.width=canvasW; wo.height=canvasH;
+  wo.getContext('2d').drawImage(wideImg,0,0,canvasW,canvasH);
+  wideOnlyCanvas=wo;
+  /* Tele-only canvas (tele image scaled to canvasW×canvasH) */
+  var to=document.createElement('canvas'); to.width=canvasW; to.height=canvasH;
+  to.getContext('2d').drawImage(teleImg,0,0,canvasW,canvasH);
+  teleOnlyCanvas=to;
+  /* Composite canvas: wide + tele stitched into zoom region */
+  var oc=document.createElement('canvas'); oc.width=canvasW; oc.height=canvasH;
+  var ctx=oc.getContext('2d');
+  ctx.drawImage(wideImg,0,0,canvasW,canvasH);
+  ctx.drawImage(teleImg,0,0,teleImg.naturalWidth||cropW,teleImg.naturalHeight||cropH,
+                Math.round(cropX),Math.round(cropY),Math.round(cropW),Math.round(cropH));
+  compositeCanvas=oc;
+  /* Refresh composite preview (shows starting frame of zoom animation) */
+  if(typeof renderCompositePreview==='function') renderCompositePreview();
+}
+
+/* ══════════════════════════════════════════════
+   Camera selects
+══════════════════════════════════════════════ */
+function populateCameraSelects(data, slots){
+  var gbs=(data&&data.backends&&data.backends.group_backends)||[];
+  availableCameras=gbs;
+  ['selWide','selTele'].forEach(function(id){
+    var sel=document.getElementById(id);
+    sel.innerHTML='';
+    if(!gbs.length){
+      var opt=document.createElement('option');
+      opt.value=0; opt.textContent='0 — Camera 0';
+      sel.appendChild(opt); return;
+    }
+    gbs.forEach(function(gb,idx){
+      var opt=document.createElement('option');
+      opt.value=idx;
+      var btype=(gb.backend_config||{}).backend_type||'';
+      var desc=gb.description||('Camera '+idx);
+      opt.textContent=idx+' — '+desc+(btype?' ('+btype+')':'')+(gb.enabled===false?' [off]':'');
+      sel.appendChild(opt);
+    });
+  });
+  var s0=slots&&slots[0]!=null?slots[0]:0;
+  var s1=slots&&slots[1]!=null?slots[1]:1;
+  document.getElementById('selWide').value=s0;
+  document.getElementById('selTele').value=s1;
+  syncSlotsFromSelects();
+}
+
+function getSelIdx(id){ return parseInt(document.getElementById(id).value,10)||0; }
+
+function syncSlotsFromSelects(){
+  var w=getSelIdx('selWide'), t=getSelIdx('selTele');
+  document.getElementById('slotWide').textContent=w;
+  document.getElementById('slotTele').textContent=t;
+  document.getElementById('cameraSlots').value=w+', '+t;
+}
+
+/* ══════════════════════════════════════════════
+   Capture cameras
+══════════════════════════════════════════════ */
+function captureCamera(index, which){
+  var btnId = which==='wide'?'btnCaptureWide':'btnCaptureTele';
+  var lblId = which==='wide'?'lblWide':'lblTele';
+  var btn=document.getElementById(btnId);
+  var lbl=document.getElementById(lblId);
+  var err=document.getElementById('captureErr');
+  err.textContent='';
+  btn.disabled=true;
+  lbl.textContent='Mengambil foto...';
+
+  fetch('/api/admin/camera/test-capture?index='+index,{
+    method:'POST',
+    headers:authHeaders()
+  }).then(function(r){
+    if(r.status===401){ document.getElementById('loginOverlay').style.display='flex'; throw new Error('auth'); }
+    if(!r.ok) return r.json().then(function(d){ throw new Error(d.detail||'Capture gagal ('+r.status+')'); });
+    return r.json();
+  }).then(function(data){
+    if(!data.ok||!data.data_url) throw new Error('Tidak ada data_url dari server');
+    if(which==='wide'){
+      wideImageDataUrl=data.data_url;
+      wideImg.src=data.data_url;
+      /* set as canvas background */
+      document.getElementById('canvasContainer').style.backgroundImage='url('+data.data_url+')';
+      document.getElementById('wideLabel').style.display='block';
+      btn.classList.add('captured');
+      var wName=(availableCameras[index]&&availableCameras[index].description)||('Cam '+index);
+      lbl.textContent='Wide ✓ — '+wName;
+      document.getElementById('badgeWide').textContent='📷 Wide ✓';
+      document.getElementById('badgeWide').classList.add('captured');
+    } else {
+      teleImageDataUrl=data.data_url;
+      teleImg.src=data.data_url;
+      /* show tele image as background of tele crop canvas */
+      document.getElementById('teleCropContainer').style.backgroundImage='url('+data.data_url+')';
+      document.getElementById('telePlaceholder').style.display='none';
+      /* also inject overlay preview into teleRegion (wide canvas) */
+      var existing=document.getElementById('teleRegion').querySelector('img.tele-preview');
+      if(existing) existing.remove();
+      var img=document.createElement('img');
+      img.className='tele-preview'; img.style.opacity=teleOpacity; img.src=data.data_url;
+      document.getElementById('teleRegion').appendChild(img);
+      btn.classList.add('captured');
+      var tName=(availableCameras[index]&&availableCameras[index].description)||('Cam '+index);
+      lbl.textContent='Tele ✓ — '+tName;
+      document.getElementById('badgeTele').textContent='🔭 Tele ✓';
+      document.getElementById('badgeTele').classList.add('captured');
+      /* show tele crop box */
+      document.getElementById('teleCropRegion').style.display='block';
+    }
+    /* rebuild composite and enable preview if both images are ready */
+    if(wideImageDataUrl&&teleImageDataUrl){
+      buildComposite();
+      document.getElementById('btnPlay').disabled=false;
+      document.getElementById('previewHint').style.display='none';
+    }
+    err.textContent='';
+  }).catch(function(e){
+    if(e.message==='auth') return;
+    err.textContent='⚠️ '+e.message;
+    btn.classList.remove('captured');
+    lbl.textContent=(which==='wide'?'Capture Wide':'Capture Tele');
+  }).finally(function(){ btn.disabled=false; });
+}
+
+function clearImages(){
+  wideImageDataUrl=null; teleImageDataUrl=null;
+  wideImg=new Image(); teleImg=new Image();
+  wideImg.onload = function(){ if(wideImageDataUrl&&teleImageDataUrl) buildComposite(); };
+  teleImg.onload = function(){ if(wideImageDataUrl&&teleImageDataUrl) buildComposite(); };
+  compositeCanvas=null; wideOnlyCanvas=null; teleOnlyCanvas=null;
+  renderCompositePreview();
+  document.getElementById('canvasContainer').style.backgroundImage='';
+  document.getElementById('teleCropContainer').style.backgroundImage='';
+  document.getElementById('telePlaceholder').style.display='flex';
+  document.getElementById('teleCropRegion').style.display='none';
+  var existing=document.getElementById('teleRegion').querySelector('img.tele-preview');
+  if(existing) existing.remove();
+
+  ['btnCaptureWide','btnCaptureTele'].forEach(function(id){
+    document.getElementById(id).classList.remove('captured');
+  });
+  document.getElementById('lblWide').textContent='Capture Wide (Cam 0)';
+  document.getElementById('lblTele').textContent='Capture Tele (Cam 1)';
+  document.getElementById('badgeWide').textContent='📷 Wide — belum dicapture';
+  document.getElementById('badgeWide').classList.remove('captured');
+  document.getElementById('badgeTele').textContent='🔭 Tele — belum dicapture';
+  document.getElementById('badgeTele').classList.remove('captured');
+  document.getElementById('captureErr').textContent='';
+  document.getElementById('btnPlay').disabled=true;
+  document.getElementById('previewHint').style.display='flex';
+  stopAnimation();
+  var ctx=document.getElementById('previewCanvas').getContext('2d');
+  ctx.clearRect(0,0,document.getElementById('previewCanvas').width,document.getElementById('previewCanvas').height);
+}
+
+/* ══════════════════════════════════════════════
+   Crop helpers
+══════════════════════════════════════════════ */
+function clampCrop(){
+  if(cropW>canvasW) cropW=canvasW;
+  if(cropH>canvasH) cropH=canvasH;
+  if(cropX<0) cropX=0; if(cropY<0) cropY=0;
+  if(cropX+cropW>canvasW) cropX=canvasW-cropW;
+  if(cropY+cropH>canvasH) cropY=canvasH-cropH;
+}
+
+function cropToFocusZoom(){
+  return {
+    zoom_factor: canvasW/cropW,
+    focus_x: (cropX+cropW/2)/canvasW,
+    focus_y: (cropY+cropH/2)/canvasH
+  };
+}
+
+/* ══════════════════════════════════════════════
+   Render tele region
+══════════════════════════════════════════════ */
+function renderTeleRegion(){
+  var tr=document.getElementById('teleRegion');
+  tr.style.left=Math.round(cropX*scale)+'px';
+  tr.style.top=Math.round(cropY*scale)+'px';
+  tr.style.width=Math.round(cropW*scale)+'px';
+  tr.style.height=Math.round(cropH*scale)+'px';
+  updateReadout();
+}
+
+function updateReadout(){
+  var v=cropToFocusZoom();
+  document.getElementById('ro-fx').textContent=Math.round(v.focus_x*100)+'%';
+  document.getElementById('ro-fy').textContent=Math.round(v.focus_y*100)+'%';
+  document.getElementById('ro-zoom').textContent=v.zoom_factor.toFixed(2)+'×';
+  document.getElementById('ro-size').textContent=Math.round(cropW)+' × '+Math.round(cropH)+' px';
+  document.getElementById('zoomSlider').value=v.zoom_factor.toFixed(2);
+}
+
+/* ══════════════════════════════════════════════
+   Drag
+══════════════════════════════════════════════ */
+var cc=document.getElementById('canvasContainer');
+
+cc.addEventListener('mousedown',function(e){
+  var target=e.target;
+  if(target.dataset.h){
+    drag={type:'resize',handle:target.dataset.h,startX:e.clientX,startY:e.clientY,
+          origCrop:{x:cropX,y:cropY,w:cropW,h:cropH}};
+    e.preventDefault(); return;
+  }
+  if(target.id==='teleRegion'||target.id==='teleLabel'){
+    drag={type:'move',startX:e.clientX,startY:e.clientY,
+          origCrop:{x:cropX,y:cropY,w:cropW,h:cropH}};
+    e.preventDefault(); return;
+  }
+  if(target.dataset.wh){
+    drag={type:'resize-wc',handle:target.dataset.wh,startX:e.clientX,startY:e.clientY,
+          orig:{x:wideCropX,y:wideCropY,w:wideCropW,h:wideCropH}};
+    switchCropTab('wide'); e.preventDefault(); return;
+  }
+  if(target.id==='wideCropRegion'||target.id==='wideCropLabel'){
+    drag={type:'move-wc',startX:e.clientX,startY:e.clientY,
+          orig:{x:wideCropX,y:wideCropY,w:wideCropW,h:wideCropH}};
+    switchCropTab('wide'); e.preventDefault(); return;
+  }
+});
+
+/* Tele crop drag — on the separate tele canvas */
+document.getElementById('teleCropContainer').addEventListener('mousedown',function(e){
+  var target=e.target;
+  if(target.dataset.th){
+    drag={type:'resize-tc',handle:target.dataset.th,startX:e.clientX,startY:e.clientY,
+          orig:{x:teleCropX,y:teleCropY,w:teleCropW,h:teleCropH}};
+    switchCropTab('tele'); e.preventDefault(); return;
+  }
+  if(target.id==='teleCropRegion'||target.id==='teleCropBoxLabel'){
+    drag={type:'move-tc',startX:e.clientX,startY:e.clientY,
+          orig:{x:teleCropX,y:teleCropY,w:teleCropW,h:teleCropH}};
+    switchCropTab('tele'); e.preventDefault(); return;
+  }
+});
+
+/* Composite preview: drag/resize zoom region (where tele is stitched into wide) */
+document.getElementById('compositePreviewContainer').addEventListener('mousedown',function(e){
+  var target=e.target;
+  if(target.dataset.ch){
+    drag={type:'resize',handle:target.dataset.ch,startX:e.clientX,startY:e.clientY,
+          origCrop:{x:cropX,y:cropY,w:cropW,h:cropH}};
+    e.preventDefault(); return;
+  }
+  if(target.id==='compTeleRegion'||target.id==='compTeleLabel'){
+    drag={type:'move',startX:e.clientX,startY:e.clientY,
+          origCrop:{x:cropX,y:cropY,w:cropW,h:cropH}};
+    e.preventDefault(); return;
+  }
+});
+
+document.addEventListener('mousemove',function(e){
+  if(!drag) return;
+  var dx=(e.clientX-drag.startX)/scale;
+  var dy=(e.clientY-drag.startY)/scale;
+
+  if(drag.type==='move-wc'||drag.type==='move-tc'){
+    var oo=drag.orig, isW=(drag.type==='move-wc');
+    var nx=oo.x+dx, ny=oo.y+dy;
+    var clamped=clampCropBox(nx,ny,oo.w,oo.h);
+    if(isW){wideCropX=clamped.x;wideCropY=clamped.y;}
+    else{teleCropX=clamped.x;teleCropY=clamped.y;}
+    renderCropBoxes(); updateActiveCropReadout(); return;
+  }
+  if(drag.type==='resize-wc'||drag.type==='resize-tc'){
+    var h=drag.handle, oo=drag.orig, isW=(drag.type==='resize-wc');
+    var nw=oo.w,nh=oo.h,nx=oo.x,ny=oo.y;
+    var minPx=10/scale;
+    var lockedAR=outCropLockAR?(oo.w/Math.max(1,oo.h)):0;
+    var hasHoriz=(h==='e'||h==='ne'||h==='se'||h==='w'||h==='nw'||h==='sw');
+    var hasVert =(h==='n'||h==='ne'||h==='nw'||h==='s'||h==='se'||h==='sw');
+    if(h==='e'||h==='ne'||h==='se') nw=Math.max(minPx,oo.w+dx);
+    else if(h==='w'||h==='nw'||h==='sw'){nw=Math.max(minPx,oo.w-dx);nx=oo.x+oo.w-nw;}
+    if(lockedAR>0&&hasHoriz){
+      nh=nw/lockedAR;
+      if(h==='nw'||h==='ne'||h==='n') ny=oo.y+oo.h-nh;
+    } else {
+      if(h==='s'||h==='se'||h==='sw') nh=Math.max(minPx,oo.h+dy);
+      else if(h==='n'||h==='ne'||h==='nw'){nh=Math.max(minPx,oo.h-dy);ny=oo.y+oo.h-nh;}
+      if(lockedAR>0&&hasVert&&!hasHoriz){nw=nh*lockedAR;if(h==='w'||h==='nw'||h==='sw')nx=oo.x+oo.w-nw;}
+    }
+    var clamped=clampCropBox(nx,ny,nw,nh);
+    if(isW){
+      wideCropX=clamped.x;wideCropY=clamped.y;wideCropW=clamped.w;wideCropH=clamped.h;
+      if(outCropLinkSize){teleCropW=clamped.w;teleCropH=clamped.h;}
+    } else {
+      teleCropX=clamped.x;teleCropY=clamped.y;teleCropW=clamped.w;teleCropH=clamped.h;
+      if(outCropLinkSize){wideCropW=clamped.w;wideCropH=clamped.h;}
+    }
+    renderCropBoxes(); updateActiveCropReadout(); return;
+  }
+
+  var o=drag.origCrop;
+  var ar=canvasH/canvasW;
+
+  if(drag.type==='move'){
+    cropX=o.x+dx; cropY=o.y+dy;
+  } else {
+    var h=drag.handle;
+    var nw=o.w, nh=o.h, nx=o.x, ny=o.y;
+    var minPx=20/scale; /* minimum 20 display-px so handles stay grabbable */
+    if(h==='se'||h==='e'||h==='ne'){ nw=Math.max(minPx,o.w+dx); nh=nw*ar; }
+    else if(h==='sw'||h==='w'||h==='nw'){ nw=Math.max(minPx,o.w-dx); nh=nw*ar; nx=o.x+o.w-nw; ny=o.y+o.h-nh; }
+    else if(h==='s'){ nh=Math.max(minPx*ar,o.h+dy); nw=nh/ar; }
+    else if(h==='n'){ nh=Math.max(minPx*ar,o.h-dy); nw=nh/ar; nx=o.x+o.w-nw; ny=o.y+o.h-nh; }
+    if(h==='e'||h==='w') ny=o.y+(o.h-nh)/2;
+    else if(h==='s'||h==='n') nx=o.x+(o.w-nw)/2;
+    cropW=nw; cropH=nh; cropX=nx; cropY=ny;
+  }
+  clampCrop(); renderTeleRegion();
+  buildComposite();
+  /* renderCompositePreview is called from buildComposite, but also call here
+     so the orange overlay position updates synchronously while dragging */
+  if(typeof renderCompositePreview==='function') renderCompositePreview();
+});
+
+document.addEventListener('mouseup',function(){drag=null;});
+
+cc.addEventListener('touchstart',function(e){
+  var t=e.touches[0];
+  var me=new MouseEvent('mousedown',{clientX:t.clientX,clientY:t.clientY,bubbles:true});
+  Object.defineProperty(me,'target',{value:e.target});
+  e.target.dispatchEvent(me);
+  e.preventDefault();
+},{passive:false});
+document.addEventListener('touchmove',function(e){
+  var t=e.touches[0];
+  document.dispatchEvent(new MouseEvent('mousemove',{clientX:t.clientX,clientY:t.clientY}));
+  e.preventDefault();
+},{passive:false});
+document.addEventListener('touchend',function(){document.dispatchEvent(new MouseEvent('mouseup'));});
+
+/* ══════════════════════════════════════════════
+   Zoom slider & presets
+══════════════════════════════════════════════ */
+function onZoomSlider(val){
+  val=parseFloat(val);
+  if(isNaN(val)||val<1) return;
+  var cx=cropX+cropW/2, cy=cropY+cropH/2;
+  cropW=canvasW/val; cropH=canvasH/val;
+  cropX=cx-cropW/2; cropY=cy-cropH/2;
+  clampCrop(); renderTeleRegion(); buildComposite();
+}
+
+function setFocus(fx,fy){
+  var zf=canvasW/cropW;
+  cropW=canvasW/zf; cropH=canvasH/zf;
+  cropX=fx*canvasW-cropW/2; cropY=fy*canvasH-cropH/2;
+  clampCrop(); renderTeleRegion(); buildComposite();
+}
+
+/* ══════════════════════════════════════════════
+   Range inputs & canvas size
+══════════════════════════════════════════════ */
+function syncRange(id,lid,val,sfx){
+  document.getElementById(lid).textContent=val+sfx;
+  updateDurationEstimate();
+}
+
+function onCanvasSizeChange(){
+  canvasW=parseInt(document.getElementById('canvasW').value)||1920;
+  canvasH=parseInt(document.getElementById('canvasH').value)||1080;
+  _cropOffscreen=null; /* force rebuild on next draw */
+  var v=cropToFocusZoom();
+  cropW=canvasW/v.zoom_factor; cropH=canvasH/v.zoom_factor;
+  cropX=v.focus_x*canvasW-cropW/2; cropY=v.focus_y*canvasH-cropH/2;
+  clampCrop(); fitCanvas();
+}
+
+function setCanvasPreset(w,h){
+  document.getElementById('canvasW').value=w;
+  document.getElementById('canvasH').value=h;
+  onCanvasSizeChange();
+}
+
+function onCameraSlotsChange(){
+  var raw=document.getElementById('cameraSlots').value.trim();
+  var slots=raw.split(',').map(function(s){return parseInt(s.trim(),10);}).filter(function(n){return !isNaN(n);});
+  document.getElementById('slotWide').textContent=slots[0]!=null?slots[0]:0;
+  document.getElementById('slotTele').textContent=slots[1]!=null?slots[1]:1;
+}
+
+/* ══════════════════════════════════════════════
+   Duration estimate
+══════════════════════════════════════════════ */
+function updateDurationEstimate(){
+  var fps=parseInt(document.getElementById('fps').value)||30;
+  var hold=parseInt(document.getElementById('holdMs').value)||1000;
+  var zoom=parseInt(document.getElementById('zoomMs').value)||1500;
+  var fm=1000/fps;
+  var hF=Math.max(1,Math.round(hold/fm));
+  var zF=Math.max(2,Math.round(zoom/fm));
+  var tot=bounce?hF*3+zF*2:hF*2+zF;
+  var sec=(tot/fps).toFixed(1);
+  totalAnimMs=tot*fm;
+  var A=startFromTele?'Tele':'Wide', B=startFromTele?'Wide':'Tele';
+  var phases=bounce
+    ?'<strong>Hold '+A+':</strong> '+hF+' frame ('+hold+'ms)<br/>'+
+      '<strong>Zoom '+A+'→'+B+':</strong> '+zF+' frame ('+zoom+'ms)<br/>'+
+      '<strong>Hold '+B+':</strong> '+hF+' frame ('+hold+'ms)<br/>'+
+      '<strong>Zoom '+B+'→'+A+':</strong> '+zF+' frame ('+zoom+'ms)<br/>'+
+      '<strong>Hold '+A+':</strong> '+hF+' frame ('+hold+'ms)'
+    :'<strong>Hold '+A+':</strong> '+hF+' frame ('+hold+'ms)<br/>'+
+      '<strong>Zoom '+A+'→'+B+':</strong> '+zF+' frame ('+zoom+'ms)<br/>'+
+      '<strong>Hold '+B+':</strong> '+hF+' frame ('+hold+'ms)';
+  document.getElementById('durationEstimate').innerHTML=
+    phases+
+    '<hr style="border-color:rgba(255,255,255,0.08);margin:8px 0"/>'+
+    '<strong>Total:</strong> '+tot+' frame = <strong style="color:#a78bfa">'+sec+' detik</strong> @ '+fps+' FPS';
+  updateAnimInfo();
+}
+
+function updateAnimInfo(){
+  var fps=parseInt(document.getElementById('fps').value)||30;
+  var hold=parseInt(document.getElementById('holdMs').value)||1000;
+  var zoom=parseInt(document.getElementById('zoomMs').value)||1500;
+  var fm=(1000/fps)/speedMult;
+  var hF=Math.max(1,Math.round(hold/fm));
+  var zF=Math.max(2,Math.round(zoom/fm));
+  var tot=bounce?hF*3+zF*2:hF*2+zF;
+  var sec=((tot*fm)/1000).toFixed(1);
+  var v=cropToFocusZoom();
+  document.getElementById('animInfo').innerHTML=
+    'Zoom: <strong>'+v.zoom_factor.toFixed(2)+'×</strong> &nbsp;|&nbsp; '+
+    'Focus: <strong>'+Math.round(v.focus_x*100)+'%, '+Math.round(v.focus_y*100)+'%</strong> &nbsp;|&nbsp; '+
+    'Durasi: <strong style="color:#a78bfa">'+sec+'s</strong> @ '+speedMult+'× speed<br/>'+
+    'Tele crop: <strong>'+Math.round(cropW)+' × '+Math.round(cropH)+' px</strong> → stitched ke wide '+canvasW+' × '+canvasH;
+}
+
+/* ══════════════════════════════════════════════
+   Preview Canvas
+══════════════════════════════════════════════ */
+function resizePreviewCanvas(){
+  var wrap=document.getElementById('previewCanvasWrap');
+  if(!wrap) return;
+  var cv=document.getElementById('previewCanvas');
+  var badge=document.getElementById('previewCropBadge');
+
+  /* Cap preview to a fixed bounding box (portrait crops no longer make
+     the page scroll). Compute display W/H that fits within (maxW, maxH)
+     while preserving the canvas aspect ratio. */
+  var maxW=wrap.clientWidth;
+  var maxH=Math.round(Math.min(window.innerHeight*0.55, 560));
+  var ar;
+  if(previewCropEnabled&&outCropEnabled&&wideCropW>0&&wideCropH>0){
+    cv.width=Math.round(wideCropW); cv.height=Math.round(wideCropH);
+    ar=wideCropW/wideCropH;
+    badge.style.display='flex';
+    document.getElementById('previewCropBadgeText').textContent=
+      Math.round(wideCropW)+'×'+Math.round(wideCropH)+
+      ' @ ('+Math.round(wideCropX)+','+Math.round(wideCropY)+')';
+  } else {
+    cv.width=canvasW||1920; cv.height=canvasH||1080;
+    ar=canvasW/canvasH;
+    badge.style.display='none';
+  }
+  var dispW,dispH;
+  if(maxW/ar<=maxH){ dispW=maxW; dispH=maxW/ar; }
+  else            { dispH=maxH; dispW=maxH*ar; }
+  cv.style.width=Math.round(dispW)+'px';
+  cv.style.height=Math.round(dispH)+'px';
+  /* Wrap centers and respects max height; preview is always a fixed box */
+  wrap.style.maxHeight=maxH+'px';
+  wrap.style.display='flex';
+  wrap.style.alignItems='center';
+  wrap.style.justifyContent='center';
+}
+
+function onEnterPreview(){
+  resizePreviewCanvas();
+  updateAnimInfo();
+  if(wideImageDataUrl&&teleImageDataUrl&&!animRunning){
+    if(!compositeCanvas) buildComposite();
+    var cv=document.getElementById('previewCanvas');
+    var ctx=cv.getContext('2d');
+    drawFrame(0,ctx,cv.width,cv.height);
+  }
+}
+
+/* ══════════════════════════════════════════════
+   Animation engine
+══════════════════════════════════════════════ */
+function getAnimParams(){
+  var fps=parseInt(document.getElementById('fps').value)||30;
+  var hold=parseInt(document.getElementById('holdMs').value)||1000;
+  var zoom=parseInt(document.getElementById('zoomMs').value)||1500;
+  var fm=(1000/fps)/speedMult;
+  var hF=Math.max(1,Math.round(hold/fm));
+  var zF=Math.max(2,Math.round(zoom/fm));
+  return {holdF:hF, zoomF:zF, totalF:bounce?hF*3+zF*2:hF*2+zF, frameMs:fm};
+}
+
+function easeCubic(t){ return 3*t*t-2*t*t*t; }
+
+function getTeIn(frame,p){
+  var hF=p.holdF,zF=p.zoomF,n=Math.max(1,zF-1);
+  if(bounce){
+    var b1=hF,b2=hF+zF,b3=hF*2+zF,b4=hF*2+zF*2;
+    if(startFromTele){
+      if(frame<b1)return 1.0; if(frame<b2)return 1.0-easeCubic((frame-b1)/n);
+      if(frame<b3)return 0.0; if(frame<b4)return easeCubic((frame-b3)/n); return 1.0;
+    } else {
+      if(frame<b1)return 0.0; if(frame<b2)return easeCubic((frame-b1)/n);
+      if(frame<b3)return 1.0; if(frame<b4)return 1.0-easeCubic((frame-b3)/n); return 0.0;
+    }
+  } else {
+    if(startFromTele){
+      if(frame<hF)return 1.0; if(frame>=hF+zF)return 0.0; return 1.0-easeCubic((frame-hF)/n);
+    } else {
+      if(frame<hF)return 0.0; if(frame>=hF+zF)return 1.0; return easeCubic((frame-hF)/n);
+    }
+  }
+}
+
+/* Reusable offscreen canvas for crop-view rendering (avoids per-frame allocation) */
+/* Offscreen for literal crop view (cached canvas at full resolution) */
+var _cropOffscreen = null;
+
+function drawFrame(frame,ctx,pw,ph){
+  if(!compositeCanvas) return;
+
+  if(previewCropEnabled&&outCropEnabled&&wideCropW>0&&wideCropH>0){
+    /* Literal crop view: render the SAME uncrop animation to an offscreen at full
+       canvas resolution, then crop the wideCrop window out as the output.
+       No viewport interpolation, no AR shifts — exactly what uncrop preview shows,
+       just sliced to the requested output size. */
+    if(!_cropOffscreen||_cropOffscreen.width!==canvasW||_cropOffscreen.height!==canvasH){
+      _cropOffscreen=document.createElement('canvas');
+      _cropOffscreen.width=canvasW; _cropOffscreen.height=canvasH;
+    }
+    drawFrameInner(frame,_cropOffscreen.getContext('2d'),canvasW,canvasH);
+    ctx.clearRect(0,0,pw,ph);
+    ctx.drawImage(_cropOffscreen,
+      Math.round(wideCropX),Math.round(wideCropY),
+      Math.round(wideCropW),Math.round(wideCropH),
+      0,0,pw,ph);
+    return;
+  }
+
+  drawFrameInner(frame,ctx,pw,ph);
+}
+
+function drawFrameInner(frame,ctx,pw,ph){
+  if(!compositeCanvas) return;
+  var p=getAnimParams();
+  var hF=p.holdF, zF=p.zoomF;
+  var cwS=cropW, chS=cropH;
+  var te_in; /* 0=wide end, 1=tele end */
+
+  ctx.clearRect(0,0,pw,ph);
+
+  if(bounce){
+    /* 5-phase boomerang: hold_A → zoom A→B → hold_B → zoom B→A → hold_A */
+    var b1=hF, b2=hF+zF, b3=hF*2+zF, b4=hF*2+zF*2;
+    if(startFromTele){
+      /* A=tele B=wide */
+      if(frame<b1) { ctx.drawImage(teleImg,0,0,pw,ph); return; }
+      if(frame<b2) { te_in=1-easeCubic((frame-b1)/Math.max(1,zF-1)); }
+      else if(frame<b3){ ctx.drawImage(compositeCanvas,0,0,canvasW,canvasH,0,0,pw,ph); return; }
+      else if(frame<b4){ te_in=easeCubic((frame-b3)/Math.max(1,zF-1)); }
+      else             { ctx.drawImage(teleImg,0,0,pw,ph); return; }
+    } else {
+      /* A=wide B=tele */
+      if(frame<b1) { ctx.drawImage(compositeCanvas,0,0,canvasW,canvasH,0,0,pw,ph); return; }
+      if(frame<b2) { te_in=easeCubic((frame-b1)/Math.max(1,zF-1)); }
+      else if(frame<b3){ ctx.drawImage(teleImg,0,0,pw,ph); return; }
+      else if(frame<b4){ te_in=1-easeCubic((frame-b3)/Math.max(1,zF-1)); }
+      else             { ctx.drawImage(compositeCanvas,0,0,canvasW,canvasH,0,0,pw,ph); return; }
+    }
+  } else {
+    /* 3-phase: hold_A → zoom A→B → hold_B */
+    if(startFromTele){
+      if(frame<hF)      { ctx.drawImage(teleImg,0,0,pw,ph); return; }
+      else if(frame>=hF+zF){ ctx.drawImage(compositeCanvas,0,0,canvasW,canvasH,0,0,pw,ph); return; }
+      te_in=1-easeCubic((frame-hF)/Math.max(1,zF-1));
+    } else {
+      if(frame<hF)      { ctx.drawImage(compositeCanvas,0,0,canvasW,canvasH,0,0,pw,ph); return; }
+      else if(frame>=hF+zF){ ctx.drawImage(teleImg,0,0,pw,ph); return; }
+      te_in=easeCubic((frame-hF)/Math.max(1,zF-1));
+    }
+  }
+
+  /* Pure centered zoom: viewport center is ALWAYS at tele region center.
+     No clamping — viewport may extend off-canvas (filled with black).
+     This keeps tele region locked at the output center throughout the zoom
+     (no drift to top-left when tele region is off-center). */
+  var sw=canvasW-te_in*(canvasW-cwS);
+  var sh=canvasH-te_in*(canvasH-chS);
+  var sx=(cropX+cwS/2)-sw/2;  /* unclamped — may be negative */
+  var sy=(cropY+chS/2)-sh/2;
+
+  /* Partial draw: clamp source to composite bounds, map to destination accordingly.
+     Black background covers off-canvas areas. */
+  ctx.fillStyle='#000';
+  ctx.fillRect(0,0,pw,ph);
+
+  var sxC=Math.max(0,sx);
+  var syC=Math.max(0,sy);
+  var sxE=Math.min(canvasW,sx+sw);
+  var syE=Math.min(canvasH,sy+sh);
+  var swC=sxE-sxC;
+  var shC=syE-syC;
+  if(swC>0&&shC>0){
+    var dxC=(sxC-sx)/sw*pw;
+    var dyC=(syC-sy)/sh*ph;
+    var dwC=swC/sw*pw;
+    var dhC=shC/sh*ph;
+    ctx.drawImage(compositeCanvas,sxC,syC,swC,shC,dxC,dyC,dwC,dhC);
+  }
+
+  /* Seamless tele fade: position/scale tele image using UNCLAMPED sx/sy so tele
+     overlay tracks the same centered viewport. */
+  var ds=dissolveStart;
+  if(te_in>=ds){
+    var alpha=ds>=1.0?1.0:Math.min(1.0,(te_in-ds)/Math.max(0.001,1.0-ds));
+    var tele_dx=(cropX-sx)/sw*pw;
+    var tele_dy=(cropY-sy)/sh*ph;
+    var tele_dw=cwS/sw*pw;
+    var tele_dh=chS/sh*ph;
+    ctx.globalAlpha=alpha;
+    ctx.drawImage(teleImg,0,0,teleImg.naturalWidth||pw,teleImg.naturalHeight||ph,
+                  tele_dx,tele_dy,tele_dw,tele_dh);
+    ctx.globalAlpha=1;
+  }
+}
+
+function animLoop(ts){
+  if(!animRunning) return;
+  if(!animStartTime) animStartTime=ts-animPausedAt;
+  var elapsed=ts-animStartTime;
+  var p=getAnimParams();
+  var frame=Math.floor(elapsed/p.frameMs);
+
+  if(frame>=p.totalF){
+    if(loopEnabled){
+      animStartTime=ts; animPausedAt=0; frame=0;
+    } else {
+      frame=p.totalF-1;
+      stopAnimation();
+      updateProgress(1,p);
+      return;
+    }
+  }
+
+  var cv=document.getElementById('previewCanvas');
+  var ctx=cv.getContext('2d');
+  drawFrame(frame,ctx,cv.width,cv.height);
+  updateProgress(frame/p.totalF,p,elapsed);
+  animRAF=requestAnimationFrame(animLoop);
+}
+
+function updateProgress(ratio,p,elapsedMs){
+  document.getElementById('progressFill').style.width=Math.round(ratio*100)+'%';
+  if(elapsedMs!=null){
+    var total=(p.totalF*p.frameMs)/1000;
+    document.getElementById('progressTime').textContent=
+      (elapsedMs/1000).toFixed(1)+'s / '+total.toFixed(1)+'s';
+  }
+}
+
+function startAnimation(){
+  if(!wideImageDataUrl||!teleImageDataUrl) return;
+  animRunning=true;
+  animStartTime=null;
+  document.getElementById('btnPlay').textContent='⏸ Pause';
+  animRAF=requestAnimationFrame(animLoop);
+}
+
+function stopAnimation(){
+  animRunning=false;
+  if(animRAF){ cancelAnimationFrame(animRAF); animRAF=null; }
+  document.getElementById('btnPlay').textContent='▶ Play';
+}
+
+function togglePlay(){
+  if(animRunning){
+    /* pause — remember elapsed */
+    if(animStartTime) animPausedAt=performance.now()-animStartTime;
+    stopAnimation();
+  } else {
+    startAnimation();
+  }
+}
+
+function toggleLoop(){
+  loopEnabled=!loopEnabled;
+  var btn=document.getElementById('btnLoop');
+  btn.classList.toggle('on',loopEnabled);
+}
+
+function onSpeedChange(val){
+  speedMult=parseFloat(val);
+  /* restart if running so timing is recalculated */
+  if(animRunning){ stopAnimation(); animPausedAt=0; startAnimation(); }
+  updateAnimInfo();
+}
+
+function onProgressClick(e){
+  var track=document.getElementById('progressTrack');
+  var ratio=e.offsetX/track.clientWidth;
+  ratio=Math.max(0,Math.min(1,ratio));
+  var p=getAnimParams();
+  animPausedAt=ratio*p.totalF*p.frameMs;
+  if(!animRunning){
+    var cv=document.getElementById('previewCanvas');
+    var frame=Math.floor(ratio*p.totalF);
+    drawFrame(frame,cv.getContext('2d'),cv.width,cv.height);
+    updateProgress(ratio,p,animPausedAt);
+  } else {
+    animStartTime=null; /* force restart from animPausedAt */
+  }
+}
+
+/* ══════════════════════════════════════════════
+   Dual Output Crop Region (Wide + Tele)
+══════════════════════════════════════════════ */
+function clampCropBox(x,y,w,h){
+  if(w<1)w=1; if(h<1)h=1;
+  if(w>canvasW)w=canvasW; if(h>canvasH)h=canvasH;
+  if(x<0)x=0; if(y<0)y=0;
+  if(x+w>canvasW)x=canvasW-w;
+  if(y+h>canvasH)y=canvasH-h;
+  return{x:x,y:y,w:w,h:h};
+}
+
+function renderCropBoxes(){
+  var wb=clampCropBox(wideCropX,wideCropY,wideCropW,wideCropH);
+  wideCropX=wb.x;wideCropY=wb.y;wideCropW=wb.w;wideCropH=wb.h;
+  var tb=clampCropBox(teleCropX,teleCropY,teleCropW,teleCropH);
+  teleCropX=tb.x;teleCropY=tb.y;teleCropW=tb.w;teleCropH=tb.h;
+  var we=document.getElementById('wideCropRegion');
+  var te=document.getElementById('teleCropRegion');
+  if(!outCropEnabled){
+    we.style.display='none';
+    /* hide tele crop but only if tele not yet captured */
+    if(!teleImageDataUrl) te.style.display='none';
+    else te.style.display='none';
+    return;
+  }
+  /* Wide crop → on wide canvas */
+  we.style.display='block';
+  we.style.left=Math.round(wideCropX*scale)+'px';
+  we.style.top=Math.round(wideCropY*scale)+'px';
+  we.style.width=Math.round(wideCropW*scale)+'px';
+  we.style.height=Math.round(wideCropH*scale)+'px';
+  we.classList.toggle('active-crop',activeCropTab==='wide');
+  /* Tele crop → on tele canvas (only show if tele image captured) */
+  if(teleImageDataUrl){
+    te.style.display='block';
+    te.style.left=Math.round(teleCropX*scale)+'px';
+    te.style.top=Math.round(teleCropY*scale)+'px';
+    te.style.width=Math.round(teleCropW*scale)+'px';
+    te.style.height=Math.round(teleCropH*scale)+'px';
+    te.classList.toggle('active-crop',activeCropTab==='tele');
+  } else {
+    te.style.display='none';
+  }
+  updateWideCropReadout(); updateTeleCropReadout();
+}
+
+function renderCompositePreview(){
+  /* Interactive composite: wide base + tele overlay at user-controlled opacity.
+     The orange box can be dragged/resized to position where tele is stitched. */
+  var cv=document.getElementById('compositePreviewCanvas');
+  var placeholder=document.getElementById('compositePlaceholder');
+  var region=document.getElementById('compTeleRegion');
+
+  if(!wideImageDataUrl||!teleImageDataUrl||!wideOnlyCanvas){
+    placeholder.style.display='flex';
+    region.style.display='none';
+    var pctx=cv.getContext('2d');
+    cv.width=canvasW||1920; cv.height=canvasH||1080;
+    pctx.clearRect(0,0,cv.width,cv.height);
+    return;
+  }
+
+  placeholder.style.display='none';
+  cv.width=canvasW; cv.height=canvasH;
+  var ctx=cv.getContext('2d');
+  /* Wide base */
+  ctx.drawImage(wideOnlyCanvas,0,0);
+  /* Tele overlaid at zoom region with current opacity (so user can align visually) */
+  ctx.globalAlpha=teleOpacity;
+  ctx.drawImage(teleImg,0,0,teleImg.naturalWidth||cropW,teleImg.naturalHeight||cropH,
+                Math.round(cropX),Math.round(cropY),Math.round(cropW),Math.round(cropH));
+  ctx.globalAlpha=1;
+
+  /* Position the draggable tele region overlay */
+  region.style.display='block';
+  region.style.left=Math.round(cropX*scale)+'px';
+  region.style.top=Math.round(cropY*scale)+'px';
+  region.style.width=Math.round(cropW*scale)+'px';
+  region.style.height=Math.round(cropH*scale)+'px';
+
+  /* Sync fullscreen modal too if it's open */
+  if(typeof renderCompFullscreen==='function') renderCompFullscreen();
+}
+
+function updateWideCropReadout(){
+  document.getElementById('wideW').value=Math.round(wideCropW);
+  document.getElementById('wideH').value=Math.round(wideCropH);
+  document.getElementById('wideX').value=Math.round(wideCropX);
+  document.getElementById('wideY').value=Math.round(wideCropY);
+  document.getElementById('wideReadoutSize').textContent=Math.round(wideCropW)+' × '+Math.round(wideCropH)+' px';
+  document.getElementById('wideReadoutPos').textContent='('+Math.round(wideCropX)+', '+Math.round(wideCropY)+')';
+}
+
+function updateTeleCropReadout(){
+  document.getElementById('teleW').value=Math.round(teleCropW);
+  document.getElementById('teleH').value=Math.round(teleCropH);
+  document.getElementById('teleX').value=Math.round(teleCropX);
+  document.getElementById('teleY').value=Math.round(teleCropY);
+  document.getElementById('teleReadoutSize').textContent=Math.round(teleCropW)+' × '+Math.round(teleCropH)+' px';
+  document.getElementById('teleReadoutPos').textContent='('+Math.round(teleCropX)+', '+Math.round(teleCropY)+')';
+}
+
+function updateActiveCropReadout(){
+  if(activeCropTab==='wide') updateWideCropReadout();
+  else updateTeleCropReadout();
+}
+
+function switchCropTab(tab){
+  activeCropTab=tab;
+  document.getElementById('tabWide').classList.toggle('on',tab==='wide');
+  document.getElementById('tabTele').classList.toggle('on',tab==='tele');
+  document.getElementById('panelWide').style.display=tab==='wide'?'block':'none';
+  document.getElementById('panelTele').style.display=tab==='tele'?'block':'none';
+  renderCropBoxes();
+}
+
+function toggleOutCrop(){
+  outCropEnabled=!outCropEnabled;
+  document.getElementById('btnOutCropToggle').classList.toggle('on',outCropEnabled);
+  document.getElementById('outCropControls').style.display=outCropEnabled?'block':'none';
+  if(!outCropEnabled&&previewCropEnabled) togglePreviewCrop();
+  renderCropBoxes();
+}
+
+function toggleOutCropLockAR(){
+  outCropLockAR=!outCropLockAR;
+  document.getElementById('btnOutCropLockAR').classList.toggle('on',outCropLockAR);
+}
+
+function toggleOutCropLinkSize(){
+  outCropLinkSize=!outCropLinkSize;
+  document.getElementById('btnOutCropLinkSize').classList.toggle('on',outCropLinkSize);
+  if(outCropLinkSize){
+    /* snap tele to wide size immediately */
+    teleCropW=wideCropW; teleCropH=wideCropH;
+    renderCropBoxes();
+  }
+}
+
+function togglePreviewCrop(){
+  if(!outCropEnabled&&!previewCropEnabled){ return; }
+  previewCropEnabled=!previewCropEnabled;
+  document.getElementById('btnPreviewCrop').classList.toggle('on',previewCropEnabled);
+  resizePreviewCanvas();
+  if(wideImageDataUrl&&teleImageDataUrl){
+    var cv=document.getElementById('previewCanvas');
+    var p=getAnimParams();
+    drawFrame(Math.max(0,Math.floor(animPausedAt/p.frameMs)),cv.getContext('2d'),cv.width,cv.height);
+  }
+}
+
+function onWideCropChange(){
+  wideCropW=parseInt(document.getElementById('wideW').value)||canvasW;
+  wideCropH=parseInt(document.getElementById('wideH').value)||canvasH;
+  wideCropX=parseInt(document.getElementById('wideX').value)||0;
+  wideCropY=parseInt(document.getElementById('wideY').value)||0;
+  if(outCropLinkSize){ teleCropW=wideCropW; teleCropH=wideCropH; }
+  renderCropBoxes();
+}
+
+function onTeleCropChange(){
+  teleCropW=parseInt(document.getElementById('teleW').value)||Math.round(cropW);
+  teleCropH=parseInt(document.getElementById('teleH').value)||Math.round(cropH);
+  teleCropX=parseInt(document.getElementById('teleX').value)||0;
+  teleCropY=parseInt(document.getElementById('teleY').value)||0;
+  if(outCropLinkSize){ wideCropW=teleCropW; wideCropH=teleCropH; }
+  renderCropBoxes();
+}
+
+function setWideCropFull(){
+  wideCropX=0;wideCropY=0;wideCropW=canvasW;wideCropH=canvasH;
+  if(outCropLinkSize){ teleCropW=wideCropW; teleCropH=wideCropH; }
+  renderCropBoxes();
+}
+
+function setTeleCropFull(){
+  teleCropX=0;teleCropY=0;teleCropW=canvasW;teleCropH=canvasH;
+  if(outCropLinkSize){ wideCropW=teleCropW; wideCropH=teleCropH; }
+  renderCropBoxes();
+}
+
+function setCropAspect(which,aw,ah){
+  var ar=aw/ah, car=canvasW/canvasH;
+  var w,h,x,y;
+  if(ar<car){h=canvasH;w=Math.round(canvasH*ar);}
+  else{w=canvasW;h=Math.round(canvasW/ar);}
+  x=Math.round((canvasW-w)/2); y=Math.round((canvasH-h)/2);
+  if(which==='wide'){wideCropX=x;wideCropY=y;wideCropW=w;wideCropH=h; if(outCropLinkSize){teleCropW=w;teleCropH=h;}}
+  else{teleCropX=x;teleCropY=y;teleCropW=w;teleCropH=h; if(outCropLinkSize){wideCropW=w;wideCropH=h;}}
+  renderCropBoxes();
+}
+
+function syncTeleCropToZoom(){
+  /* Set tele crop to match the current orange tele region (preserving link if active) */
+  var b=clampCropBox(Math.round(cropX),Math.round(cropY),Math.round(cropW),Math.round(cropH));
+  teleCropX=b.x;teleCropY=b.y;
+  if(!outCropLinkSize){ teleCropW=b.w; teleCropH=b.h; }
+  renderCropBoxes();
+  if(activeCropTab!=='tele') switchCropTab('tele');
+}
+
+function matchCropToZoomAR(){
+  /* Resize wide+tele crops to match the zoom region aspect ratio.
+     Removes the slight stretch during the zoom animation (source AR stays
+     constant when interpolating wideCrop → zoom region). Preserves area
+     roughly so the crop boxes don't shrink dramatically. */
+  var zoomAR=cropW/cropH;
+  /* Wide crop: preserve area, match AR */
+  var area=wideCropW*wideCropH;
+  var newH=Math.round(Math.sqrt(area/zoomAR));
+  var newW=Math.round(newH*zoomAR);
+  var ccx=wideCropX+wideCropW/2, ccy=wideCropY+wideCropH/2;
+  var wb=clampCropBox(Math.round(ccx-newW/2), Math.round(ccy-newH/2), newW, newH);
+  wideCropX=wb.x; wideCropY=wb.y; wideCropW=wb.w; wideCropH=wb.h;
+  /* Tele crop: same dims if linked, else match AR with area preserved */
+  if(outCropLinkSize){
+    teleCropW=wideCropW; teleCropH=wideCropH;
+  } else {
+    var tarea=teleCropW*teleCropH;
+    var tnewH=Math.round(Math.sqrt(tarea/zoomAR));
+    var tnewW=Math.round(tnewH*zoomAR);
+    var tcx=teleCropX+teleCropW/2, tcy=teleCropY+teleCropH/2;
+    var tb=clampCropBox(Math.round(tcx-tnewW/2), Math.round(tcy-tnewH/2), tnewW, tnewH);
+    teleCropX=tb.x; teleCropY=tb.y; teleCropW=tb.w; teleCropH=tb.h;
+  }
+  renderCropBoxes();
+}
+
+/* ══════════════════════════════════════════════
+   Camera Manual Settings
+══════════════════════════════════════════════ */
+function buildCamManuCards(){
+  var slots=(cfg&&cfg.actions&&cfg.actions.superzoom&&cfg.actions.superzoom[0]&&cfg.actions.superzoom[0].processing&&cfg.actions.superzoom[0].processing.camera_slot_per_capture)||[0,1];
+  var backends=(cfg&&cfg.backends&&cfg.backends.group_backends)||[];
+  var container=document.getElementById('camManuCards');
+  container.innerHTML='';
+
+  var slotNames=['🔵 Wide (Slot '+slots[0]+')','🟢 Tele (Slot '+slots[1]+')'];
+  [slots[0],slots[1]].forEach(function(slotIdx,i){
+    var gb=backends[slotIdx]||null;
+    var bc=gb?(gb.backend_config||{}):{};
+    var btype=bc.backend_type||'(tidak diketahui)';
+    var desc=gb?(gb.description||('Camera '+slotIdx)):'(tidak ada)';
+
+    var html='<div class="card"><div class="card-title">'+slotNames[i]+' — '+desc+'</div>';
+    html+='<div style="font-size:11px;color:rgba(255,255,255,0.3);margin-bottom:12px;letter-spacing:0.5px;">Backend: '+btype+'</div>';
+
+    if(btype==='Gphoto2'){
+      html+=camFieldRow('ISO Capture','ISO saat foto diambil. Contoh: Auto, 100, 200, 400','cam_iso_capture_'+i,'text',bc.iso_capture||'');
+      html+=camFieldRow('ISO Liveview','ISO saat preview live. Contoh: Auto, 1600','cam_iso_lv_'+i,'text',bc.iso_liveview||'');
+      html+=camFieldRow('Shutter Capture','Kecepatan rana saat foto. Contoh: 1/60, 1/125, 1/250','cam_ss_capture_'+i,'text',bc.shutter_speed_capture||'');
+      html+=camFieldRow('Shutter Liveview','Kecepatan rana saat preview. Contoh: 1/60, 1/500','cam_ss_lv_'+i,'text',bc.shutter_speed_liveview||'');
+    } else if(btype==='WebcamPyav'){
+      html+=camFieldRow('Resolusi Width','Lebar resolusi capture (px). Contoh: 1920','cam_res_w_'+i,'number',bc.cam_resolution_width||1920);
+      html+=camFieldRow('Resolusi Height','Tinggi resolusi capture (px). Contoh: 1080','cam_res_h_'+i,'number',bc.cam_resolution_height||1080);
+      html+=camFieldRow('Framerate','FPS kamera. 0 = default kamera.','cam_fps_'+i,'number',bc.cam_framerate||0);
+    } else if(btype==='Digicamcontrol'){
+      html+='<div class="info-box" style="font-size:12px;">ISO, shutter, aperture diatur langsung di <strong>digiCamControl</strong> (Camera Properties). Photobooth tidak bisa mengontrolnya via API.</div>';
+    } else if(btype==='Canonccapi'){
+      html+='<div class="info-box" style="font-size:12px;">Setting manual (ISO, shutter) diatur langsung di kamera Canon. CCAPI hanya support trigger capture dan liveview.</div>';
+    } else {
+      html+='<div class="info-box" style="font-size:12px;">Backend ini tidak mendukung manual exposure control dari photobooth.</div>';
+    }
+
+    html+='</div>';
+    container.insertAdjacentHTML('beforeend',html);
+  });
+}
+
+function camFieldRow(label,desc,id,type,val){
+  return '<div class="field-row"><div class="field-info"><div class="field-label">'+label+'</div>'
+    +'<div class="field-desc">'+desc+'</div></div>'
+    +'<div class="field-control">'
+    +'<input type="'+type+'" id="'+id+'" value="'+val+'" '
+    +'style="width:'+(type==='number'?'90':'130')+'px;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:13px;outline:none;"'
+    +' oninput="markCamManuDirty()"/>'
+    +'</div></div>';
+}
+
+var _camManuDirty=false;
+function markCamManuDirty(){
+  _camManuDirty=true;
+  document.getElementById('btnSave').textContent='Simpan *';
+}
+
+function collectCamManuPatches(){
+  if(!_camManuDirty) return null;
+  var slots=(cfg&&cfg.actions&&cfg.actions.superzoom&&cfg.actions.superzoom[0]&&cfg.actions.superzoom[0].processing&&cfg.actions.superzoom[0].processing.camera_slot_per_capture)||[0,1];
+  var backends=JSON.parse(JSON.stringify((cfg&&cfg.backends&&cfg.backends.group_backends)||[]));
+  [slots[0],slots[1]].forEach(function(slotIdx,i){
+    var gb=backends[slotIdx];
+    if(!gb||!gb.backend_config) return;
+    var bc=gb.backend_config;
+    var btype=bc.backend_type||'';
+    if(btype==='Gphoto2'){
+      bc.iso_capture=document.getElementById('cam_iso_capture_'+i).value.trim();
+      bc.iso_liveview=document.getElementById('cam_iso_lv_'+i).value.trim();
+      bc.shutter_speed_capture=document.getElementById('cam_ss_capture_'+i).value.trim();
+      bc.shutter_speed_liveview=document.getElementById('cam_ss_lv_'+i).value.trim();
+    } else if(btype==='WebcamPyav'){
+      bc.cam_resolution_width=parseInt(document.getElementById('cam_res_w_'+i).value)||1920;
+      bc.cam_resolution_height=parseInt(document.getElementById('cam_res_h_'+i).value)||1080;
+      bc.cam_framerate=parseInt(document.getElementById('cam_fps_'+i).value)||0;
+    }
+    backends[slotIdx]=gb;
+  });
+  return {backends:{group_backends:backends}};
+}
+
+/* ══════════════════════════════════════════════
+   Collect & Save
+══════════════════════════════════════════════ */
+function collectProc(){
+  var v=cropToFocusZoom();
+  var raw=document.getElementById('cameraSlots').value.trim();
+  var slots=raw.split(',').map(function(s){return parseInt(s.trim(),10);}).filter(function(n){return !isNaN(n);});
+  return {
+    canvas_width:parseInt(document.getElementById('canvasW').value)||1920,
+    canvas_height:parseInt(document.getElementById('canvasH').value)||1080,
+    camera_slot_per_capture:slots.length?slots:[0,1],
+    zoom_factor:parseFloat(v.zoom_factor.toFixed(4)),
+    focus_x:parseFloat(v.focus_x.toFixed(4)),
+    focus_y:parseFloat(v.focus_y.toFixed(4)),
+    hold_duration_ms:parseInt(document.getElementById('holdMs').value)||1000,
+    zoom_duration_ms:parseInt(document.getElementById('zoomMs').value)||1500,
+    fps:parseInt(document.getElementById('fps').value)||30,
+    dissolve_start:dissolveStart,
+    bounce:bounce,
+    start_from_tele:startFromTele,
+    output_crop_enabled:outCropEnabled,
+    wide_crop_x:Math.round(wideCropX),
+    wide_crop_y:Math.round(wideCropY),
+    wide_crop_w:Math.round(wideCropW),
+    wide_crop_h:Math.round(wideCropH),
+    tele_crop_x:Math.round(teleCropX),
+    tele_crop_y:Math.round(teleCropY),
+    tele_crop_w:Math.round(teleCropW),
+    tele_crop_h:Math.round(teleCropH),
+  };
+}
+
+/* ══════════════════════════════════════════════
+   Composite Fullscreen Editor
+══════════════════════════════════════════════ */
+var compFsOpen=false;
+var compFsScale=1;   /* effective scale: canvas display px / canvas px */
+var compFsFitScale=1; /* scale that fits canvas in stage at 100% */
+var compFsZoomMult=1; /* user zoom multiplier */
+
+function openCompFullscreen(){
+  if(!wideImageDataUrl||!teleImageDataUrl){
+    alert('Capture wide dan tele dulu sebelum buka fullscreen editor.');
+    return;
+  }
+  compFsOpen=true;
+  document.getElementById('compFullscreenOverlay').classList.add('open');
+  /* Sync opacity slider from main */
+  var op=Math.round(teleOpacity*100);
+  var s=document.getElementById('compFsOpacity'); if(s) s.value=op;
+  document.getElementById('compFsOpacityVal').textContent=op+'%';
+  compFsZoomMult=1;
+  setTimeout(renderCompFullscreen,30); /* wait for layout */
+}
+
+function closeCompFullscreen(){
+  compFsOpen=false;
+  document.getElementById('compFullscreenOverlay').classList.remove('open');
+}
+
+document.addEventListener('keydown',function(e){
+  if(compFsOpen&&e.key==='Escape') closeCompFullscreen();
+});
+
+function compFsZoom(dir){
+  if(dir===0){ compFsZoomMult=1; }
+  else if(dir>0){ compFsZoomMult=Math.min(8, compFsZoomMult*1.25); }
+  else         { compFsZoomMult=Math.max(0.25, compFsZoomMult/1.25); }
+  renderCompFullscreen();
+}
+
+function renderCompFullscreen(){
+  if(!compFsOpen) return;
+  if(!wideImageDataUrl||!teleImageDataUrl||!wideOnlyCanvas) return;
+
+  var stage=document.getElementById('compFsStage');
+  var container=document.getElementById('compFsCanvasContainer');
+  var cv=document.getElementById('compFsCanvas');
+  var region=document.getElementById('compFsTeleRegion');
+
+  /* Stage available size (minus padding 20+20) */
+  var stageW=Math.max(100, stage.clientWidth-40);
+  var stageH=Math.max(100, stage.clientHeight-40);
+
+  /* Fit scale (100% = canvas fits stage) */
+  compFsFitScale=Math.min(stageW/canvasW, stageH/canvasH);
+  compFsScale=compFsFitScale*compFsZoomMult;
+
+  var dispW=Math.round(canvasW*compFsScale);
+  var dispH=Math.round(canvasH*compFsScale);
+
+  /* Canvas backing store at full resolution; CSS scales it */
+  cv.width=canvasW; cv.height=canvasH;
+  cv.style.width=dispW+'px'; cv.style.height=dispH+'px';
+  container.style.width=dispW+'px'; container.style.height=dispH+'px';
+
+  var ctx=cv.getContext('2d');
+  ctx.drawImage(wideOnlyCanvas,0,0);
+  ctx.globalAlpha=teleOpacity;
+  ctx.drawImage(teleImg,0,0,teleImg.naturalWidth||cropW,teleImg.naturalHeight||cropH,
+                Math.round(cropX),Math.round(cropY),Math.round(cropW),Math.round(cropH));
+  ctx.globalAlpha=1;
+
+  /* Position draggable region at display scale */
+  region.style.left=Math.round(cropX*compFsScale)+'px';
+  region.style.top=Math.round(cropY*compFsScale)+'px';
+  region.style.width=Math.round(cropW*compFsScale)+'px';
+  region.style.height=Math.round(cropH*compFsScale)+'px';
+
+  /* Update zoom label and readouts */
+  document.getElementById('compFsZoomVal').textContent=Math.round(compFsZoomMult*100)+'%';
+  document.getElementById('compFsReadoutSize').textContent=Math.round(cropW)+'×'+Math.round(cropH)+' px';
+  document.getElementById('compFsReadoutPos').textContent='('+Math.round(cropX)+', '+Math.round(cropY)+')';
+}
+
+window.addEventListener('resize',function(){ if(compFsOpen) renderCompFullscreen(); });
+
+/* Drag/resize zoom region inside fullscreen — uses compFsScale instead of global scale */
+document.getElementById('compFsCanvasContainer').addEventListener('mousedown',function(e){
+  if(!compFsOpen) return;
+  var target=e.target;
+  if(target.dataset.fh){
+    drag={type:'resize-fs',handle:target.dataset.fh,startX:e.clientX,startY:e.clientY,
+          origCrop:{x:cropX,y:cropY,w:cropW,h:cropH}};
+    e.preventDefault(); return;
+  }
+  if(target.id==='compFsTeleRegion'||target.id==='compFsTeleLabel'){
+    drag={type:'move-fs',startX:e.clientX,startY:e.clientY,
+          origCrop:{x:cropX,y:cropY,w:cropW,h:cropH}};
+    e.preventDefault(); return;
+  }
+});
+
+/* Extend the global mousemove to handle 'move-fs' / 'resize-fs' types using compFsScale */
+document.addEventListener('mousemove',function(e){
+  if(!drag||(drag.type!=='move-fs'&&drag.type!=='resize-fs')) return;
+  var ds=compFsScale||scale||1;
+  var dx=(e.clientX-drag.startX)/ds;
+  var dy=(e.clientY-drag.startY)/ds;
+  var o=drag.origCrop;
+  var ar=canvasH/canvasW;
+  if(drag.type==='move-fs'){
+    cropX=o.x+dx; cropY=o.y+dy;
+  } else {
+    var h=drag.handle;
+    var nw=o.w,nh=o.h,nx=o.x,ny=o.y;
+    var minPx=20/ds;
+    if(h==='se'||h==='e'||h==='ne'){ nw=Math.max(minPx,o.w+dx); nh=nw*ar; }
+    else if(h==='sw'||h==='w'||h==='nw'){ nw=Math.max(minPx,o.w-dx); nh=nw*ar; nx=o.x+o.w-nw; ny=o.y+o.h-nh; }
+    else if(h==='s'){ nh=Math.max(minPx*ar,o.h+dy); nw=nh/ar; }
+    else if(h==='n'){ nh=Math.max(minPx*ar,o.h-dy); nw=nh/ar; nx=o.x+o.w-nw; ny=o.y+o.h-nh; }
+    if(h==='e'||h==='w') ny=o.y+(o.h-nh)/2;
+    else if(h==='s'||h==='n') nx=o.x+(o.w-nw)/2;
+    cropW=nw; cropH=nh; cropX=nx; cropY=ny;
+  }
+  clampCrop();
+  renderTeleRegion();
+  buildComposite();
+  renderCompFullscreen();
+});
+
+function saveConfig(){
+  var btn=document.getElementById('btnSave');
+  var st=document.getElementById('status');
+  btn.disabled=true;
+  st.textContent='Menyimpan...'; st.className='topbar-status';
+
+  var existingList=((cfg||{}).actions||{}).superzoom||[{}];
+  var existingSet=JSON.parse(JSON.stringify(existingList[0]||{}));
+  existingSet.processing=collectProc();
+
+  /* Merge superzoom processing payload + optional camera manual patches */
+  var payload={actions:{superzoom:[existingSet]}};
+  var camPatches=collectCamManuPatches();
+  if(camPatches&&camPatches.backends) payload.backends=camPatches.backends;
+
+  fetch('/api/admin/config/app',{
+    method:'PATCH',
+    headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify(payload),
+  }).then(function(r){
+    if(r.status===401){ document.getElementById('loginOverlay').style.display='flex'; btn.disabled=false; st.textContent='Sesi berakhir'; st.className='topbar-status error'; return; }
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return fetch('/api/config').then(function(r2){return r2.json();}).then(function(d){
+      cfg=d;
+      _camManuDirty=false;
+      btn.textContent='Simpan';
+      buildCamManuCards();
+      st.textContent='Tersimpan ✓'; st.className='topbar-status saved';
+      setTimeout(function(){st.textContent='';st.className='topbar-status';},2500);
+    });
+  }).catch(function(e){
+    st.textContent='Error: '+e.message; st.className='topbar-status error';
+  }).finally(function(){ btn.disabled=false; });
+}
+</script>
+</body>
+</html>

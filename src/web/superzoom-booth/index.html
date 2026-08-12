@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Super Zoom Booth</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    html,body{height:100%;background:#050510;font-family:'Segoe UI',system-ui,sans-serif;color:#fff;overflow:hidden;}
+
+    /* ── Layout ── */
+    body{display:flex;flex-direction:column;}
+    .topbar{
+      height:48px;flex-shrink:0;background:rgba(0,0,0,0.6);
+      border-bottom:1px solid rgba(255,255,255,0.06);
+      display:flex;align-items:center;padding:0 16px;gap:12px;
+      backdrop-filter:blur(12px);
+    }
+    .topbar-back{
+      display:flex;align-items:center;gap:5px;
+      color:rgba(255,255,255,0.4);font-size:12px;text-decoration:none;
+      padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);
+      transition:all 0.15s;
+    }
+    .topbar-back:hover{color:#fff;border-color:rgba(255,255,255,0.2);}
+    .topbar-title{font-size:14px;font-weight:700;flex:1;opacity:0.8;}
+    .topbar-status{font-size:11px;color:rgba(255,255,255,0.3);letter-spacing:0.5px;}
+
+    .stage{
+      flex:1;display:flex;align-items:center;justify-content:center;
+      position:relative;overflow:hidden;
+    }
+
+    /* ── Animated background rings ── */
+    .bg-rings{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      pointer-events:none;
+    }
+    .ring{
+      position:absolute;border-radius:50%;border:1px solid rgba(124,58,237,0.15);
+      animation:ring-pulse 3s ease-in-out infinite;
+    }
+    .ring:nth-child(1){width:300px;height:300px;animation-delay:0s;}
+    .ring:nth-child(2){width:500px;height:500px;animation-delay:0.5s;}
+    .ring:nth-child(3){width:700px;height:700px;animation-delay:1s;}
+    @keyframes ring-pulse{0%,100%{opacity:0.3;transform:scale(1);}50%{opacity:0.08;transform:scale(1.03);}}
+
+    /* ── Panels ── */
+    .panel{
+      display:none;flex-direction:column;align-items:center;justify-content:center;
+      text-align:center;gap:20px;padding:24px;position:relative;z-index:1;
+      width:100%;max-width:560px;
+    }
+    .panel.active{display:flex;}
+
+    /* ── Idle panel ── */
+    .btn-start{
+      width:200px;height:200px;border-radius:50%;
+      background:radial-gradient(circle at 35% 35%, #a78bfa, #7c3aed 50%, #4c1d95);
+      border:none;cursor:pointer;
+      box-shadow:0 0 60px rgba(124,58,237,0.5),0 0 0 4px rgba(124,58,237,0.2);
+      transition:transform 0.15s,box-shadow 0.15s;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    }
+    .btn-start:hover{transform:scale(1.05);box-shadow:0 0 80px rgba(124,58,237,0.7),0 0 0 8px rgba(124,58,237,0.25);}
+    .btn-start:active{transform:scale(0.97);}
+    .btn-start .icon{font-size:52px;line-height:1;}
+    .btn-start .label{font-size:14px;font-weight:700;color:rgba(255,255,255,0.85);letter-spacing:1px;}
+    .idle-desc{font-size:13px;color:rgba(255,255,255,0.35);line-height:1.6;}
+
+    /* ── Countdown panel ── */
+    .countdown-ring-wrap{position:relative;width:220px;height:220px;}
+    .countdown-svg{width:100%;height:100%;transform:rotate(-90deg);}
+    .countdown-track{fill:none;stroke:rgba(255,255,255,0.06);stroke-width:8;}
+    .countdown-arc{
+      fill:none;stroke:url(#cgrad);stroke-width:8;stroke-linecap:round;
+      stroke-dasharray:628;stroke-dashoffset:0;
+      transition:stroke-dashoffset 0.3s linear;
+    }
+    .countdown-num{
+      position:absolute;inset:0;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:2px;
+    }
+    .countdown-big{font-size:80px;font-weight:900;line-height:1;color:#a78bfa;}
+    .countdown-label{font-size:12px;color:rgba(255,255,255,0.35);letter-spacing:2px;text-transform:uppercase;}
+
+    /* ── Capture panel ── */
+    .capture-steps{display:flex;gap:20px;margin-top:8px;}
+    .cap-step{
+      display:flex;flex-direction:column;align-items:center;gap:8px;
+      padding:16px 24px;border-radius:14px;background:rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.08);min-width:120px;
+      transition:all 0.3s;
+    }
+    .cap-step.active{background:rgba(124,58,237,0.12);border-color:rgba(124,58,237,0.4);}
+    .cap-step.done{background:rgba(34,197,94,0.08);border-color:rgba(34,197,94,0.3);}
+    .cap-step .icon{font-size:32px;}
+    .cap-step .name{font-size:12px;font-weight:700;color:rgba(255,255,255,0.5);}
+    .cap-step.active .name{color:#a78bfa;}
+    .cap-step.done .name{color:#4ade80;}
+
+    /* ── Processing panel ── */
+    .spinner{
+      width:80px;height:80px;border-radius:50%;
+      border:4px solid rgba(124,58,237,0.2);
+      border-top-color:#7c3aed;
+      animation:spin 0.8s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .proc-label{font-size:16px;font-weight:600;color:rgba(255,255,255,0.6);}
+    .proc-sub{font-size:12px;color:rgba(255,255,255,0.25);}
+
+    /* ── Result panel ── */
+    .result-panel{max-width:640px;}
+    .video-wrap{
+      width:100%;border-radius:14px;overflow:hidden;
+      background:#000;box-shadow:0 0 40px rgba(0,0,0,0.8);
+      position:relative;max-height:55vh;
+    }
+    .video-wrap video{
+      display:block;width:100%;max-height:55vh;object-fit:contain;
+    }
+
+    .share-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;}
+    .btn-share{
+      padding:10px 20px;border-radius:12px;border:1px solid;
+      font-size:13px;font-weight:700;cursor:pointer;
+      display:flex;align-items:center;gap:7px;
+      transition:all 0.15s;
+    }
+    .btn-email{
+      background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.35);color:#60a5fa;
+    }
+    .btn-email:hover{background:rgba(59,130,246,0.2);}
+    .btn-email:disabled{opacity:0.35;cursor:default;}
+    .btn-qr{
+      background:rgba(249,115,22,0.1);border-color:rgba(249,115,22,0.35);color:#fb923c;
+    }
+    .btn-qr:hover{background:rgba(249,115,22,0.2);}
+    .btn-again{
+      background:rgba(124,58,237,0.12);border-color:rgba(124,58,237,0.35);color:#a78bfa;
+    }
+    .btn-again:hover{background:rgba(124,58,237,0.22);}
+
+    .result-title{font-size:18px;font-weight:700;color:#a78bfa;}
+
+    /* ── QR Modal ── */
+    .modal-overlay{
+      position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:200;
+      display:none;align-items:center;justify-content:center;
+    }
+    .modal-overlay.open{display:flex;}
+    .modal-box{
+      background:#1a1a2e;border:1px solid rgba(255,255,255,0.12);border-radius:20px;
+      padding:32px 28px;text-align:center;width:320px;
+    }
+    .modal-box h3{font-size:16px;margin-bottom:6px;}
+    .modal-box p{font-size:12px;color:rgba(255,255,255,0.35);margin-bottom:20px;line-height:1.5;}
+    .qr-img{width:180px;height:180px;border-radius:12px;background:#fff;display:block;margin:0 auto 16px;}
+    .qr-url{
+      font-size:11px;color:rgba(255,255,255,0.3);word-break:break-all;
+      padding:8px 12px;background:rgba(255,255,255,0.04);border-radius:8px;
+      margin-bottom:16px;
+    }
+    .btn-close-modal{
+      width:100%;padding:10px;background:rgba(255,255,255,0.07);
+      border:1px solid rgba(255,255,255,0.12);border-radius:10px;
+      color:rgba(255,255,255,0.6);font-size:13px;font-weight:700;cursor:pointer;
+    }
+    .btn-close-modal:hover{background:rgba(255,255,255,0.12);}
+
+    /* ── Email Modal ── */
+    .email-input{
+      width:100%;padding:10px 14px;background:rgba(255,255,255,0.07);
+      border:1px solid rgba(255,255,255,0.15);border-radius:10px;
+      color:#fff;font-size:14px;outline:none;margin-bottom:12px;
+    }
+    .email-input:focus{border-color:#3b82f6;}
+    .btn-send{
+      width:100%;padding:10px;
+      background:linear-gradient(135deg,#2563eb,#3b82f6);
+      border:none;border-radius:10px;
+      color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+      transition:opacity 0.15s;
+    }
+    .btn-send:hover{opacity:0.9;}
+    .btn-send:disabled{opacity:0.4;cursor:default;}
+    .modal-msg{font-size:12px;margin-top:8px;min-height:16px;}
+    .modal-msg.ok{color:#4ade80;}
+    .modal-msg.err{color:#ef4444;}
+
+    /* ── Abort button ── */
+    .btn-abort{
+      padding:7px 16px;background:rgba(239,68,68,0.08);
+      border:1px solid rgba(239,68,68,0.25);border-radius:8px;
+      color:#f87171;font-size:12px;font-weight:700;cursor:pointer;
+      transition:all 0.15s;margin-top:4px;
+    }
+    .btn-abort:hover{background:rgba(239,68,68,0.16);}
+
+    /* ── Error panel ── */
+    .err-icon{font-size:52px;}
+    .err-msg{font-size:14px;color:rgba(255,255,255,0.5);line-height:1.6;max-width:320px;}
+    .btn-retry{
+      padding:10px 28px;background:rgba(124,58,237,0.12);
+      border:1px solid rgba(124,58,237,0.35);border-radius:10px;
+      color:#a78bfa;font-size:13px;font-weight:700;cursor:pointer;
+    }
+    .btn-retry:hover{background:rgba(124,58,237,0.22);}
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <a href="/superzoom-settings" class="topbar-back">← Settings</a>
+  <span class="topbar-title">🔭 Super Zoom Booth</span>
+  <span class="topbar-status" id="statusText">Siap</span>
+</div>
+
+<div class="stage">
+  <!-- Background rings -->
+  <div class="bg-rings">
+    <svg style="position:absolute;width:0;height:0;">
+      <defs>
+        <linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#7c3aed"/>
+          <stop offset="100%" stop-color="#f97316"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="ring"></div>
+    <div class="ring"></div>
+    <div class="ring"></div>
+  </div>
+
+  <!-- IDLE -->
+  <div class="panel active" id="panelIdle">
+    <button class="btn-start" id="btnStart" onclick="startSession()">
+      <span class="icon">🔭</span>
+      <span class="label">MULAI</span>
+    </button>
+    <p class="idle-desc">Tekan tombol untuk memulai Super Zoom.<br/>Wide camera → Tele camera → Animasi MP4.</p>
+  </div>
+
+  <!-- COUNTDOWN -->
+  <div class="panel" id="panelCount">
+    <div class="countdown-ring-wrap">
+      <svg class="countdown-svg" viewBox="0 0 200 200">
+        <circle class="countdown-track" cx="100" cy="100" r="88"/>
+        <circle class="countdown-arc" id="countArc" cx="100" cy="100" r="88"/>
+      </svg>
+      <div class="countdown-num">
+        <span class="countdown-big" id="countNum">3</span>
+        <span class="countdown-label">detik</span>
+      </div>
+    </div>
+    <button class="btn-abort" onclick="abortSession()">✕ Batalkan</button>
+  </div>
+
+  <!-- CAPTURE -->
+  <div class="panel" id="panelCapture">
+    <div style="font-size:16px;font-weight:700;color:rgba(255,255,255,0.7);margin-bottom:4px;">Mengambil Foto</div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:-8px;">Bersamaan</div>
+    <div class="capture-steps">
+      <div class="cap-step" id="stepWide">
+        <span class="icon">📷</span>
+        <span class="name">WIDE</span>
+      </div>
+      <div style="font-size:20px;align-self:center;opacity:0.3;">+</div>
+      <div class="cap-step" id="stepTele">
+        <span class="icon">🔭</span>
+        <span class="name">TELE</span>
+      </div>
+    </div>
+    <button class="btn-abort" onclick="abortSession()">✕ Batalkan</button>
+  </div>
+
+  <!-- PROCESSING -->
+  <div class="panel" id="panelProc">
+    <div class="spinner"></div>
+    <div class="proc-label">Membuat Video...</div>
+    <div class="proc-sub">Rendering superzoom animation</div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="panel result-panel" id="panelResult">
+    <div class="result-title">✨ Super Zoom Selesai!</div>
+    <div class="video-wrap">
+      <video id="resultVideo" autoplay loop muted playsinline controls></video>
+    </div>
+    <div class="share-row">
+      <button class="btn-share btn-email" onclick="openEmailModal()">✉ Kirim Email</button>
+      <button class="btn-share btn-qr" onclick="openQrModal()">QR Download</button>
+      <button class="btn-share btn-again" onclick="reset()">🔄 Foto Lagi</button>
+    </div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="panel" id="panelError">
+    <span class="err-icon">⚠️</span>
+    <div class="err-msg" id="errMsg">Terjadi kesalahan. Silakan coba lagi.</div>
+    <button class="btn-retry" onclick="reset()">Coba Lagi</button>
+  </div>
+
+</div>
+
+<!-- QR Modal -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal-box">
+    <h3>📱 Download Video</h3>
+    <p>Scan QR code atau buka URL di bawah dari HP untuk download video superzoom.</p>
+    <img class="qr-img" id="qrImg" src="" alt="QR Code"/>
+    <div class="qr-url" id="qrUrl"></div>
+    <button class="btn-close-modal" onclick="closeQrModal()">Tutup</button>
+  </div>
+</div>
+
+<!-- Email Modal -->
+<div class="modal-overlay" id="emailModal">
+  <div class="modal-box">
+    <h3>✉ Kirim ke Email</h3>
+    <p>Masukkan alamat email untuk menerima link download video Super Zoom.</p>
+    <input class="email-input" type="email" id="emailInput" placeholder="nama@email.com"
+      onkeydown="if(event.key==='Enter')sendEmail()"/>
+    <button class="btn-send" id="btnSend" onclick="sendEmail()">Kirim</button>
+    <div class="modal-msg" id="emailMsg"></div>
+    <div style="margin-top:16px;">
+      <button class="btn-close-modal" onclick="closeEmailModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════
+   State
+══════════════════════════════════════════════ */
+var state = 'idle';      // idle | counting | capture | processing | result | error
+var sse = null;
+var resultItemId = null; // UUID of the MP4 mediaitem
+var countdownTotal = 3;
+
+/* ══════════════════════════════════════════════
+   Panel switching
+══════════════════════════════════════════════ */
+function showPanel(name) {
+  document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById('panel' + name).classList.add('active');
+  state = name.toLowerCase();
+}
+
+function setStatus(txt) {
+  document.getElementById('statusText').textContent = txt;
+}
+
+/* ══════════════════════════════════════════════
+   Start
+══════════════════════════════════════════════ */
+function startSession() {
+  document.getElementById('btnStart').disabled = true;
+  setStatus('Memulai...');
+  resetCaptureSteps();
+
+  fetch('/api/actions/superzoom/0')
+    .then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      connectSse();
+    })
+    .catch(function(e){
+      showError('Gagal memulai: ' + e.message);
+    });
+}
+
+function abortSession() {
+  fetch('/api/processing/abort').catch(function(){});
+  closeSse();
+  reset();
+}
+
+/* ══════════════════════════════════════════════
+   SSE listener
+══════════════════════════════════════════════ */
+function connectSse() {
+  closeSse();
+  sse = new EventSource('/api/sse');
+  sse.addEventListener('ProcessStateinfo', function(e) {
+    try { handleSseState(JSON.parse(e.data)); } catch(ex) {}
+  });
+  sse.onerror = function() {
+    /* reconnect handled by browser; if result already arrived, ignore */
+  };
+}
+
+function closeSse() {
+  if(sse){ try{ sse.close(); }catch(ex){} sse=null; }
+}
+
+function handleSseState(data) {
+  var target = data.target;
+  var jm = data.jobmodel || {};
+
+  if(target === 'counting') {
+    var dur = (jm.duration || countdownTotal * 1000) / 1000;
+    showPanel('Count');
+    setStatus('Bersiap...');
+    startCountdown(dur);
+  }
+
+  else if(target === 'capture') {
+    showPanel('Capture');
+    setStatus('Capture...');
+    /* Both cameras fire simultaneously — light up both at once */
+    document.getElementById('stepWide').className = 'cap-step active';
+    document.getElementById('stepTele').className = 'cap-step active';
+  }
+
+  else if(target === 'processing' || target === 'completed') {
+    document.getElementById('stepWide').className = 'cap-step done';
+    document.getElementById('stepTele').className = 'cap-step done';
+    setTimeout(function(){
+      showPanel('Proc');
+      setStatus('Rendering...');
+    }, 300);
+  }
+
+  else if(target === 'finished') {
+    closeSse();
+    /* Find the animation/MP4 item — last in result_items or the present_mediaitem_id */
+    var items = jm.result_items || [];
+    var mp4 = null;
+    /* prefer present_mediaitem_id */
+    if(jm.present_mediaitem_id) {
+      mp4 = jm.present_mediaitem_id;
+    } else {
+      /* fallback: last animation item */
+      for(var i = items.length - 1; i >= 0; i--) {
+        if(items[i].type === 'animation' || items[i].ext === 'mp4') {
+          mp4 = items[i].id; break;
+        }
+      }
+    }
+    if(mp4) {
+      showResult(mp4);
+    } else {
+      showError('Video tidak ditemukan dalam hasil.');
+    }
+  }
+
+  else if(target === 'idle' && state !== 'idle' && state !== 'result') {
+    /* job aborted externally */
+    if(state !== 'result') reset();
+  }
+
+  /* Track capture progress by counting 'capture' transitions */
+  if(target === 'capture') {
+    capturesDone++;
+  }
+}
+
+/* ══════════════════════════════════════════════
+   Countdown animation
+══════════════════════════════════════════════ */
+var countTimer = null;
+var countRAF = null;
+
+function startCountdown(totalSec) {
+  clearInterval(countTimer);
+  cancelAnimationFrame(countRAF);
+  var arc = document.getElementById('countArc');
+  var numEl = document.getElementById('countNum');
+  var circumference = 2 * Math.PI * 88; /* r=88 */
+  arc.style.strokeDasharray = circumference;
+
+  var startTime = performance.now();
+  var duration = totalSec * 1000;
+
+  function tick(now) {
+    var elapsed = now - startTime;
+    var progress = Math.min(elapsed / duration, 1);
+    var remaining = Math.max(0, totalSec - elapsed / 1000);
+
+    arc.style.strokeDashoffset = circumference * progress;
+    var display = Math.ceil(remaining);
+    numEl.textContent = display > 0 ? display : '📷';
+
+    if(progress < 1) {
+      countRAF = requestAnimationFrame(tick);
+    }
+  }
+  countRAF = requestAnimationFrame(tick);
+}
+
+/* ══════════════════════════════════════════════
+   Capture steps UI
+══════════════════════════════════════════════ */
+function resetCaptureSteps() {
+  document.getElementById('stepWide').className = 'cap-step';
+  document.getElementById('stepTele').className = 'cap-step';
+}
+
+/* ══════════════════════════════════════════════
+   Show result
+══════════════════════════════════════════════ */
+function showResult(itemId) {
+  resultItemId = itemId;
+  var videoUrl = '/media/full/' + itemId;
+  var vid = document.getElementById('resultVideo');
+  vid.src = videoUrl;
+  vid.load();
+  vid.play().catch(function(){});
+  showPanel('Result');
+  setStatus('Selesai');
+}
+
+/* ══════════════════════════════════════════════
+   Share: QR Code
+══════════════════════════════════════════════ */
+function openQrModal() {
+  if(!resultItemId) return;
+  var url = window.location.origin + '/media/full/' + resultItemId;
+  document.getElementById('qrUrl').textContent = url;
+  /* Use qrserver.com as QR generator (works if connected, else shows placeholder) */
+  var qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
+  var img = document.getElementById('qrImg');
+  img.src = qrApiUrl;
+  img.onerror = function(){ img.alt = '(QR tidak tersedia — perlu internet)'; img.style.background='#333'; };
+  document.getElementById('qrModal').classList.add('open');
+}
+
+function closeQrModal() {
+  document.getElementById('qrModal').classList.remove('open');
+}
+
+/* ══════════════════════════════════════════════
+   Share: Email
+══════════════════════════════════════════════ */
+function openEmailModal() {
+  document.getElementById('emailInput').value = '';
+  document.getElementById('emailMsg').textContent = '';
+  document.getElementById('emailMsg').className = 'modal-msg';
+  document.getElementById('btnSend').disabled = false;
+  document.getElementById('emailModal').classList.add('open');
+  setTimeout(function(){ document.getElementById('emailInput').focus(); }, 50);
+}
+
+function closeEmailModal() {
+  document.getElementById('emailModal').classList.remove('open');
+}
+
+function sendEmail() {
+  if(!resultItemId) return;
+  var email = document.getElementById('emailInput').value.trim();
+  if(!email || !email.includes('@')) {
+    showEmailMsg('Email tidak valid.', 'err'); return;
+  }
+  var btn = document.getElementById('btnSend');
+  btn.disabled = true;
+  btn.textContent = 'Mengirim...';
+  showEmailMsg('', '');
+
+  fetch('/api/share/actions/' + resultItemId + '/0', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({email: email})
+  }).then(function(r){
+    if(r.ok || r.status === 200) {
+      showEmailMsg('Email terkirim!', 'ok');
+      setTimeout(closeEmailModal, 2000);
+    } else {
+      return r.text().then(function(t){ throw new Error(t || 'Gagal kirim email'); });
+    }
+  }).catch(function(e){
+    showEmailMsg('Error: ' + e.message, 'err');
+  }).finally(function(){
+    btn.disabled = false;
+    btn.textContent = 'Kirim';
+  });
+}
+
+function showEmailMsg(msg, cls) {
+  var el = document.getElementById('emailMsg');
+  el.textContent = msg;
+  el.className = 'modal-msg' + (cls ? ' ' + cls : '');
+}
+
+/* ══════════════════════════════════════════════
+   Error & Reset
+══════════════════════════════════════════════ */
+function showError(msg) {
+  closeSse();
+  document.getElementById('errMsg').textContent = msg || 'Terjadi kesalahan.';
+  showPanel('Error');
+  setStatus('Error');
+}
+
+function reset() {
+  closeSse();
+  cancelAnimationFrame(countRAF);
+  clearInterval(countTimer);
+  resultItemId = null;
+  capturesDone = 0;
+  var vid = document.getElementById('resultVideo');
+  vid.pause(); vid.src = '';
+  resetCaptureSteps();
+  document.getElementById('btnStart').disabled = false;
+  showPanel('Idle');
+  setStatus('Siap');
+}
+
+/* ── Close modals on overlay click ── */
+document.getElementById('qrModal').addEventListener('click', function(e){
+  if(e.target === this) closeQrModal();
+});
+document.getElementById('emailModal').addEventListener('click', function(e){
+  if(e.target === this) closeEmailModal();
+});
+</script>
+</body>
+</html>

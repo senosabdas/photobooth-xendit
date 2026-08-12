@@ -242,6 +242,65 @@ class CollageProcessing(BaseModel):
     )
 
 
+class SuperzoomProcessing(BaseModel):
+    """Configure superzoom: wide + tele capture → animated MP4 zoom-in effect."""
+
+    model_config = ConfigDict(title="Superzoom processing configuration")
+
+    canvas_width: int = Field(default=1920, description="Output video width in pixels.")
+    canvas_height: int = Field(default=1080, description="Output video height in pixels.")
+    camera_slot_per_capture: list[int] = Field(
+        default=[0, 1],
+        description="Camera backend index per capture. Index 0 = wide (cam0), index 1 = tele (cam1).",
+    )
+    zoom_factor: float = Field(
+        default=2.0,
+        ge=1.0,
+        description="Zoom magnification factor. tele FOV = 1/zoom_factor of wide. e.g. 2.0 = 2x tele.",
+    )
+    focus_x: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Horizontal center of tele frame within wide image (0.0=left, 1.0=right, 0.5=center).",
+    )
+    focus_y: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Vertical center of tele frame within wide image (0.0=top, 1.0=bottom, 0.5=center).",
+    )
+    hold_duration_ms: int = Field(default=1000, ge=0, description="Hold duration for first/last frames in milliseconds.")
+    zoom_duration_ms: int = Field(default=1500, ge=100, description="Zoom animation duration in milliseconds.")
+    fps: int = Field(default=30, ge=1, le=60, description="Output video frames per second.")
+    dissolve_start: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of zoom progress at which the original tele photo starts fading in (0=immediately, 0.5=halfway, 1=no fade).",
+    )
+    bounce: bool = Field(
+        default=False,
+        description="If True, zoom in then zoom back out to wide (boomerang). Sequence: hold → zoom_in → hold → zoom_out → hold.",
+    )
+    start_from_tele: bool = Field(
+        default=False,
+        description="If True, animation starts from tele (zoomed-in) view and zooms OUT to wide. Default: start wide, zoom in.",
+    )
+    output_crop_enabled: bool = Field(
+        default=False,
+        description="If True, use dual output crops that interpolate from wide_crop (first frame) to tele_crop (last frame).",
+    )
+    wide_crop_x: int = Field(default=0, ge=0, description="Left edge of wide-frame output viewport in canvas pixels.")
+    wide_crop_y: int = Field(default=0, ge=0, description="Top edge of wide-frame output viewport in canvas pixels.")
+    wide_crop_w: int = Field(default=1920, ge=1, description="Width of wide-frame output viewport in pixels.")
+    wide_crop_h: int = Field(default=1080, ge=1, description="Height of wide-frame output viewport in pixels.")
+    tele_crop_x: int = Field(default=480, ge=0, description="Left edge of tele-frame output viewport in canvas pixels.")
+    tele_crop_y: int = Field(default=270, ge=0, description="Top edge of tele-frame output viewport in canvas pixels.")
+    tele_crop_w: int = Field(default=960, ge=1, description="Width of tele-frame output viewport in pixels.")
+    tele_crop_h: int = Field(default=540, ge=1, description="Height of tele-frame output viewport in pixels.")
+
+
 class AnimationProcessing(BaseModel):
     """Configure stages how to process collage after capture."""
 
@@ -418,6 +477,12 @@ class LiveModeConfigurationSet(BaseConfigurationSet[LiveModeJobControl, LiveMode
     """Configure live mode video: recording starts at countdown, frame overlay applied."""
 
     model_config = ConfigDict(title="Live mode video")
+
+
+class SuperzoomConfigurationSet(BaseConfigurationSet[MultiImageJobControl, SuperzoomProcessing]):
+    """Configure superzoom: wide + tele → animated MP4 zoom-in."""
+
+    model_config = ConfigDict(title="Superzoom captures")
 
 
 class GroupActions(BaseModel):
@@ -671,5 +736,23 @@ class GroupActions(BaseModel):
             ),
         ],
         description="Multi-angle capture: same layout shape as collage but each slot can be assigned to a different camera/backend via camera_slot_per_capture. Presented as its own action button in the photobooth UI.",
+    )
+
+    superzoom: list[SuperzoomConfigurationSet] = Field(
+        default=[
+            SuperzoomConfigurationSet(
+                jobcontrol=MultiImageJobControl(
+                    ask_approval_each_capture=False,
+                    show_individual_captures_in_gallery=False,
+                ),
+                processing=SuperzoomProcessing(),
+                trigger=Trigger(
+                    ui_trigger=UiTrigger(title="Super Zoom", icon="zoom_in"),
+                    gpio_trigger=GpioTrigger(pin="24"),
+                    keyboard_trigger=KeyboardTrigger(keycode="z"),
+                ),
+            ),
+        ],
+        description="Superzoom: wide (cam0) + tele (cam1) → animated MP4 with zoom-in effect.",
     )
 

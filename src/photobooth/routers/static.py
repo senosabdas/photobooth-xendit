@@ -1,5 +1,7 @@
+import html as html_lib
 import logging
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -25,6 +27,8 @@ _PRINTER_SETUP_INDEX = _WEB_PATH / "printer-setup" / "index.html"
 _VOUCHER_ADMIN_INDEX = _WEB_PATH / "voucher-admin" / "index.html"
 _CAMERA_SETTINGS_INDEX = _WEB_PATH / "camera-settings" / "index.html"
 _PROCESSING_SETTINGS_INDEX = _WEB_PATH / "processing-settings" / "index.html"
+_SUPERZOOM_SETTINGS_INDEX = _WEB_PATH / "superzoom-settings" / "index.html"
+_SUPERZOOM_BOOTH_INDEX = _WEB_PATH / "superzoom-booth" / "index.html"
 _ONLINE_GALLERY_INDEX = _WEB_PATH / "online-gallery" / "index.html"
 _GROUP_MANAGER_INDEX = _WEB_PATH / "group-manager" / "index.html"
 _SHARE_SETTINGS_INDEX = _WEB_PATH / "share-settings" / "index.html"
@@ -32,6 +36,8 @@ _ANALYTICS_INDEX = _WEB_PATH / "analytics" / "index.html"
 _CARD_EDITOR_INDEX = _WEB_PATH / "card-editor" / "index.html"
 _EVENT_MODE_INDEX = _WEB_PATH / "event-mode" / "index.html"
 _GENERAL_SETTINGS_INDEX = _WEB_PATH / "general-settings" / "index.html"
+_AR_EXPERIENCE_INDEX = _WEB_PATH / "ar-experience" / "index.html"
+_FILTER_LAB_INDEX = _WEB_PATH / "filter-lab" / "index.html"
 
 _ITEMPRESENTER_CSS = """<style>
 /* ── Item presenter: fit portrait/strip images within viewport ── */
@@ -169,7 +175,32 @@ _FRAME_SELECTOR_SCRIPT = """<script>
   var _of=(typeof window.fetch==='function')?window.fetch:null;
   var _cache={};
   var _modalOpen=false;
-  var _actionRe=/\/api\/actions\/(image|collage|multiangle)\/0(\?.*)?$/;
+  var _uiCfg={};
+  var _actionRe=/\/api\/actions\/(image|collage|multiangle|superzoom)\/0(\?.*)?$/;
+
+  // Load uisettings once (used by the Mulai Sekarang overlay to optionally route the
+  // live preview through the slot-0 camera). Failure is silent — defaults take over.
+  (function(){
+    var r=new XMLHttpRequest();
+    _xo.call(r,'GET','/api/config');
+    r.onload=function(){
+      try{var d=JSON.parse(r.responseText);_uiCfg=(d&&d.uisettings)||{};}catch(e){}
+    };
+    _xs.call(r,null);
+  })();
+
+  // Resolve the live-stream URL for the "Mulai Sekarang" overlay. When the setting is
+  // on and the picked layout has a non-default camera assigned to slot 0, route the
+  // preview through that camera so the user sees what will actually shoot the first photo.
+  function _startOverlayStreamUrl(opt){
+    var defaultUrl='/api/aquisition/stream.mjpg';
+    if(_uiCfg.livestream_start_overlay_use_slot0_camera===false)return defaultUrl;
+    var cams=opt&&opt.camera_slot_per_capture;
+    if(!cams||!cams.length)return defaultUrl;
+    var slot0=cams[0];
+    if(typeof slot0!=='number'||slot0<0)return defaultUrl;
+    return defaultUrl+'?index_device='+slot0;
+  }
 
   // Use raw XHR (original send) to avoid any intercept loops
   function _getOpts(type,cb){
@@ -423,9 +454,10 @@ _FRAME_SELECTOR_SCRIPT = """<script>
         // Show "ready to shoot" overlay with live camera background
         var startOv=document.createElement('div');
         startOv.style.cssText='position:fixed;inset:0;z-index:2147483641;overflow:hidden;';
-        // Live camera feed as background
+        // Live camera feed as background — optionally routed to the slot-0 camera
+        // when the picked layout assigns a specific camera to its first photo slot.
         var camBg=document.createElement('img');
-        camBg.src='/api/aquisition/stream.mjpg';
+        camBg.src=_startOverlayStreamUrl(_opt);
         camBg.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
         camBg.onerror=function(){camBg.style.display='none';startOv.style.background='#000';};
         startOv.appendChild(camBg);
@@ -619,6 +651,14 @@ _FRAME_SELECTOR_SCRIPT = """<script>
       });
       return;
     }
+    // Superzoom: fire first config directly (single-config action, no layout picker needed).
+    if(triggerType==='superzoom'){
+      _getOpts('superzoom',function(d){
+        var opts=d||[];
+        onFire('superzoom',opts.length?opts[0].index:0);
+      });
+      return;
+    }
     var imgOpts=null,colOpts=null;
     function _tryRender(){
       if(imgOpts===null||colOpts===null)return;
@@ -702,9 +742,20 @@ _FRAME_SELECTOR_SCRIPT = """<script>
     es.addEventListener=function(type,fn,opts){
       if(type==='ProcessStateinfo'){
         return _origAEL.call(es,type,function(e){
-          // When retake is pending, suppress 'finished' so Vue doesn't open item presenter
+          // Suppress 'finished' from Vue while a retake is pending — this prevents the
+          // original job's finished-after-abort from sending Vue home. Once user clicks
+          // Lanjutkan and _pbRetaking is cleared, the new job's 'finished' flows through.
+          //
+          // Do NOT suppress 'present' anymore. We need Vue to navigate to itempresenter so
+          // the sharing/print/QR controls are available behind our review overlay. When the
+          // user clicks Lanjutkan, the review overlay is removed and the user lands directly
+          // on the itempresenter (sharing page). Our higher-z-index overlay still covers
+          // the itempresenter during the review step, so the visual flow is unchanged.
           if(window._pbRetaking){
-            try{var d=JSON.parse(e.data);if(d.target==='finished')return;}catch(x){}
+            try{
+              var d=JSON.parse(e.data);
+              if(d.target==='finished')return;
+            }catch(x){}
           }
           // Suppress 'present' for video/boomerang jobs — Vue navigates to itempresenter which crashes for video
           try{
@@ -734,7 +785,7 @@ _TUTORIAL_SCRIPT = """<script>
   var _tof=(typeof window.fetch==='function')?window.fetch:null;
 
   var _tutRe=/\/api\/actions\/(\w+)\/0(\?.*)?$/;
-  var _needsPicker=['image','collage','multiangle'];
+  var _needsPicker=['image','collage','multiangle','superzoom'];
   var _tutOpen=false;
   var _tutFeatures=[];
   var _tutUi={};
@@ -754,6 +805,11 @@ _TUTORIAL_SCRIPT = """<script>
       {title:'Pilih Layout',text:'Pilih komposisi multi-angle: tiap slot terhubung ke kamera berbeda.'},
       {title:'Capture Per Kamera',text:'Tiap angle diambil berurutan dari kamera yang berbeda.'},
       {title:'Foto Multi-Angle Siap',text:'Semua angle digabung jadi satu komposisi siap unduh.'}
+    ],
+    superzoom:[
+      {title:'Kamera Wide',text:'Pertama, kamera wide mengambil foto pemandangan penuh.'},
+      {title:'Kamera Tele',text:'Kemudian, kamera tele mengambil close-up subjek yang sama.'},
+      {title:'Super Zoom Siap',text:'Kedua foto digabung jadi video dengan efek zoom-in sinematik.'}
     ],
     animation:[
       {title:'Berekspresi Berbeda',text:'Ganti ekspresi atau pose setiap jepret agar animasi hidup.'},
@@ -797,8 +853,8 @@ _TUTORIAL_SCRIPT = """<script>
   function _getTutData(act){
     var f=_featureForAction(act);
     var steps=_tutSteps[act]||_defSteps;
-    var icon=({image:'📷',collage:'🗂️',animation:'🎞️',video:'🎬',flipbook:'📖',multicamera:'👁️',multiangle:'📸',livemode:'📹'})[act]||'📷';
-    var title=({image:'Foto',collage:'Kolase',animation:'Animasi',video:'Boomerang',flipbook:'Flipbook',multicamera:'Wigglegram',multiangle:'Multi-Angle',livemode:'Live Video'})[act]||act;
+    var icon=({image:'📷',collage:'🗂️',animation:'🎞️',video:'🎬',flipbook:'📖',multicamera:'👁️',multiangle:'📸',livemode:'📹',superzoom:'🔭'})[act]||'📷';
+    var title=({image:'Foto',collage:'Kolase',animation:'Animasi',video:'Boomerang',flipbook:'Flipbook',multicamera:'Wigglegram',multiangle:'Multi-Angle',livemode:'Live Video',superzoom:'Super Zoom'})[act]||act;
     var sub='',mediaSrc='';
     var iconKey='action_icon_'+act,labelKey='action_label_'+act,mediaKey=act+'_learn_media';
     if(_tutUi[iconKey])icon=_tutUi[iconKey];
@@ -1238,6 +1294,81 @@ _RESULT_THUMBS_SCRIPT = """<script>
   var _liveLoadingWrap=null;  // spinner placeholder while livemode video renders
   var _retakeAction=null;     // set when user clicks Retake — kept set until new job counting starts
 
+  // ── Approval auto-skip countdown bar (shown during approval state) ──
+  var _progEl=null,_progFill=null,_progLabel=null,_progDot=null;
+  var _approvT=null;       // setInterval handle
+  var _approvStartMs=0;    // wall-clock start
+  var _approvDurMs=0;      // total timeout in ms
+
+  function _ensureProgEl(){
+    if(_progEl)return;
+    if(!document.getElementById('_pb_prog_style')){
+      var st=document.createElement('style');
+      st.id='_pb_prog_style';
+      st.textContent='@keyframes _pb_fadein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}';
+      document.head.appendChild(st);
+    }
+    var wrap=document.createElement('div');
+    wrap.id='_pb_prog_wrap';
+    wrap.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483647;'
+      +'display:none;flex-direction:column;align-items:center;pointer-events:none;'
+      +'animation:_pb_fadein 0.2s ease;';
+    // Slim top bar that depletes
+    var track=document.createElement('div');
+    track.style.cssText='width:100%;height:4px;background:rgba(255,255,255,0.08);overflow:hidden;';
+    _progFill=document.createElement('div');
+    _progFill.style.cssText='height:100%;width:100%;background:#22c55e;'
+      +'transition:width 0.1s linear,background-color 0.4s ease;';
+    track.appendChild(_progFill);
+    wrap.appendChild(track);
+    // Status badge with countdown text
+    var badge=document.createElement('div');
+    badge.style.cssText='margin-top:8px;display:flex;align-items:center;gap:8px;'
+      +'background:rgba(13,13,26,0.92);backdrop-filter:blur(8px);'
+      +'border:1px solid rgba(34,197,94,0.4);border-radius:100px;'
+      +'padding:6px 16px 6px 12px;font-family:sans-serif;font-size:13px;font-weight:700;color:#fff;'
+      +'box-shadow:0 4px 20px rgba(0,0,0,0.5);';
+    _progDot=document.createElement('div');
+    _progDot.style.cssText='width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0;'
+      +'animation:_lm_pulse 1s ease-in-out infinite;transition:background-color 0.4s ease;';
+    _progLabel=document.createElement('span');
+    badge.appendChild(_progDot);badge.appendChild(_progLabel);
+    wrap.appendChild(badge);
+    document.body.appendChild(wrap);
+    _progEl=wrap;
+  }
+
+  function _stopApprovalCountdown(){
+    if(_approvT){clearInterval(_approvT);_approvT=null;}
+    if(_progEl)_progEl.style.display='none';
+  }
+
+  function _startApprovalCountdown(seconds){
+    _ensureProgEl();
+    _stopApprovalCountdown();
+    _approvDurMs=Math.max(500,seconds*1000);
+    _approvStartMs=Date.now();
+    _progEl.style.display='flex';
+    _progFill.style.width='100%';
+    _progFill.style.background='#22c55e';
+    _progDot.style.background='#22c55e';
+    _progLabel.textContent='Auto-lanjut dalam '+seconds.toFixed(1)+' detik';
+    _approvT=setInterval(function(){
+      var elapsed=Date.now()-_approvStartMs;
+      var remaining=Math.max(0,_approvDurMs-elapsed);
+      var pct=(remaining/_approvDurMs)*100;
+      _progFill.style.width=pct+'%';
+      var color=pct>50?'#22c55e':(pct>20?'#eab308':'#ef4444');
+      _progFill.style.background=color;
+      _progDot.style.background=color;
+      _progLabel.textContent='Auto-lanjut dalam '+(remaining/1000).toFixed(1)+' detik';
+      if(remaining<=0){
+        clearInterval(_approvT);_approvT=null;
+        _progLabel.textContent='Lanjut...';
+      }
+    },80);
+  }
+
   // Inject spinner keyframes once
   (function(){
     if(document.getElementById('_lm_spin_style'))return;
@@ -1466,47 +1597,30 @@ _RESULT_THUMBS_SCRIPT = """<script>
     if(document.getElementById('__pb_review__'))return;
     _hidePrintPreview();
 
-    var slotItemIds=jobmodel&&jobmodel.slot_item_ids||[];
-    var isRetake=slotItemIds.length>0;
-
-    // Reconstruct full ordered photo list.
-    // For retake: interleave kept photos (from slotItemIds) with new captures (type=image).
-    var newCaptures=items.filter(function(it){return it.type==='image';});
-    var photoItems;
-    if(isRetake){
-      photoItems=[];
-      var ni=0;
-      slotItemIds.forEach(function(keptId){
-        if(keptId){
-          photoItems.push({id:keptId,type:'image',ext:'jpg'});
-        }else if(ni<newCaptures.length){
-          photoItems.push(newCaptures[ni++]);
-        }
-      });
-      if(!photoItems.length)photoItems=newCaptures;
-    }else{
-      photoItems=newCaptures;
-      if(!photoItems.length)photoItems=items.slice(0,1);
-    }
+    // Backend returns result_items with all phase1 images in slot order (kept + new for retake).
+    // Simply filter by type='image' — order is already correct for both normal and retake jobs.
+    var photoItems=items.filter(function(it){return it.type==='image';});
+    if(!photoItems.length)photoItems=items.slice(0,1);
 
     // Extract layout config
     var cfg=jobmodel&&jobmodel.configuration_set&&jobmodel.configuration_set.processing;
     var typ=jobmodel&&jobmodel.typ;
     var cw=1920,ch=1280,slots=[],frameUrl=null,bgColor=null,bgImgUrl=null;
     if(cfg){
-      if(typ==='collage'){
+      // multiangle reuses CollageConfigurationSet, so it has merge_definition + canvas_* fields
+      if(typ==='collage'||typ==='multiangle'){
         cw=cfg.canvas_width||1920; ch=cfg.canvas_height||1280;
         frameUrl=cfg.canvas_img_front_enable?_toUrl(cfg.canvas_img_front_file):null;
         bgColor=cfg.canvas_fill_background_enable?cfg.canvas_fill_background_color:null;
         bgImgUrl=cfg.canvas_img_background_enable?_toUrl(cfg.canvas_img_background_file):null;
-        // Retake: include ALL photo slots so kept+new are shown in layout
-        if(isRetake){
-          slots=(cfg.merge_definition||[]).filter(function(s){return s.slot_type!=='qr';});
-        }else{
-          slots=(cfg.merge_definition||[]).filter(function(s){
-            return!s.predefined_image&&s.slot_type!=='qr';
-          });
-        }
+        // For partial retake, kept slots have predefined_image set (path to kept photo) — must
+        // still be rendered in the layout. Detect retake via slot_item_ids: when present, include
+        // ALL photo slots so kept + new align with photoItems order.
+        var isRetake=(jobmodel.slot_item_ids||[]).length>0;
+        slots=(cfg.merge_definition||[]).filter(function(s){
+          if(s.slot_type==='qr')return false;
+          return isRetake?true:!s.predefined_image;
+        });
       } else {
         frameUrl=cfg.img_frame_enable?_toUrl(cfg.img_frame_file):null;
       }
@@ -1668,16 +1782,19 @@ _RESULT_THUMBS_SCRIPT = """<script>
     btnR.addEventListener('mouseout',function(){btnR.style.background='transparent';});
     btnR.addEventListener('click',function(){
       page.remove();
-      window._pbRetaking=true; // tells EventSource proxy to suppress 'finished' from Vue
+      window._pbRetaking=true;
       var actionInfo=window._pbLastAction||{type:typ||'image',idx:0};
-      if(photoItems.length>1&&typ==='collage'){
-        // Partial retake: only recapture the selected slot
+      if(photoItems.length>1&&(typ==='collage'||typ==='multiangle')){
+        // Partial retake: only recapture the selected slot.
+        // Keep _pbPartialRetaking=true through the entire retake flow so Vue stays suppressed
+        // (counting/capture/completed/present) and doesn't navigate to its own live view.
+        window._pbPartialRetaking=true;
         var keptIds=photoItems.map(function(item,i){return i===selIdx?null:item.id;});
         fetch('/api/processing/retake-slot',{
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({action_index:actionInfo.idx,action_type:actionInfo.type||'collage',slot_index:selIdx,kept_item_ids:keptIds})
-        }).catch(function(){window._pbRetaking=false;});
+          body:JSON.stringify({action_index:actionInfo.idx,action_type:actionInfo.type||typ||'collage',slot_index:selIdx,kept_item_ids:keptIds})
+        }).catch(function(){window._pbRetaking=false;window._pbPartialRetaking=false;});
       } else {
         // Single photo: abort + restart full job
         _retakeAction=actionInfo;
@@ -1693,6 +1810,9 @@ _RESULT_THUMBS_SCRIPT = """<script>
     btnC.addEventListener('mouseout',function(){btnC.style.opacity='1';});
     btnC.addEventListener('click',function(){
       page.remove();_showStrip(items);
+      // Release retake suppression so Vue receives 'finished' and navigates to item presenter
+      window._pbRetaking=false;
+      window._pbPartialRetaking=false;
       fetch('/api/processing/next').catch(function(){});
     });
     ftr.appendChild(btnR);ftr.appendChild(btnC);
@@ -1952,6 +2072,31 @@ _RESULT_THUMBS_SCRIPT = """<script>
       var items=d&&d.jobmodel&&d.jobmodel.result_items;
       var jobTyp=d.jobmodel&&d.jobmodel.typ;
       var isAutoVideo=(jobTyp==='video');
+      // ── Approval auto-skip countdown ────────────────────────────
+      if(!isAutoVideo){
+        if(d.target==='approval'){
+          window._pbCaptureActive=true;
+          var _to=15;
+          try{_to=(d.jobmodel.configuration_set&&d.jobmodel.configuration_set.jobcontrol&&d.jobmodel.configuration_set.jobcontrol.approve_autoconfirm_timeout)||15;}catch(e){}
+          _startApprovalCountdown(_to);
+        } else if(d.target==='counting'||d.target==='capture'||d.target==='completed'){
+          window._pbCaptureActive=true;
+          _stopApprovalCountdown();
+        } else if(d.target==='present'||d.target==='finished'){
+          window._pbCaptureActive=false;
+          _stopApprovalCountdown();
+        }
+        // Remove AI/Multi-Angle/Superzoom buttons during capture flow (covers approval where hash stays #/)
+        if(window._pbCaptureActive){
+          var aiBtn=document.getElementById('_pb_ai_action_btn');
+          if(aiBtn&&aiBtn.parentNode)aiBtn.parentNode.removeChild(aiBtn);
+          var maBtn=document.getElementById('_pb_multiangle_action_btn');
+          if(maBtn&&maBtn.parentNode)maBtn.parentNode.removeChild(maBtn);
+          var szBtn=document.getElementById('_pb_superzoom_action_btn');
+          if(szBtn&&szBtn.parentNode)szBtn.parentNode.removeChild(szBtn);
+        }
+      }
+      // ── End approval countdown ──────────────────────────────────
       if(d.target==='present'&&items&&items.length&&!isAutoVideo){
         // Show review overlay — backend is paused waiting for continue/abort
         _showReview(items,d.jobmodel);
@@ -1994,11 +2139,11 @@ _RESULT_THUMBS_SCRIPT = """<script>
         _updatePrintPreviewSlot(allUuids,allSlotIds);
       } else if(d.target==='counting'){
         if(!isAutoVideo){
-          // New job starting — retake flow complete, Vue can navigate again
           _retakeAction=null;
-          window._pbRetaking=false;
+          // For partial retake keep _pbRetaking=true — Vue stays suppressed until user clicks Lanjutkan.
+          // For full retake (abort+restart), release so Vue can handle the new capture flow.
+          if(!window._pbPartialRetaking) window._pbRetaking=false;
           if(_strip){_strip.remove();_strip=null;}
-          // _showPrintPreview handles both first-time creation and per-slot updates
           _showPrintPreview(d.jobmodel);
         }
       }
@@ -2391,13 +2536,13 @@ def index(request: Request):
     if appconfig.misc.event_mode:
         html = _SPA_INDEX.read_text(encoding="utf-8")
         event_script = _make_event_mode_script(appconfig.misc.event_mode_return_delay_seconds, appconfig.misc.event_mode_idle_timeout_seconds)
-        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + event_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
+        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + event_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SUPERZOOM_BUTTON_SCRIPT + _AR_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
         return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
     # If session paywall is not active, serve SPA directly with QR button injected
     if not (appconfig.xendit.enabled and appconfig.xendit.session_payment_enabled):
         html = _SPA_INDEX.read_text(encoding="utf-8")
-        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
+        html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SUPERZOOM_BUTTON_SCRIPT + _AR_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + _TOOLS_QUICKLINKS_SCRIPT + "</body>", 1)
         return HTMLResponse(content=html, headers={"Cache-Control": "no-cache"})
 
     session_token = request.cookies.get("pb_session", "")
@@ -2486,9 +2631,18 @@ _AI_BUTTON_SCRIPT = """<script>
     return btn;
   }
 
+  function _canShow(){
+    // Block during capture flow (counting/capture/approval/completed/present — set by _RESULT_THUMBS_SCRIPT)
+    if(window._pbCaptureActive) return false;
+    var h = location.hash || '';
+    if(/itempresenter|gallery|standalone/.test(h)) return false;
+    return true;
+  }
+
   /* ── Inject button — checks DOM each time so Vue re-renders are handled ── */
   function _inject(cfg){
     if(cfg) _uiCfg = (cfg.uisettings) || {};
+    if(!_canShow()) return;
     var ui = _uiCfg || {};
     if(ui.show_action_ai === false) return;
     var container = document.querySelector('.action-buttons');
@@ -2583,7 +2737,7 @@ _AI_BUTTON_SCRIPT = """<script>
       _inject(cfg);
       // MutationObserver — re-inject after every Vue DOM update (route change, abort, retake)
       var obs = new MutationObserver(function(){
-        if(document.querySelector('.action-buttons') && !document.getElementById('_pb_ai_action_btn')){
+        if(_canShow() && document.querySelector('.action-buttons') && !document.getElementById('_pb_ai_action_btn')){
           _inject(null);
         }
       });
@@ -2633,9 +2787,17 @@ _MULTIANGLE_BUTTON_SCRIPT = """<script>
     return btn;
   }
 
+  function _canShow(){
+    if(window._pbCaptureActive) return false;
+    var h = location.hash || '';
+    if(/itempresenter|gallery|standalone/.test(h)) return false;
+    return true;
+  }
+
   /* ── Inject button — checks DOM each time so Vue re-renders are handled ── */
   function _inject(cfg){
     if(cfg) _uiCfg = (cfg.uisettings) || {};
+    if(!_canShow()) return;
     var ui = _uiCfg || {};
     if(ui.show_action_multiangle === false) return;
     var container = document.querySelector('.action-buttons');
@@ -2650,7 +2812,7 @@ _MULTIANGLE_BUTTON_SCRIPT = """<script>
       _inject(cfg);
       // MutationObserver — re-inject after every Vue DOM update (route change, abort, retake)
       var obs = new MutationObserver(function(){
-        if(document.querySelector('.action-buttons') && !document.getElementById('_pb_multiangle_action_btn')){
+        if(_canShow() && document.querySelector('.action-buttons') && !document.getElementById('_pb_multiangle_action_btn')){
           _inject(null);
         }
       });
@@ -2660,6 +2822,184 @@ _MULTIANGLE_BUTTON_SCRIPT = """<script>
 
   if(document.body) _init();
   else document.addEventListener('DOMContentLoaded',_init);
+})();
+</script>"""
+
+_SUPERZOOM_BUTTON_SCRIPT = """<script>
+/* Superzoom action button — injected into Vue SPA home action-buttons row.
+   Tapping triggers /api/actions/superzoom/0 directly (single-config, no layout picker). */
+(function(){
+  var _uiCfg = null;
+
+  function _loadCfg(cb){
+    fetch('/api/config').then(function(r){return r.json();}).then(cb).catch(function(){});
+  }
+
+  function _buildBtn(){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = '_pb_superzoom_action_btn';
+    btn.className = 'q-btn q-btn-item non-selectable no-outline q-btn--rounded q-btn--actionable q-focusable q-hoverable no-caps action-button col-auto glass-effect bg-primary';
+    btn.style.cssText = 'background:color-mix(in srgb,#8b5cf6 40%,transparent)!important;';
+    btn.innerHTML =
+      '<span class="q-focus-helper"></span>'
+      +'<span class="q-btn__content text-center col items-center q-anchor--skip justify-center row" style="flex-direction:column;gap:4px">'
+      +'<span style="font-size:5.5rem;line-height:1;display:block">\\uD83D\\uDD2D</span>'
+      +'<div style="font-size:1rem">Super Zoom</div>'
+      +'</span>';
+    btn.onclick = function(){
+      if (typeof window._pbFireAction === 'function') {
+        var r = new XMLHttpRequest();
+        r.open('GET', '/api/actions/superzoom/0');
+        r.send(null);
+      } else {
+        fetch('/api/actions/superzoom/0');
+      }
+    };
+    return btn;
+  }
+
+  function _canShow(){
+    if(window._pbCaptureActive) return false;
+    var h = location.hash || '';
+    if(/itempresenter|gallery|standalone/.test(h)) return false;
+    return true;
+  }
+
+  function _inject(cfg){
+    if(cfg) _uiCfg = (cfg.uisettings) || {};
+    if(!_canShow()) return;
+    var ui = _uiCfg || {};
+    if(ui.show_action_superzoom === false) return;
+    var container = document.querySelector('.action-buttons');
+    if(!container) return;
+    if(document.getElementById('_pb_superzoom_action_btn')) return;
+    container.appendChild(_buildBtn());
+  }
+
+  function _init(){
+    _loadCfg(function(cfg){
+      _inject(cfg);
+      var obs = new MutationObserver(function(){
+        if(_canShow() && document.querySelector('.action-buttons') && !document.getElementById('_pb_superzoom_action_btn')){
+          _inject(null);
+        }
+      });
+      obs.observe(document.body,{childList:true,subtree:true});
+    });
+  }
+
+  if(document.body) _init();
+  else document.addEventListener('DOMContentLoaded',_init);
+})();
+</script>"""
+
+_AR_BUTTON_SCRIPT = """<script>
+/* AR Experience button — appears after capture completes (thumbnail strip shown).
+   Watches for data-pb-item-id elements created by _RESULT_THUMBS_SCRIPT,
+   then shows a floating "✨ AR" button that opens a QR modal for /ar/{id}. */
+(function(){
+  var _lastId = null;
+  var _btn    = null;
+  var _modal  = null;
+
+  function _mkBtn(){
+    var b = document.createElement('button');
+    b.id = '_pb_ar_share_btn';
+    b.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);'
+      + 'z-index:2147483639;background:linear-gradient(135deg,#7c3aed,#ec4899);'
+      + 'color:#fff;border:none;border-radius:999px;padding:12px 22px;'
+      + 'font-size:14px;font-weight:700;cursor:pointer;'
+      + 'box-shadow:0 6px 24px rgba(124,58,237,0.5);'
+      + 'display:none;align-items:center;gap:8px;white-space:nowrap;'
+      + 'font-family:system-ui,sans-serif;pointer-events:auto;';
+    b.textContent = '\\u2728 AR Experience';
+    b.onclick = _openModal;
+    (document.documentElement || document.body).appendChild(b);
+    return b;
+  }
+
+  function _ensureBtn(){
+    if(!_btn || !_btn.isConnected) _btn = _mkBtn();
+    return _btn;
+  }
+
+  function _show(id){
+    _lastId = id;
+    _ensureBtn().style.display = 'flex';
+  }
+
+  function _hide(){
+    if(_btn) _btn.style.display = 'none';
+    if(_modal){ _modal.remove(); _modal = null; }
+  }
+
+  function _openModal(){
+    if(!_lastId) return;
+    if(_modal){ _modal.remove(); _modal = null; }
+
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.85);'
+      + 'display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;';
+    ov.onclick = function(e){ if(e.target === ov){ ov.remove(); _modal = null; } };
+
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#16162a;border:1px solid rgba(255,255,255,0.1);'
+      + 'border-radius:20px;padding:28px 24px;max-width:340px;width:100%;'
+      + 'text-align:center;color:#fff;';
+
+    var arUrl = window.location.origin + '/ar/' + _lastId;
+
+    box.innerHTML =
+      '<h3 style="font-size:18px;font-weight:800;margin:0 0 6px 0;">\\u2728 AR Experience</h3>'
+      + '<p style="font-size:12px;color:rgba(255,255,255,0.5);margin:0 0 16px 0;line-height:1.5;">'
+      + 'Scan QR dengan HP untuk melihat foto hidup + download video!</p>'
+      + '<div style="background:#fff;padding:12px;border-radius:14px;display:inline-block;margin-bottom:16px;">'
+      + '<img src="/api/ar/' + _lastId + '/qr.png" '
+      + 'style="display:block;width:200px;height:200px;" alt="AR QR Code"></div>'
+      + '<div style="margin-bottom:16px;">'
+      + '<a href="' + arUrl + '" target="_blank" '
+      + 'style="color:#a78bfa;font-size:12px;text-decoration:none;'
+      + 'border-bottom:1px solid rgba(167,139,250,0.4);">'
+      + 'Buka langsung \\u2197</a></div>'
+      + '<button id="_pb_ar_close_btn" '
+      + 'style="width:100%;padding:11px;border:1px solid rgba(255,255,255,0.1);'
+      + 'border-radius:12px;background:rgba(255,255,255,0.05);'
+      + 'color:rgba(255,255,255,0.6);font-size:14px;cursor:pointer;">Tutup</button>';
+
+    ov.appendChild(box);
+    (document.documentElement || document.body).appendChild(ov);
+    _modal = ov;
+    box.querySelector('#_pb_ar_close_btn').onclick = function(){ ov.remove(); _modal = null; };
+  }
+
+  // Watch for strip thumbnail items (data-pb-item-id set by _RESULT_THUMBS_SCRIPT)
+  var _obs = new MutationObserver(function(muts){
+    for(var i = 0; i < muts.length; i++){
+      var added = muts[i].addedNodes;
+      for(var j = 0; j < added.length; j++){
+        var n = added[j];
+        if(n.nodeType !== 1) continue;
+        var id = n.getAttribute && n.getAttribute('data-pb-item-id');
+        if(!id){
+          var f = n.querySelector && n.querySelector('[data-pb-item-id]');
+          if(f) id = f.getAttribute('data-pb-item-id');
+        }
+        if(id){ _show(id); return; }
+      }
+    }
+  });
+
+  function _init(){
+    _obs.observe(document.body, {childList: true, subtree: true});
+    // Hide when a new capture starts (_pbCaptureActive set by _RESULT_THUMBS_SCRIPT)
+    setInterval(function(){
+      if(window._pbCaptureActive) _hide();
+    }, 600);
+  }
+
+  if(document.body) _init();
+  else document.addEventListener('DOMContentLoaded', _init);
 })();
 </script>"""
 
@@ -2878,6 +3218,7 @@ _TOOLS_QUICKLINKS_SCRIPT = """<script>
     {label:'🖨️ Printer Setup',   href:'/printer-setup'},
     {label:'📷 Camera Settings', href:'/camera-settings'},
     {label:'⚙️ Processing',      href:'/processing-settings'},
+    {label:'🔭 Super Zoom',       href:'/superzoom-settings'},
     {label:'🖼️ Gallery (Admin)', href:'/gallery?admin=1'},
     {label:'🌐 Online Gallery',  href:'/online-gallery'},
     {label:'🔐 Admin',           href:'/admin'},
@@ -3055,6 +3396,39 @@ def processing_settings():
     return FileResponse(path=_PROCESSING_SETTINGS_INDEX, headers={"Cache-Control": "no-store"})
 
 
+@static_router.get("/superzoom-settings")
+def superzoom_settings_page():
+    """Superzoom settings — visual drag config for wide/tele zoom region."""
+    return FileResponse(path=_SUPERZOOM_SETTINGS_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/superzoom-booth")
+def superzoom_booth_page():
+    """Superzoom booth — simple operator UI to trigger capture, view MP4, and share."""
+    return FileResponse(path=_SUPERZOOM_BOOTH_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/ar/{item_id}")
+def ar_experience_page(item_id: UUID, request: Request):
+    """AR living-print experience — scan print QR to see the photo come alive."""
+    # item_id is validated as UUID by FastAPI (invalid → 422), so its str form is safe to
+    # splice. The Host header is attacker-controllable, so escape it before it lands in HTML.
+    safe_host = html_lib.escape(request.headers.get("host", "localhost"), quote=True)
+    html = _AR_EXPERIENCE_INDEX.read_text(encoding="utf-8")
+    html = html.replace("__ITEM_ID__", str(item_id)).replace("__HOST__", safe_host)
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/ar-assets/jsqr.min.js")
+def ar_jsqr_lib():
+    """jsQR bundled locally so AR works when the visitor's phone has no internet."""
+    return FileResponse(
+        path=_AR_EXPERIENCE_INDEX.parent / "jsQR.min.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "max-age=86400"},
+    )
+
+
 @static_router.get("/group-manager")
 def group_manager():
     """Frame group / category management UI."""
@@ -3077,6 +3451,12 @@ def event_mode_page():
 def analytics_page():
     """Analytics dashboard — revenue, popular frames, capture stats."""
     return FileResponse(path=_ANALYTICS_INDEX, headers={"Cache-Control": "no-store"})
+
+
+@static_router.get("/filter-lab")
+def filter_lab_page():
+    """Filter Lab — interactive B&W filter testing (bitmap, halftone, ASCII dither)."""
+    return FileResponse(path=_FILTER_LAB_INDEX, headers={"Cache-Control": "no-store"})
 
 
 @static_router.get("/gate")
@@ -3480,5 +3860,5 @@ def _serve_spa_with_timer(remaining_seconds: int) -> HTMLResponse:
         _print_pay_script = _make_print_payment_script(appconfig.xendit.print_price_per_copy, 1, appconfig.xendit.dev_bypass_payment)
     else:
         _print_pay_script = _make_print_confirm_script(1)
-    html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + timer_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + "</body>", 1)
+    html = html.replace("</body>", _ITEMPRESENTER_CSS + _FRAME_SELECTOR_SCRIPT + _TUTORIAL_SCRIPT + timer_script + _QR_BUTTON_SCRIPT + _RESULT_THUMBS_SCRIPT + _print_pay_script + _AI_BUTTON_SCRIPT + _MULTIANGLE_BUTTON_SCRIPT + _SUPERZOOM_BUTTON_SCRIPT + _AR_BUTTON_SCRIPT + _SESSION_SHARE_SCRIPT + "</body>", 1)
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})

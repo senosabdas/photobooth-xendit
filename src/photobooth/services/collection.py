@@ -89,6 +89,16 @@ class Database:
                 ).all()
             )
 
+    def list_items_by_job(self, job_identifier: UUID) -> list[Mediaitem]:
+        """Return all items that belong to a single job (one frame selection): main collage/animation/video,
+        its phase1 captures, the auto-GIF (if generated), and the live-photo video(s) recorded during it."""
+        with Session(engine) as session:
+            return list(
+                session.scalars(
+                    select(Mediaitem).where(Mediaitem.job_identifier == job_identifier).order_by(Mediaitem.created_at.asc())
+                ).all()
+            )
+
     def get_item(self, item_id: UUID) -> Mediaitem:
         try:
             with Session(engine) as session:
@@ -385,6 +395,9 @@ class MediacollectionService(BaseService):
 
     def list_items_by_session(self, session_token: str) -> list[Mediaitem]:
         return self.db.list_items_by_session(session_token)
+
+    def list_items_by_job(self, job_identifier: UUID) -> list[Mediaitem]:
+        return self.db.list_items_by_job(job_identifier)
 
     def cleanup_inactive_sessions(self, active_tokens: set[str]) -> int:
         """Delete all mediaitems whose session_token is set but not in active_tokens.

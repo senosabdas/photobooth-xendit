@@ -28,6 +28,21 @@ class GroupR2(BaseModel):
         default=False,
         description="Embed the download QR code onto the processed photo before printing.",
     )
+    qr_link_target: Literal["single", "session_zip", "ar_experience"] = Field(
+        default="single",
+        description=(
+            "What the QR code links to: 'single' = the single processed file (direct download), "
+            "'session_zip' = ZIP of all items from the session (frame, video, gif, original photos), "
+            "'ar_experience' = AR live-photo page where the printed photo comes alive via camera overlay."
+        ),
+    )
+    ar_experience_base_url: str = Field(
+        default="",
+        description=(
+            "Base URL for the AR experience page, e.g. 'https://photobooth.example.com'. "
+            "Only used when qr_link_target is 'ar_experience'. No trailing slash."
+        ),
+    )
     qr_overlay_position: Literal["bottom_right", "bottom_left", "top_right", "top_left"] = Field(
         default="bottom_right",
         description="Corner where the QR code overlay is placed.",

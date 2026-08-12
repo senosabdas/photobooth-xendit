@@ -166,7 +166,7 @@ def test_capture() -> dict:
 
     # Trigger capture
     try:
-        r = requests.get(f"{base_url}/?slc=capturenoaf&param1=&param2=", timeout=15)
+        r = requests.get(f"{base_url}/?slc=capturenoaf&param1=&param2=", timeout=45)
         r.raise_for_status()
         response_text = r.text.strip()
     except Exception as exc:

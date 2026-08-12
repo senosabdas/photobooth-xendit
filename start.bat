@@ -28,22 +28,9 @@ echo [INFO] Checking port 8000...
 powershell -Command "$c = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue; if ($c -and $c.OwningProcess) { Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }"
 echo [INFO] Port 8000 cleared.
 
-:: Launch digiCamControl if installed and not already running
-set "DCC_EXE=C:\Program Files (x86)\digiCamControl\CameraControl.exe"
-if exist "%DCC_EXE%" (
-    tasklist /FI "IMAGENAME eq CameraControl.exe" 2>nul | find /I "CameraControl.exe" >nul
-    if %errorlevel% neq 0 (
-        echo [INFO] Starting digiCamControl minimized...
-        start /min "" "%DCC_EXE%"
-        :: Wait 5 seconds for digiCamControl to initialize and start web server
-        timeout /t 5 /nobreak >nul
-        echo [INFO] digiCamControl started.
-    ) else (
-        echo [INFO] digiCamControl already running.
-    )
-) else (
-    echo [INFO] digiCamControl not found at default path, skipping.
-)
+:: digiCamControl is no longer launched here. The app launches it automatically
+:: when the selected camera backend is Digicamcontrol (see Camera Settings),
+:: and closes it when the backend is Canon EDSDK (it would block the SDK).
 
 :: Start the app
 echo [INFO] Starting Photobooth App on http://localhost:8000

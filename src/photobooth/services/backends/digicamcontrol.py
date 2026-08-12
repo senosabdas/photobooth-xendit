@@ -1,5 +1,6 @@
 import logging
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.parse
@@ -140,6 +141,13 @@ class DigicamcontrolBackend(AbstractBackend):
                 session.get(self._url("/?CMD=LiveView_NoProcess"), timeout=2)
             except requests.RequestException as exc:
                 logger.debug(f"could not send LiveView_NoProcess: {exc}")
+            # Enforce transfer mode now that we know dCC is reachable.
+            try:
+                transfer_param = urllib.parse.quote(self._config.transfer_mode, safe="")
+                r = session.get(self._url(f"/?slc=set&param1=transfer&param2={transfer_param}"), timeout=5)
+                logger.info(f"transfer mode enforced to '{self._config.transfer_mode}': {r.text.strip()!r}")
+            except Exception as exc:
+                logger.warning(f"could not enforce transfer mode: {exc}")
         except Exception as exc:
             logger.exception(exc)
             logger.error("fail set preview mode! no power? no connection?")
@@ -148,8 +156,60 @@ class DigicamcontrolBackend(AbstractBackend):
 
         self._enabled_liveview = True
 
+    def _ensure_dcc_running(self):
+        """Launch CameraControl.exe if the digiCamControl web server is not reachable.
+
+        Only acts when auto_launch_app is enabled, the platform is Windows, and
+        base_url points at this machine — a remote digiCamControl cannot be launched
+        from here. Waits until the web server responds (max ~30s) so run_service
+        does not immediately fail its first requests.
+        """
+        if not self._config.auto_launch_app or not self._config.app_exe_path or sys.platform != "win32":
+            return
+
+        host = urllib.parse.urlparse(self._config.base_url).hostname
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            return
+
+        try:
+            requests.get(f"{self._config.base_url}/session.json", timeout=2)
+            return  # already up
+        except requests.RequestException:
+            pass
+
+        exe = Path(self._config.app_exe_path)
+        if not exe.exists():
+            logger.warning(f"digiCamControl auto-launch skipped: {exe} not found")
+            return
+
+        # If the process exists but the web server is not up yet, it is probably
+        # still starting — skip launching a second instance and just wait below.
+        tl = subprocess.run(
+            ["tasklist", "/FI", f"IMAGENAME eq {exe.name}"],
+            capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if exe.name.lower() not in tl.stdout.lower():
+            logger.info(f"launching digiCamControl: {exe}")
+            # 'start /min' via cmd — same as the old start.bat; STARTF_USESHOWWINDOW
+            # is not reliably honored by WinForms apps.
+            subprocess.Popen(
+                f'start "" /min "{exe}"',
+                shell=True, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                requests.get(f"{self._config.base_url}/session.json", timeout=2)
+                logger.info("digiCamControl web server is up")
+                return
+            except requests.RequestException:
+                time.sleep(1)
+        logger.warning("digiCamControl did not become reachable within 30s — backend will keep retrying")
+
     def setup_resource(self):
         self._enabled_liveview: bool = False
+        self._ensure_dcc_running()
 
     def teardown_resource(self):
         # when stopping the backend also stop the livestream by following command.
@@ -163,6 +223,16 @@ class DigicamcontrolBackend(AbstractBackend):
         self._on_configure_optimized_for_idle()
 
         session = requests.Session()
+
+        # Try to enforce transfer mode immediately. If dCC isn't running yet this will fail silently —
+        # _enable_liveview() will enforce it again once the connection is confirmed working.
+        try:
+            transfer_param = urllib.parse.quote(self._config.transfer_mode, safe="")
+            r = session.get(self._url(f"/?slc=set&param1=transfer&param2={transfer_param}"), timeout=5)
+            logger.info(f"transfer mode enforced to '{self._config.transfer_mode}': {r.text.strip()!r}")
+        except Exception as exc:
+            logger.debug(f"transfer mode not set at startup (dCC not running yet?): {exc}")
+
         preview_failcounter = 0
 
         while not self._stop_event.is_set():  # repeat until stopped
@@ -208,10 +278,13 @@ class DigicamcontrolBackend(AbstractBackend):
                     except Exception as exc:
                         logger.warning(f"could not read session.json snapshot: {exc}")
 
-                    # Trigger capture via web API
+                    # Trigger capture via web API.
+                    # Use capture_timeout_s as the request timeout — some cameras/transfer
+                    # modes cause digiCamControl to hold the HTTP response until transfer
+                    # starts, which can exceed the old hardcoded 10 s limit.
                     cmd_name = "capturenoaf" if self._config.no_af_capture else "capture"
                     logger.info(f"triggering capture via web API ({cmd_name})")
-                    r = session.get(self._url(f"/?slc={cmd_name}&param1=&param2="), timeout=10)
+                    r = session.get(self._url(f"/?slc={cmd_name}&param1=&param2="), timeout=self._config.capture_timeout_s)
                     r.raise_for_status()
                     capture_response = r.text.strip()
                     logger.info(f"capture response: {capture_response!r}")

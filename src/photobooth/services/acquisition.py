@@ -62,8 +62,14 @@ class AcquisitionService(BaseService):
 
         logger.info(f"loaded backends: {[f'{index}:{name}' for index, name in enumerate(self._backends)]}")
 
+        # Start each backend independently — one broken backend (e.g. webcam with
+        # empty device_identifier) shouldn't take down the others. Errors are
+        # surfaced via /api/admin/camera/test-capture when the UI probes it.
         for backend in self._backends:
-            backend.start()
+            try:
+                backend.start()
+            except Exception as exc:
+                logger.error(f"failed to start backend {backend}: {exc}")
 
         super().started()
 
@@ -195,6 +201,44 @@ class AcquisitionService(BaseService):
             return backend.wait_for_still_file(appconfig.backends.retry_capture)
         except Exception as exc:
             raise exc
+        finally:
+            pluggy_pm.hook.acq_after_shot()
+
+    def wait_for_still_files_simultaneous(self, backend_indices: list[int]) -> list[Path]:
+        """Fire all listed backend indices at the same time via threads. Returns files in the same order as indices.
+        One before/after_shot hook pair wraps the entire operation."""
+        import concurrent.futures
+
+        # Resolve backends up front and fail loudly on misconfiguration. Silently routing an
+        # out-of-range index to the shared stills backend risks two threads capturing from the
+        # same single-consumer backend at once, which contends/deadlocks or returns a stale frame.
+        backends = []
+        for idx in backend_indices:
+            try:
+                backends.append(self._backends[idx])
+            except IndexError as exc:
+                raise ValueError(
+                    f"simultaneous capture: backend index {idx} out of range "
+                    f"(have {len(self._backends)} backend(s)) — check camera_slot_per_capture config"
+                ) from exc
+
+        # Concurrent capture from the same backend object is unsafe for single-consumer still
+        # backends, so reject duplicate targets (e.g. camera_slot_per_capture=[0, 0]) rather than deadlock.
+        if len({id(b) for b in backends}) != len(backends):
+            raise ValueError(
+                f"simultaneous capture: duplicate backend in {backend_indices} — "
+                "each capture slot must map to a distinct camera backend"
+            )
+
+        pluggy_pm.hook.acq_before_shot()
+        pluggy_pm.hook.acq_before_get_still()
+
+        def _capture(backend) -> Path:
+            return backend.wait_for_still_file(appconfig.backends.retry_capture)
+
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(backends)) as pool:
+                return list(pool.map(_capture, backends))
         finally:
             pluggy_pm.hook.acq_after_shot()
 

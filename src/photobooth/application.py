@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .container import container
 from .routers import api, api_admin
+from .routers.api.ar import ar_router
 from .routers.api.booth import booth_router
 from .routers.api.voucher import voucher_router
 from .routers.api.r2 import r2_router
@@ -25,6 +26,7 @@ from .routers.media import media_router
 from .routers.payment import payment_router
 from .routers.static import static_router
 from .routers.userdata import userdata_router
+from .services import niimbot_keepalive
 from .services.sse import sse_service
 
 logger = logging.getLogger(f"{__name__}")
@@ -70,9 +72,13 @@ async def lifespan(_: FastAPI):
         signal.signal(signal.SIGINT, terminate_now)  # invoked when CTRL-C
         signal.signal(signal.SIGTERM, terminate_now)  # sent by systemd on stop
 
+    # Background task: keep Niimbot printer awake (prevent sleep/red-light)
+    niimbot_keepalive.start()
+
     # deliver app
     yield
     # Clean up
+    await niimbot_keepalive.stop()
 
 
 def _create_app() -> FastAPI:
@@ -104,6 +110,7 @@ def _create_app() -> FastAPI:
     )
     _app.include_router(api.router)
     _app.include_router(api_admin.router)
+    _app.include_router(ar_router)
     _app.include_router(booth_router)
     _app.include_router(voucher_router)
     _app.include_router(r2_router)

@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <title>Foto Hidup ✨</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    html,body{width:100%;min-height:100%;background:#0a0a14;font-family:'Segoe UI',system-ui,sans-serif;color:#fff;}
+
+    /* ── Topbar ── */
+    .topbar{
+      position:sticky;top:0;z-index:10;
+      background:rgba(10,10,20,0.95);backdrop-filter:blur(12px);
+      border-bottom:1px solid rgba(255,255,255,0.07);
+      padding:12px 16px;display:flex;align-items:center;gap:10px;
+    }
+    .topbar-title{font-size:15px;font-weight:600;flex:1;}
+    .topbar-badge{font-size:11px;background:rgba(124,58,237,0.25);color:rgba(167,139,250,0.9);
+      border:1px solid rgba(124,58,237,0.4);border-radius:20px;padding:3px 10px;}
+
+    /* ── Sections ── */
+    .section{padding:16px;}
+    .section-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;
+      color:rgba(255,255,255,0.4);margin-bottom:10px;}
+
+    /* ── Mockup ── */
+    .mockup-wrap{
+      background:#111;border-radius:8px;
+      display:flex;align-items:center;justify-content:center;
+      min-height:200px;position:relative;overflow:hidden;
+    }
+    #mockup-preview{max-width:100%;max-height:60vh;display:none;border-radius:6px;}
+    .mockup-loading{color:rgba(255,255,255,0.4);font-size:13px;position:absolute;}
+
+    /* ── Action buttons ── */
+    .action-btns{display:flex;gap:10px;flex-wrap:wrap;}
+    .btn-action{
+      flex:1;min-width:130px;padding:14px 16px;border-radius:14px;
+      font-size:14px;font-weight:700;cursor:pointer;border:none;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      text-decoration:none;transition:opacity .15s;
+    }
+    .btn-action:active{opacity:0.8;}
+    .btn-dl{background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.35);color:#4ade80;}
+    .btn-rec{background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;
+      box-shadow:0 4px 20px rgba(124,58,237,0.35);}
+    .btn-rec.recording{background:linear-gradient(135deg,#dc2626,#9f1239);}
+
+    /* ── Recording status bar ── */
+    #rec-bar{
+      display:none;align-items:center;gap:10px;
+      margin-top:12px;background:rgba(220,38,38,0.1);
+      border:1px solid rgba(220,38,38,0.3);border-radius:10px;padding:10px 14px;
+    }
+    .rec-dot{
+      width:10px;height:10px;border-radius:50%;background:#ef4444;flex-shrink:0;
+      animation:rec-pulse 1s ease-in-out infinite;
+    }
+    @keyframes rec-pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+    #rec-timer{font-size:14px;font-weight:700;font-family:monospace;color:#f87171;flex:1;}
+    .btn-stop-rec{padding:6px 14px;border:1px solid rgba(239,68,68,0.5);border-radius:8px;
+      background:rgba(239,68,68,0.15);color:#f87171;font-size:12px;font-weight:700;cursor:pointer;}
+
+    /* ── Camera section ── */
+    .cam-section{padding:0 16px 32px;}
+
+    #cam-off{display:flex;flex-direction:column;gap:10px;}
+    .btn-cam{
+      width:100%;background:linear-gradient(135deg,#7c3aed,#2563eb);
+      color:#fff;border:none;border-radius:14px;
+      padding:16px;font-size:16px;font-weight:600;cursor:pointer;
+      box-shadow:0 4px 20px rgba(124,58,237,0.35);
+    }
+    .btn-cam:active{opacity:0.85;}
+    .warn-box{
+      background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);
+      border-radius:10px;padding:10px 14px;color:rgba(251,191,36,0.85);
+      font-size:12px;line-height:1.7;display:none;
+    }
+    .warn-box code{background:rgba(0,0,0,0.35);padding:1px 5px;border-radius:4px;font-size:10px;}
+
+    /* Camera on: full-screen overlay */
+    #cam-on{
+      display:none;position:fixed;inset:0;z-index:100;background:#000;
+    }
+    #ar-canvas{display:block;width:100%;height:100%;}
+    #ar-hints{
+      position:absolute;inset:0;pointer-events:none;
+      display:flex;flex-direction:column;justify-content:flex-end;padding:10px;gap:6px;
+    }
+    #debug-bar{
+      background:rgba(0,0,0,0.7);color:#0f0;font-family:monospace;
+      font-size:10px;padding:5px 8px;border-radius:6px;word-break:break-all;line-height:1.4;
+    }
+    #found-toast{
+      background:rgba(34,197,94,0.9);color:#fff;font-size:12px;font-weight:600;
+      padding:7px 14px;border-radius:20px;text-align:center;
+      opacity:0;transition:opacity .3s;align-self:center;
+    }
+    #found-toast.show{opacity:1;}
+
+    /* Cam-on control buttons */
+    .cam-ctrl-row{
+      position:absolute;top:10px;right:10px;
+      display:flex;gap:8px;pointer-events:all;
+    }
+    .btn-stop,.btn-rec-cam{
+      background:rgba(0,0,0,0.6);color:#fff;border:1px solid rgba(255,255,255,0.3);
+      border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;font-weight:600;
+    }
+    .btn-rec-cam.recording{background:rgba(220,38,38,0.7);border-color:rgba(239,68,68,0.5);color:#fca5a5;}
+    #cam-rec-timer{
+      position:absolute;top:50px;right:10px;
+      background:rgba(220,38,38,0.8);color:#fff;
+      font-family:monospace;font-size:13px;font-weight:700;
+      padding:4px 10px;border-radius:8px;display:none;pointer-events:none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">Foto Hidup ✨</div>
+  <div class="topbar-badge" id="top-badge">Memuat...</div>
+</div>
+
+<!-- Mockup section -->
+<div class="section">
+  <div class="section-label">Foto print kamu</div>
+  <div class="mockup-wrap">
+    <div class="mockup-loading" id="mockup-loading">Memuat foto...</div>
+    <img id="mockup-preview" alt="Print dengan QR AR"/>
+  </div>
+</div>
+
+<!-- Download / Record section — shown after data loads -->
+<div class="section" id="action-row" style="display:none">
+  <div class="section-label">Simpan & Rekam</div>
+  <div class="action-btns">
+    <a id="btn-dl" class="btn-action btn-dl" href="#" download>⬇ Download Video</a>
+    <button id="btn-rec" class="btn-action btn-rec" onclick="toggleRecord()">⏺ Rekam AR</button>
+  </div>
+  <div id="rec-bar">
+    <div class="rec-dot"></div>
+    <span id="rec-timer">0:00</span>
+    <button class="btn-stop-rec" onclick="stopRecord()">Stop</button>
+  </div>
+</div>
+
+<!-- Camera section -->
+<div class="cam-section">
+  <div class="section-label">Kamera AR</div>
+  <div id="cam-off">
+    <button class="btn-cam" onclick="startCamera()">📷 Aktifkan Kamera AR</button>
+    <div class="warn-box" id="warn-box">
+      ⚠ Kamera butuh izin HTTPS atau flag khusus. Buka di Chrome HP:<br>
+      <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code><br>
+      Tambah <code>http://__HOST__</code> → Relaunch Chrome
+    </div>
+  </div>
+  <div id="cam-on">
+    <canvas id="ar-canvas"></canvas>
+    <div id="ar-hints">
+      <div id="found-toast">✓ QR terdeteksi — video aktif!</div>
+      <div id="debug-bar">Scanning...</div>
+    </div>
+    <div class="cam-ctrl-row">
+      <button id="btn-rec-cam" class="btn-rec-cam" onclick="toggleRecord()">⏺ Rekam</button>
+      <button class="btn-stop" onclick="stopCamera()">✕ Stop</button>
+    </div>
+    <div id="cam-rec-timer">⏺ 0:00</div>
+  </div>
+</div>
+
+<video id="cam-video" autoplay playsinline muted
+  style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;"></video>
+
+<script src="/ar-assets/jsqr.min.js"></script>
+<script>
+(function(){
+  var itemId    = '__ITEM_ID__';
+  var arData    = null;
+  var arMedia   = null;
+  var arIsGif   = false;
+  var frameImg  = null;
+  var camStream = null;
+  var rafId     = null;
+
+  // MediaRecorder state
+  var _recorder     = null;
+  var _recChunks    = [];
+  var _recInterval  = null;
+  var _recStartMs   = 0;
+  var _pendingRecord = false;  // start recording as soon as camera is ready
+
+  // ── Stability ──────────────────────────────────────────────────────────
+  var HOLD_MS   = 1200;   // keep overlay this long after last detection
+  var FADE_MS   = 400;    // fade-out portion at the end of HOLD_MS
+  var ALPHA     = 0.45;   // corner smoothing factor
+  var SCAN_EVERY = 2;     // run jsQR every Nth frame
+  var smoothLoc = null;
+  var lastDetectMs = 0;
+  var frameCount   = 0;
+  var qrModules    = 0;   // QR module count from detected version (17 + 4*v)
+
+  var camVideoEl = document.getElementById('cam-video');
+  var arCanvas   = document.getElementById('ar-canvas');
+  var arCtx      = arCanvas.getContext('2d');
+
+  // Detection canvas: width fixed, height follows the video aspect so the QR
+  // is never squashed (squashing breaks jsQR's finder-pattern matching).
+  var QR_SCAN_W = 480;
+  var qrCanvas = document.createElement('canvas');
+  qrCanvas.width = QR_SCAN_W; qrCanvas.height = 360;
+  var qrCtx = qrCanvas.getContext('2d', {willReadFrequently: true});
+
+  function syncQrCanvas(){
+    var vW = camVideoEl.videoWidth, vH = camVideoEl.videoHeight;
+    if(!vW || !vH) return;
+    var h = Math.round(QR_SCAN_W * vH / vW);
+    if(qrCanvas.height !== h){ qrCanvas.height = h; }
+  }
+
+  // ── Load AR media info ─────────────────────────────────────────────────
+  document.getElementById('top-badge').textContent = 'Memuat...';
+
+  var _VIDEO_FORMATS = ['mp4', 'webm', 'mov'];
+
+  fetch('/api/ar/' + itemId + '/media')
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(data){
+      arData = data;
+      document.getElementById('top-badge').textContent = data.media_format || data.media_type;
+      buildMockup();
+      var fmt = data.media_format || '';
+      preloadArMedia(data.media_url, fmt);
+      if(_VIDEO_FORMATS.indexOf(fmt) !== -1 && data.layout){
+        frameImg = new Image();
+        frameImg.src = '/api/ar/' + itemId + '/frame-overlay.png';
+      }
+      // Show download/record section
+      var ext = data.media_format || 'mp4';
+      var dlBtn = document.getElementById('btn-dl');
+      dlBtn.href = data.media_url;
+      dlBtn.download = 'foto-ar.' + ext;
+      document.getElementById('action-row').style.display = 'block';
+    })
+    .catch(function(e){
+      document.getElementById('top-badge').textContent = 'Error';
+      document.getElementById('mockup-loading').textContent = 'Gagal memuat: ' + e.message;
+    });
+
+  // ── Build mockup ───────────────────────────────────────────────────────
+  function buildMockup(){
+    var imgEl = document.getElementById('mockup-preview');
+    imgEl.onload = function(){
+      document.getElementById('mockup-loading').style.display = 'none';
+      imgEl.style.display = 'block';
+    };
+    imgEl.onerror = function(){
+      document.getElementById('mockup-loading').textContent = 'Foto tidak tersedia';
+    };
+    imgEl.src = '/api/ar/' + itemId + '/print-preview.jpg';
+  }
+
+  // ── Preload AR media ───────────────────────────────────────────────────
+  function preloadArMedia(url, mediaFormat){
+    arIsGif = _VIDEO_FORMATS.indexOf(mediaFormat) === -1;
+    if(arIsGif){
+      arMedia = document.createElement('img');
+      arMedia.src = url;
+    } else {
+      arMedia = document.createElement('video');
+      arMedia.src = url;
+      arMedia.loop = true; arMedia.muted = true; arMedia.playsInline = true;
+      arMedia.preload = 'auto';
+      if(camStream) arMedia.play().catch(function(){});
+    }
+  }
+
+  // ── MediaRecorder ──────────────────────────────────────────────────────
+  function _recTimerTick(){
+    var sec = Math.floor((Date.now() - _recStartMs) / 1000);
+    var m = Math.floor(sec / 60), s = sec % 60;
+    var label = '⏺ ' + m + ':' + (s < 10 ? '0' + s : s);
+    var t1 = document.getElementById('rec-timer');
+    var t2 = document.getElementById('cam-rec-timer');
+    if(t1) t1.textContent = m + ':' + (s < 10 ? '0' + s : s);
+    if(t2) t2.textContent = label;
+  }
+
+  function _doStartRecord(){
+    var mimeType = '';
+    var candidates = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for(var i=0;i<candidates.length;i++){
+      if(MediaRecorder.isTypeSupported(candidates[i])){ mimeType = candidates[i]; break; }
+    }
+    var stream = arCanvas.captureStream(30);
+    // Keep a local reference: onstop fires async, after stopRecord() may
+    // already have cleared the shared _recorder variable.
+    var rec = new MediaRecorder(stream, mimeType ? {mimeType: mimeType} : {});
+    _recorder = rec;
+    _recChunks = [];
+    rec.ondataavailable = function(e){ if(e.data && e.data.size > 0) _recChunks.push(e.data); };
+    rec.onstop = function(){
+      clearInterval(_recInterval);
+      var blob = new Blob(_recChunks, {type: rec.mimeType || 'video/webm'});
+      var ext2 = (rec.mimeType || '').indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'ar-rekam.' + ext2; a.click();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+      if(_recorder === rec) _recorder = null;
+      _setRecordingUI(false);
+    };
+    rec.start(100);
+    _recStartMs = Date.now();
+    _recInterval = setInterval(_recTimerTick, 500);
+    _setRecordingUI(true);
+  }
+
+  function _setRecordingUI(active){
+    var btn1 = document.getElementById('btn-rec');
+    var btn2 = document.getElementById('btn-rec-cam');
+    var bar  = document.getElementById('rec-bar');
+    var t2   = document.getElementById('cam-rec-timer');
+    if(active){
+      if(btn1){ btn1.textContent = '⏹ Stop Rekam'; btn1.classList.add('recording'); }
+      if(btn2){ btn2.textContent = '⏹ Stop'; btn2.classList.add('recording'); }
+      if(bar)  bar.style.display = 'flex';
+      if(t2)   t2.style.display  = 'block';
+    } else {
+      if(btn1){ btn1.textContent = '⏺ Rekam AR'; btn1.classList.remove('recording'); }
+      if(btn2){ btn2.textContent = '⏺ Rekam'; btn2.classList.remove('recording'); }
+      if(bar)  bar.style.display = 'none';
+      if(t2)   t2.style.display  = 'none';
+      var t1 = document.getElementById('rec-timer');
+      if(t1) t1.textContent = '0:00';
+    }
+  }
+
+  function toggleRecord(){
+    if(_recorder && _recorder.state === 'recording'){
+      stopRecord();
+    } else {
+      if(!camStream){
+        _pendingRecord = true;
+        startCamera();
+      } else {
+        _doStartRecord();
+      }
+    }
+  }
+
+  function stopRecord(){
+    if(_recorder && _recorder.state === 'recording'){
+      _recorder.stop();  // onstop handles download + cleanup
+    } else {
+      _recorder = null;
+      clearInterval(_recInterval);
+      _setRecordingUI(false);
+    }
+  }
+
+  // ── Camera controls ────────────────────────────────────────────────────
+  function startCamera(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      document.getElementById('warn-box').style.display = 'block';
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720} }
+    }).then(function(stream){
+      camStream = stream;
+      camVideoEl.srcObject = stream;
+      camVideoEl.play();
+      if(arMedia && !arIsGif) arMedia.play().catch(function(){});
+      document.getElementById('cam-off').style.display = 'none';
+      document.getElementById('cam-on').style.display  = 'block';
+      resizeArCanvas();
+      window.addEventListener('resize', resizeArCanvas);
+      startLoop();
+      if(_pendingRecord){ _pendingRecord = false; _doStartRecord(); }
+    }).catch(function(err){
+      console.warn('Camera:', err);
+      _pendingRecord = false;
+      document.getElementById('warn-box').style.display = 'block';
+    });
+  }
+
+  function stopCamera(){
+    stopRecord();
+    if(rafId){ cancelAnimationFrame(rafId); rafId = null; }
+    if(camStream){ camStream.getTracks().forEach(function(t){t.stop();}); camStream = null; }
+    if(arMedia && !arIsGif) arMedia.pause();
+    smoothLoc = null; lastDetectMs = 0;
+    window.removeEventListener('resize', resizeArCanvas);
+    document.getElementById('cam-on').style.display  = 'none';
+    document.getElementById('cam-off').style.display = 'flex';
+  }
+
+  function resizeArCanvas(){
+    // Render at device resolution (capped 2x) so the view and recording stay sharp
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    arCanvas.width  = Math.round(window.innerWidth  * dpr);
+    arCanvas.height = Math.round(window.innerHeight * dpr);
+  }
+
+  // ── Corner smoothing ───────────────────────────────────────────────────
+  var _CORNER_KEYS = ['topLeftCorner','topRightCorner','bottomLeftCorner','bottomRightCorner'];
+  function cloneLoc(l){
+    var o = {};
+    _CORNER_KEYS.forEach(function(k){ o[k] = {x: l[k].x, y: l[k].y}; });
+    return o;
+  }
+  function smoothCorners(loc, stale){
+    // After a tracking gap, snap instead of lerping from the stale position —
+    // otherwise the overlay visibly slides across the screen on re-detection.
+    if(!smoothLoc || stale){ smoothLoc = cloneLoc(loc); return; }
+    _CORNER_KEYS.forEach(function(k){
+      smoothLoc[k].x += ALPHA * (loc[k].x - smoothLoc[k].x);
+      smoothLoc[k].y += ALPHA * (loc[k].y - smoothLoc[k].y);
+    });
+  }
+
+  // ── AR detection loop ──────────────────────────────────────────────────
+  function startLoop(){
+    var dbg   = document.getElementById('debug-bar');
+    var toast = document.getElementById('found-toast');
+
+    function tick(){
+      rafId = requestAnimationFrame(tick);
+      if(camVideoEl.readyState < 2) return;
+      var W = arCanvas.width, H = arCanvas.height;
+
+      var vW = camVideoEl.videoWidth  || W;
+      var vH = camVideoEl.videoHeight || H;
+      var sc = Math.max(W / vW, H / vH);
+      var ox = (W - vW*sc)/2, oy = (H - vH*sc)/2;
+      arCtx.setTransform(1, 0, 0, 1, 0, 0);
+      arCtx.globalAlpha = 1;
+      arCtx.drawImage(camVideoEl, ox, oy, vW*sc, vH*sc);
+
+      if(frameCount++ % SCAN_EVERY === 0){
+        syncQrCanvas();
+        var qW = qrCanvas.width, qH = qrCanvas.height;
+        qrCtx.drawImage(camVideoEl, 0, 0, qW, qH);
+        var imgData = qrCtx.getImageData(0, 0, qW, qH);
+        var code = jsQR(imgData.data, qW, qH, {inversionAttempts:'dontInvert'});
+        if(code && code.data.indexOf(itemId) !== -1){
+          function qr2canvas(pt){
+            return {
+              x: pt.x * (vW/qW) * sc + ox,
+              y: pt.y * (vH/qH) * sc + oy
+            };
+          }
+          var raw = {
+            topLeftCorner:     qr2canvas(code.location.topLeftCorner),
+            topRightCorner:    qr2canvas(code.location.topRightCorner),
+            bottomLeftCorner:  qr2canvas(code.location.bottomLeftCorner),
+            bottomRightCorner: qr2canvas(code.location.bottomRightCorner),
+          };
+          if(code.version) qrModules = 17 + 4 * code.version;
+          var now = Date.now();
+          smoothCorners(raw, (now - lastDetectMs) > HOLD_MS);
+          lastDetectMs = now;
+        }
+        dbg.textContent = code ? 'QR OK' : 'Scanning…';
+      }
+
+      var age = Date.now() - lastDetectMs;
+      if(smoothLoc && age < HOLD_MS){
+        drawOverlay(age);
+        toast.classList.add('show');
+      } else {
+        if(age > 1500) toast.classList.remove('show');
+      }
+    }
+    tick();
+  }
+
+  // ── Draw overlay at smoothed QR position ──────────────────────────────
+  // Builds an affine transform from three detected QR corners, so the overlay
+  // follows rotation and skew of the printed photo — not just position/scale.
+  function drawOverlay(age){
+    if(!arMedia || !smoothLoc) return;
+
+    var tl = smoothLoc.topLeftCorner, tr = smoothLoc.topRightCorner, bl = smoothLoc.bottomLeftCorner;
+    var lyt = arData && arData.layout;
+
+    arCtx.save();
+    var fadeStart = HOLD_MS - FADE_MS;
+    arCtx.globalAlpha = age <= fadeStart ? 1 : Math.max(0, 1 - (age - fadeStart) / FADE_MS);
+
+    if(!arIsGif && arMedia.paused) arMedia.play().catch(function(){});
+
+    if(lyt && lyt.qr_w > 0 && lyt.canvas_w > 0){
+      // Server centers the QR in its slot: qr_size = max(40, min(w,h)), offset floor((slot-qr)/2).
+      // jsQR corners exclude the quiet zone (border=2 modules each side in _make_qr_image),
+      // so map to the inner QR pattern, not the pasted image.
+      var slotW = lyt.qr_w, slotH = lyt.qr_h;
+      var qrSize = Math.max(40, Math.min(slotW, slotH));
+      var pasteX = lyt.qr_x + Math.floor((slotW - qrSize) / 2);
+      var pasteY = lyt.qr_y + Math.floor((slotH - qrSize) / 2);
+      var modules  = qrModules || 33;
+      var modulePx = qrSize / (modules + 4);
+      var patX = pasteX + 2 * modulePx;
+      var patY = pasteY + 2 * modulePx;
+      var patW = modules * modulePx;
+
+      // Basis vectors: one print-pixel along the QR's top edge / left edge, in canvas px
+      var a = (tr.x - tl.x) / patW, b = (tr.y - tl.y) / patW;
+      var c = (bl.x - tl.x) / patW, d = (bl.y - tl.y) / patW;
+      arCtx.setTransform(a, b, c, d, tl.x, tl.y);
+      arCtx.translate(-patX, -patY);
+      // From here on, all coordinates are print pixels.
+
+      var slots = lyt.photo_slots;
+      if(!arIsGif && slots && slots.length){
+        slots.forEach(function(s){
+          arCtx.save();
+          arCtx.translate(s.x + s.w/2, s.y + s.h/2);
+          if(s.rotate) arCtx.rotate(s.rotate * Math.PI / 180);
+          arCtx.beginPath(); arCtx.rect(-s.w/2, -s.h/2, s.w, s.h); arCtx.clip();
+          var mvW = arMedia.videoWidth || 4, mvH = arMedia.videoHeight || 3;
+          var msc = Math.max(s.w/mvW, s.h/mvH);
+          try{ arCtx.drawImage(arMedia, -mvW*msc/2, -mvH*msc/2, mvW*msc, mvH*msc); }catch(e){}
+          arCtx.restore();
+        });
+        if(frameImg && frameImg.complete && frameImg.naturalWidth){
+          try{ arCtx.drawImage(frameImg, 0, 0, lyt.canvas_w, lyt.canvas_h); }catch(e){}
+        }
+      } else {
+        var imgReady = arIsGif ? (arMedia.complete && arMedia.naturalWidth > 0) : true;
+        if(imgReady){
+          try{ arCtx.drawImage(arMedia, 0, 0, lyt.canvas_w, lyt.canvas_h); }catch(e){}
+        }
+      }
+    } else {
+      // No layout info: draw the media centered on the QR, following its rotation
+      var qrCamW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      var ang = Math.atan2(tr.y - tl.y, tr.x - tl.x);
+      var medW = arIsGif ? (arMedia.naturalWidth||1) : (arMedia.videoWidth||1);
+      var medH = arIsGif ? (arMedia.naturalHeight||1) : (arMedia.videoHeight||1);
+      var aspect = (medW && medH) ? medW/medH : 4/3;
+      var ow = qrCamW * 4, oh = ow / aspect;
+      var cx = tl.x + (tr.x - tl.x)/2 + (bl.x - tl.x)/2;
+      var cy = tl.y + (tr.y - tl.y)/2 + (bl.y - tl.y)/2;
+      arCtx.translate(cx, cy);
+      arCtx.rotate(ang);
+      var ready = arIsGif ? (arMedia.complete && arMedia.naturalWidth > 0) : true;
+      if(ready){
+        try{ arCtx.drawImage(arMedia, -ow/2, -oh/2, ow, oh); }catch(e){}
+      }
+    }
+
+    arCtx.restore();
+  }
+
+  window.startCamera = startCamera;
+  window.stopCamera  = stopCamera;
+  window.toggleRecord = toggleRecord;
+  window.stopRecord   = stopRecord;
+})();
+</script>
+</body>
+</html>

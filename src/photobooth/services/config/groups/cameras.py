@@ -180,16 +180,20 @@ class GroupCameraPyav(BaseModelCamera):
     )
 
     cam_resolution_width: int = Field(
-        default=3840,
+        default=1920,
         description="camera resolution width to capture high resolution photo",
     )
     cam_resolution_height: int = Field(
-        default=2160,
+        default=1080,
         description="camera resolution height to capture high resolution photo",
     )
     cam_framerate: int = Field(
         default=0,
         description="Camera capture framerate. If 0, the cameras default is used. 25 or 30 are framerates likely to work.",
+    )
+    input_format: str = Field(
+        default="mjpeg",
+        description="Force camera pixel format (mjpeg, yuyv422, etc). Leave empty to let the driver negotiate automatically. Try empty if the backend crashes immediately after starting.",
     )
 
     preview_resolution_reduce_factor: Literal[1, 2, 4, 8] = Field(
@@ -262,6 +266,14 @@ class GroupCameraDigicamcontrol(BaseModelCamera):
         default="http://127.0.0.1:5513",
         description="Base URL used to connect to the host running the digicamcontrol software. Usually photobooth-app and digicamcontrol are on the same computer and no adjustmend needed.",
     )
+    auto_launch_app: bool = Field(
+        default=True,
+        description="Otomatis menjalankan digiCamControl (CameraControl.exe) saat backend ini start, jika belum jalan. Hanya berlaku kalau base_url mengarah ke komputer ini (localhost).",
+    )
+    app_exe_path: str = Field(
+        default=r"C:\Program Files (x86)\digiCamControl\CameraControl.exe",
+        description="Path ke CameraControl.exe untuk auto-launch. Kosongkan untuk menonaktifkan auto-launch.",
+    )
     camera_serial: str = Field(
         default="",
         description="Serial DSLR yang ditarget di digiCamControl (untuk setup multi-DSLR). Kosongkan untuk pakai kamera aktif default. Jika diisi, semua perintah akan diberi parameter cameraserial sehingga capture/liveview hanya mengena kamera tersebut. Klik refresh di UI untuk enumerate.",
@@ -286,6 +298,84 @@ class GroupCameraDigicamcontrol(BaseModelCamera):
     remotecmd_path: str = Field(
         default=r"C:\Program Files (x86)\digiCamControl\CameraControlRemoteCmd.exe",
         description="Path to CameraControlRemoteCmd.exe. Used for direct-to-file capture (more reliable than web API transfer). Leave empty to use web API only.",
+    )
+    transfer_mode: Literal["Save to PC and camera", "Save to PC only", "Save to camera only"] = Field(
+        default="Save to PC and camera",
+        description="How digiCamControl saves captured photos. Photobooth enforces this mode via API every time it starts, so dCC GUI setting is overridden. 'Save to PC and camera' keeps SD backup but transfers slower (15-40s). 'Save to PC only' is fastest. 'Save to camera only' will break capture — photobooth never receives the file.",
+    )
+
+
+class GroupCameraCanonccapi(BaseModelCamera):
+    model_config = ConfigDict(title="CanonCCAPI")
+
+    backend_type: Literal["Canonccapi"] = "Canonccapi"
+
+    camera_ip: str = Field(
+        default="192.168.1.2",
+        description="IP address of the Canon camera running CCAPI. Camera AP mode: typically 192.168.1.2. Infrastructure (router) mode: check your router's DHCP list. CCAPI must be enabled via the Canon CCAPI Activation Tool first.",
+    )
+    camera_port: int = Field(
+        default=8080,
+        description="CCAPI HTTP port on the camera. Default is 8080.",
+    )
+    api_version: str = Field(
+        default="ver100",
+        description="CCAPI API version. 'ver100' works on all supported cameras and is recommended.",
+    )
+    liveview_size: Literal["small", "medium"] = Field(
+        default="small",
+        description="Liveview resolution. 'small' saves bandwidth and CPU; 'medium' gives a sharper preview.",
+    )
+    af_on_capture: bool = Field(
+        default=False,
+        description="Use autofocus before each capture. Disable (recommended for photobooth) to shoot at pre-set focus.",
+    )
+    capture_delay_ms: int = Field(
+        default=500,
+        ge=0,
+        le=3000,
+        description="Milliseconds to wait after stopping liveview before triggering capture. Increase if you get shutter errors.",
+        json_schema_extra={"ui_schema_extra": {"slider": True}},
+    )
+    capture_timeout_s: int = Field(
+        default=30,
+        ge=5,
+        le=120,
+        description="Max seconds to wait for the captured file to appear via event polling.",
+    )
+
+
+class GroupCameraCanonEds(BaseModelCamera):
+    model_config = ConfigDict(title="CanonEds")
+
+    backend_type: Literal["Canoneds"] = "Canoneds"
+
+    camera_index: int = Field(
+        default=0,
+        ge=0,
+        le=4,
+        description="Index of the Canon camera to use (0 = first detected USB camera). Increment if you have multiple Canon cameras connected.",
+    )
+    close_digicamcontrol: bool = Field(
+        default=True,
+        description="Tutup digiCamControl (CameraControl.exe) otomatis sebelum EDSDK connect. digiCamControl menahan kamera via PTP sehingga Canon SDK tidak bisa connect selama dCC masih jalan.",
+    )
+    no_af_capture: bool = Field(
+        default=True,
+        description="Capture without autofocus (recommended for photobooth — camera stays at pre-set focus distance).",
+    )
+    capture_delay_ms: int = Field(
+        default=500,
+        ge=0,
+        le=3000,
+        description="Milliseconds to wait after stopping EVF liveview before triggering capture. Increase to ~800ms if you get shutter errors on Canon M50/M50 Mark II.",
+        json_schema_extra={"ui_schema_extra": {"slider": True}},
+    )
+    capture_timeout_s: int = Field(
+        default=30,
+        ge=5,
+        le=120,
+        description="Max seconds to wait for image transfer after the capture command is sent.",
     )
 
 
@@ -335,9 +425,9 @@ class GroupCameraWigglecam(BaseModelCamera):
     )
 
 
-BackendsBase = GroupCameraVirtual | GroupCameraPyav | GroupCameraWigglecam
+BackendsBase = GroupCameraVirtual | GroupCameraPyav | GroupCameraWigglecam | GroupCameraCanonccapi
 BackendsLinux = GroupCameraPicamera2 | GroupCameraV4l2 | GroupCameraGphoto2
-BackendsWindows = GroupCameraDigicamcontrol
+BackendsWindows = GroupCameraDigicamcontrol | GroupCameraCanonEds
 BackendsDarwin = GroupCameraGphoto2
 if sys.platform == "win32":
     BackendsPlatform = BackendsBase | BackendsWindows

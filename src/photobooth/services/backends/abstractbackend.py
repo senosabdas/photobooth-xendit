@@ -339,8 +339,10 @@ class AbstractBackend(ResilientService, ABC):
         self._video_worker_thread.start()
 
         tms = time.time()
-        # gives 3 seconds to actually capture with ffmpeg, otherwise timeout. if ffmpeg is not in memory it needs time to load from disk
-        if not self._video_worker_capture_started.wait(timeout=3):
+        # Give DSLR liveview (esp. digiCamControl on Canon M50 over USB, ~5-8fps) time to deliver
+        # the first frame. ffmpeg cold-start ~1s + first lores frame retries (up to 5s, see retries
+        # below) means a 3s window times out reliably on slow liveviews; bump to 8s.
+        if not self._video_worker_capture_started.wait(timeout=8):
             logger.warning("ffmpeg could not start within timeout; cpu too slow?")
         logger.debug(f"-- ffmpeg startuptime: {round((time.time() - tms), 2)}s ")
 
@@ -436,8 +438,10 @@ class AbstractBackend(ResilientService, ABC):
         _frame_count = 0
         while not self._video_worker_thread.stopped():
             try:
-                # retry with a low number because video would be messed anyways if needs to retry
-                ffmpeg_subprocess.stdin.write(self.wait_for_lores_image(retries=4))
+                # Retries cover the FIRST-frame wait (DSLR liveview may need a moment to start
+                # producing fresh JPEGs). After the first frame, occasional retries here only
+                # cause minor stutter — not catastrophic. 10 retries = up to 5s of slack.
+                ffmpeg_subprocess.stdin.write(self.wait_for_lores_image(retries=10))
                 ffmpeg_subprocess.stdin.flush()  # forces every frame to get timestamped individually
                 _frame_count += 1
                 # Signal caller only AFTER the first frame is actually written to ffmpeg.

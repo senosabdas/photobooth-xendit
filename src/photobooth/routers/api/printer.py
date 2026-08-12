@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from ...database.database import engine
 from ...database.models import Mediaitem
+from ...services.niimbot_keepalive import port_lock
 from ...utils.printer import get_printer_status, get_printers
 
 logger = logging.getLogger(__name__)
@@ -230,7 +231,8 @@ def test_niimbot_print(
         cmd = base + flags + ["--test"]
 
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        with port_lock(printer_name):
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
         if result.returncode != 0:
             raise HTTPException(status_code=500, detail=(result.stderr or result.stdout or "Print failed").strip())
         logger.info(f"Niimbot test print sent to {printer_name}: {result.stdout.strip()}")
@@ -311,7 +313,8 @@ def niimbot_print_from_mediaitem(
     ]
 
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        with port_lock(printer_name):
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
         if result.returncode != 0:
             raise HTTPException(status_code=500, detail=(result.stderr or result.stdout or "Print failed").strip())
         logger.info(f"Niimbot print done: {result.stdout.strip()}")

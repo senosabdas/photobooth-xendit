@@ -43,6 +43,7 @@ class WebcamPyavBackend(AbstractBackend):
 
         self._lores_data: GeneralBytesResult = GeneralBytesResult(data=b"", condition=Condition())
         self._worker_thread: StoppableThread | None = None
+        self._startup_error: str | None = None  # surfaces validation failure to test-capture
 
         # for debugging purposes output some information about underlying libs
         self._version_codec_info()
@@ -50,15 +51,19 @@ class WebcamPyavBackend(AbstractBackend):
     def start(self):
         # Validate before spawning the thread so failures surface immediately
         # instead of looping forever in resilientservice.
-        assert input_ffmpeg_device is not None, "the platform is not supported"
+        if input_ffmpeg_device is None:
+            self._startup_error = "platform not supported (no dshow/avfoundation/v4l)"
+            raise RuntimeError(self._startup_error)
 
         if not (self._config.device_identifier or "").strip():
-            raise RuntimeError(
+            self._startup_error = (
                 "WebcamPyav backend has empty device_identifier. "
-                "Open Camera Settings, pick a webcam device from the dropdown, save, and restart. "
-                "Alternatively, disable this camera entry."
+                "Open Camera Settings, pick a webcam device from the dropdown, click Save, and restart the app. "
+                "If the dropdown is empty, refresh it first. Alternatively, disable this camera entry."
             )
+            raise RuntimeError(self._startup_error)
 
+        self._startup_error = None
         super().start()
 
     def stop(self):
@@ -116,25 +121,96 @@ class WebcamPyavBackend(AbstractBackend):
     def run_service(self):
         av.logging.set_level(av.logging.ERROR)
         reformatter = VideoReformatter()
-        options = {
-            "video_size": f"{self._config.cam_resolution_width}x{self._config.cam_resolution_height}",
-            "input_format": "mjpeg",  # or h264 if supported is also possible but seems it has no effect (tested on windows dshow only)
-        }
-        if self._config.cam_framerate > 0:
-            # avfoundation has ntsc as default. webcams refuse to work with that framerate, so allow to set it explicit
-            # dshow/v4l usually dont need this configured because their default seems reasonable.
-            options["framerate"] = str(self._config.cam_framerate)
+
+        # Build a sequence of options to try. Many webcams advertise different
+        # capabilities depending on pixel format (e.g. MJPEG supports 1080p
+        # while YUYV is capped at 720p). When the configured combination fails
+        # we step down to a more permissive one so the backend recovers itself
+        # instead of looping in the resilientservice retry.
+        cfg_fmt = (self._config.input_format or "").strip()
+        cfg_size = f"{self._config.cam_resolution_width}x{self._config.cam_resolution_height}"
+        cfg_fps = str(self._config.cam_framerate) if self._config.cam_framerate > 0 else ""
+
+        def _opts(fmt: str = "", size: str = "", fps: str = "") -> dict[str, str]:
+            o: dict[str, str] = {}
+            if fmt:
+                o["input_format"] = fmt
+            if size:
+                o["video_size"] = size
+            if fps:
+                o["framerate"] = fps
+            return o
+
+        attempts: list[dict[str, str]] = []
+        attempts.append(_opts(cfg_fmt, cfg_size, cfg_fps))
+        if cfg_fmt:
+            # Same resolution, no format — let driver negotiate. Common rescue
+            # when the camera doesn't expose MJPEG at the configured resolution.
+            attempts.append(_opts("", cfg_size, cfg_fps))
+        # Try a universally-supported fallback resolution
+        for fallback in ("1920x1080", "1280x720", "640x480"):
+            if fallback != cfg_size:
+                attempts.append(_opts(cfg_fmt, fallback, cfg_fps))
+                if cfg_fmt:
+                    attempts.append(_opts("", fallback, cfg_fps))
+        # Last resort: camera defaults — no options at all
+        attempts.append({})
+
+        # Dedupe while preserving order
+        seen_keys: set[tuple] = set()
+        unique_attempts: list[dict[str, str]] = []
+        for a in attempts:
+            k = tuple(sorted(a.items()))
+            if k not in seen_keys:
+                seen_keys.add(k)
+                unique_attempts.append(a)
+
+        device_name = self._device_name_platform()
+        input_device = None
+        last_exc: Exception | None = None
+        chosen: dict[str, str] = {}
+        for i, opts in enumerate(unique_attempts, start=1):
+            try:
+                logger.info(f"open attempt {i}/{len(unique_attempts)}: device={device_name!r} options={opts}")
+                input_device = av.open(device_name, format=input_ffmpeg_device, options=opts)
+                chosen = opts
+                logger.info(f"open attempt {i} SUCCESS with options={opts}")
+                break
+            except Exception as exc:
+                last_exc = exc
+                logger.warning(f"open attempt {i} failed ({type(exc).__name__}): {exc}")
+
+        if input_device is None:
+            assert last_exc is not None
+            logger.critical(
+                f"all {len(unique_attempts)} open attempts failed for device={device_name!r}. "
+                f"Last error: {last_exc}. "
+                "Check: (a) device name exact match — refresh dropdown in Camera Settings; "
+                "(b) Windows camera privacy — Settings → Privacy → Camera → allow desktop apps; "
+                "(c) device held by another process (close Windows Camera/Hello/Teams/OBS, then unplug+replug)."
+            )
+            raise last_exc
+
+        # If we ended up using different options than configured, surface it so user can update settings.
+        if chosen != unique_attempts[0]:
+            logger.warning(
+                f"Webcam opened with fallback options {chosen} instead of configured {unique_attempts[0]}. "
+                f"Update Camera Settings to match (input_format='{chosen.get('input_format', '')}', "
+                f"video_size='{chosen.get('video_size', 'camera default')}')."
+            )
 
         rW = self._config.cam_resolution_width // self._config.preview_resolution_reduce_factor
         rH = self._config.cam_resolution_height // self._config.preview_resolution_reduce_factor
+        # When fallback resolution differs from configured, recalc the reduced preview size
+        if "video_size" in chosen and chosen["video_size"] != cfg_size:
+            try:
+                cw, ch = (int(x) for x in chosen["video_size"].split("x"))
+                rW = cw // self._config.preview_resolution_reduce_factor
+                rH = ch // self._config.preview_resolution_reduce_factor
+                logger.info(f"adjusted preview size to {rW}x{rH} based on fallback resolution {chosen['video_size']}")
+            except Exception:
+                pass
         frame_count = 0
-
-        try:
-            logger.info(f"trying to open camera index={self._config.device_identifier=}")
-            input_device = av.open(self._device_name_platform(), format=input_ffmpeg_device, options=options)
-        except Exception as exc:
-            logger.critical(f"cannot open camera, error {exc}. Likely the parameter set are not supported by the camera or camera name wrong.")
-            raise exc
 
         with input_device:
             input_stream = input_device.streams.video[0]

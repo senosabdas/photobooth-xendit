@@ -119,7 +119,7 @@
   </a>
   <div class="topbar-title">📷 Camera Settings</div>
   <span class="topbar-status" id="statusText">Loading…</span>
-  <button class="btn-save" id="btnSave" disabled onclick="saveConfig()">Save Changes</button>
+  <button class="btn-save" id="btnSave" disabled onclick="saveConfig()">Save &amp; Reconnect</button>
 </div>
 
 <div class="main">
@@ -215,7 +215,7 @@
         <span id="testCaptureHint" style="font-size:11px;font-weight:500;color:rgba(255,255,255,0.4);margin-left:10px;"></span>
       </div>
       <div style="font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:14px;line-height:1.5;">
-        Ambil 1 foto dari kamera yang sedang dipilih untuk verifikasi. Menggunakan backend yang sedang <em>jalan</em> — kalau baru ubah setting, simpan dulu lalu restart app supaya perubahan diterapkan.
+        Ambil 1 foto dari kamera yang sedang dipilih untuk verifikasi. Menggunakan backend yang sedang <em>jalan</em> — kalau baru ubah setting, klik Save &amp; Reconnect dulu supaya perubahan diterapkan (tidak perlu restart app).
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button id="btnTestCapture" type="button" onclick="testCapture()"
@@ -315,10 +315,24 @@ var BACKENDS = {
     desc: 'DSLR via Digicamcontrol (Windows)',
     fields: [
       { key:'base_url', label:'Digicamcontrol URL', desc:'URL of the Digicamcontrol server (for liveview)', type:'text', default:'http://127.0.0.1:5513' },
+      { key:'auto_launch_app', label:'Auto-launch digiCamControl', desc:'Jalankan CameraControl.exe otomatis saat backend ini start (hanya jika URL localhost). Tidak perlu lagi launch manual / via start.bat.', type:'bool', default:true },
+      { key:'app_exe_path', label:'CameraControl.exe Path', desc:'Path ke CameraControl.exe untuk auto-launch. Kosongkan untuk menonaktifkan.', type:'text', default:'C:\\Program Files (x86)\\digiCamControl\\CameraControl.exe' },
       { key:'camera_serial', label:'DSLR Device (serial)', desc:'Pilih DSLR target untuk entry kamera ini. Kosongkan = pakai kamera aktif default. Untuk multi-DSLR: tambah kamera lagi & set serial berbeda. Klik 🔄 Refresh setelah colok USB.', type:'digicam_select', default:'' },
       { key:'remotecmd_path', label:'RemoteCmd Path', desc:'Path to CameraControlRemoteCmd.exe — used for direct capture to file (more reliable)', type:'text', default:'C:\\Program Files (x86)\\digiCamControl\\CameraControlRemoteCmd.exe' },
       { key:'no_af_capture', label:'No AF Capture', desc:'Capture without autofocus (recommended for photobooth, fixes Canon M50 shutter error)', type:'bool', default:true },
       { key:'capture_delay_ms', label:'Capture Delay (ms)', desc:'Wait after stopping liveview before capture. Increase if camera reports shutter errors.', type:'range', min:0, max:5000, step:100, default:800 },
+    ]
+  },
+  Canoneds: {
+    icon: '🎯',
+    name: 'Canon EDSDK',
+    desc: 'Canon DSLR/mirrorless langsung via USB (tanpa digiCamControl)',
+    fields: [
+      { key:'camera_index', label:'Camera Index', desc:'Index kamera Canon (0 = kamera USB pertama). Naikkan jika ada >1 kamera Canon tercolok.', type:'number', min:0, max:4, default:0 },
+      { key:'close_digicamcontrol', label:'Auto-close digiCamControl', desc:'Tutup CameraControl.exe otomatis sebelum EDSDK connect — digiCamControl menahan kamera via PTP dan membuat Canon SDK gagal connect.', type:'bool', default:true },
+      { key:'no_af_capture', label:'No AF Capture', desc:'Capture tanpa autofocus (disarankan untuk photobooth — kamera tetap di fokus pre-set).', type:'bool', default:true },
+      { key:'capture_delay_ms', label:'Capture Delay (ms)', desc:'Jeda setelah stop EVF liveview sebelum capture. Naikkan ke ~800ms jika ada shutter error di Canon M50/M50 Mark II.', type:'range', min:0, max:3000, step:100, default:500 },
+      { key:'capture_timeout_s', label:'Capture Timeout (s)', desc:'Maksimum detik menunggu transfer gambar setelah perintah capture dikirim.', type:'range', min:5, max:120, step:5, default:30 },
     ]
   },
   Picamera2: {
@@ -958,7 +972,11 @@ async function doSave() {
 
     var headers = { 'Content-Type': 'application/json' };
     if (authToken && authToken !== '__bypass__') headers['Authorization'] = 'Bearer ' + authToken;
-    var res = await fetch('/api/admin/config/app', {
+    btn.textContent = 'Reconnecting kamera…';
+    document.getElementById('statusText').textContent = 'Menyimpan & reconnect kamera — bisa 10-30 detik…';
+    // reload=true: server persists the config, then restarts all services so the
+    // new camera backend runs immediately — no app restart needed.
+    var res = await fetch('/api/admin/config/app?reload=true', {
       method: 'PATCH',
       headers: headers,
       body: JSON.stringify({ backends: updatedBackends }),
@@ -967,17 +985,17 @@ async function doSave() {
       authToken = null;
       document.getElementById('loginOverlay').classList.add('show');
       document.getElementById('loginPassword').focus();
-      btn.disabled = false; btn.textContent = 'Save Changes'; return;
+      btn.disabled = false; btn.textContent = 'Save & Reconnect'; return;
     }
     if (!res.ok) { var err = await res.text(); throw new Error('HTTP ' + res.status + ': ' + err); }
     btn.style.boxShadow = '';
-    document.getElementById('statusText').textContent = 'Saved ✓';
-    showToast('Camera settings saved. Restart app to apply.', 'success');
+    document.getElementById('statusText').textContent = 'Saved & reconnected ✓';
+    showToast('Settings tersimpan, kamera direconnect — langsung aktif.', 'success');
     setTimeout(function(){ document.getElementById('statusText').textContent = 'Ready'; }, 3000);
   } catch(e) {
     showToast('Save failed: ' + e.message, 'error');
   }
-  btn.disabled = false; btn.textContent = 'Save Changes';
+  btn.disabled = false; btn.textContent = 'Save & Reconnect';
 }
 
 /* ── LOGIN ── */

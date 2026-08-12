@@ -129,6 +129,12 @@
     }
     .layer-lock-btn:hover { opacity: 1; }
     .layer-item.layer-locked .layer-lock-btn { opacity: 1; }
+    .layer-del-btn {
+      background: none; border: none; cursor: pointer; font-size: 12px;
+      opacity: 0; padding: 1px 3px; flex-shrink: 0; line-height: 1; color: #f87171;
+    }
+    .layer-item:hover .layer-del-btn { opacity: 0.6; }
+    .layer-del-btn:hover { opacity: 1 !important; }
 
     /* Center – canvas editor */
     .editor-area {
@@ -1350,7 +1356,7 @@ function renderSlots() {
     } else if (isQr) {
       // QR placeholder visual — full-size dummy QR image, no label
       var qrImg = document.createElement('img');
-      qrImg.src = '/userdata/demoassets/qr_placeholder.png.png';
+      qrImg.src = '/userdata/demoassets/qr_placeholder.png';
       qrImg.style.cssText =
         'position:absolute;inset:0;width:100%;height:100%;' +
         'object-fit:contain;pointer-events:none;display:block;';
@@ -1704,11 +1710,13 @@ function renderLayers() {
         '<span class="layer-name">' + esc(name) + '</span>' +
         '<button class="layer-lock-btn" title="' + (isLocked ? 'Unlock' : 'Lock') + '">' +
           (isLocked ? '🔒' : '🔓') +
-        '</button>';
+        '</button>' +
+        '<button class="layer-del-btn" title="Hapus slot">✕</button>';
 
       (function(sIdx, sEl) {
         sEl.addEventListener('click', function(e) {
           if (e.target.classList.contains('layer-lock-btn')) return;
+          if (e.target.classList.contains('layer-del-btn')) return;
           if (getSlots()[sIdx]._locked) return;
           selectedSlot = sIdx;
           frameWrapper.classList.remove('frame-selected');
@@ -1716,6 +1724,14 @@ function renderLayers() {
         });
         sEl.querySelector('.layer-lock-btn').addEventListener('click', function(e) {
           e.stopPropagation(); toggleLayerLock(sIdx);
+        });
+        sEl.querySelector('.layer-del-btn').addEventListener('click', function(e) {
+          e.stopPropagation();
+          pushHistory();
+          getSlots().splice(sIdx, 1);
+          if (selectedSlot === sIdx) selectedSlot = null;
+          else if (selectedSlot > sIdx) selectedSlot--;
+          renderSlots(); updateSlotPanel(); renderLayers();
         });
         sEl.addEventListener('dragstart', function(e) {
           layerDragIsFrame = false; layerDragIdx = sIdx;

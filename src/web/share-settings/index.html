@@ -514,6 +514,41 @@
       </div>
     </div>
 
+    <!-- ── QR CODE SETTINGS ── -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-icon">📱</div>
+        <div>
+          <div class="section-title">QR Code (cetakan foto)</div>
+          <div class="section-sub">Atur tujuan QR yang di-overlay ke frame cetak — letakkan slot QR di layout-editor untuk mengaktifkannya</div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="field">
+          <label class="field-label">QR mengarah ke</label>
+          <select class="input" id="qr_link_target" onchange="onQrTargetChange()">
+            <option value="single">Hanya frame ini (file tunggal)</option>
+            <option value="session_zip">Semua hasil dari frame ini (ZIP: frame + foto asli + live video + GIF)</option>
+            <option value="ar_experience">✨ AR Live Photo — foto cetak jadi hidup saat di-scan</option>
+          </select>
+          <div class="field-hint" id="qr_link_target_hint">ZIP berisi semua hasil dari <b>frame yang dipilih user</b> (bukan seluruh sesi): foto frame, foto individu (phase1), live photo video, dan GIF auto. Jika user ambil lebih dari satu frame, tiap frame punya ZIP terpisah.</div>
+        </div>
+
+        <div class="field" id="field-ar-base-url" style="display:none">
+          <label class="field-label">AR Base URL</label>
+          <input class="input" type="url" id="ar_experience_base_url" placeholder="https://photobooth.example.com" oninput="cfg.r2.ar_experience_base_url=this.value;updateQrUrlPreview();markDirty()"/>
+          <div class="field-hint">URL publik server photobooth (tanpa trailing slash). QR akan encode: <code style="color:rgba(167,139,250,0.85)">{base_url}/ar/{foto_id}</code>. Pengunjung harus bisa mengakses URL ini dari HP mereka.</div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Preview URL QR</label>
+          <div class="field-hint" style="font-family:'Courier New',monospace;color:rgba(167,139,250,0.85);word-break:break-all;background:rgba(124,58,237,0.07);border:1px solid rgba(124,58,237,0.2);padding:10px 12px;border-radius:8px;" id="qr_url_preview">—</div>
+          <div class="field-hint" style="margin-top:6px;">Ini contoh URL yang akan di-encode ke QR. Pastikan R2 sudah aktif dan <code>public_base_url</code> sudah diset di R2 settings.</div>
+        </div>
+      </div>
+    </div>
+
     <!-- ── SHARE BUTTON VISIBILITY ── -->
     <div class="section">
       <div class="section-head">
@@ -556,7 +591,12 @@
   <div class="toast" id="toast"></div>
 
 <script>
-  var cfg = { email: {}, share: { sharing_enabled: true, actions: [] } };
+  var cfg = {
+    email: {},
+    share: { sharing_enabled: true, actions: [] },
+    r2: { qr_link_target: 'single', ar_experience_base_url: '', public_base_url: '', enabled: false },
+    online_gallery: { upload_path_prefix: 'session-zips' }
+  };
   var dirty = false;
   var authToken = null;
 
@@ -603,6 +643,14 @@
         body_html: ''
       }, data.email || {});
       cfg.share = data.share || { sharing_enabled: true, actions: [] };
+      cfg.r2 = Object.assign({ qr_link_target: 'single', ar_experience_base_url: '', public_base_url: '', enabled: false }, data.r2 || {});
+      cfg.online_gallery = Object.assign({ upload_path_prefix: 'session-zips' }, data.online_gallery || {});
+
+      // Apply QR fields
+      document.getElementById('qr_link_target').value = cfg.r2.qr_link_target || 'single';
+      document.getElementById('ar_experience_base_url').value = cfg.r2.ar_experience_base_url || '';
+      onQrTargetChange();
+      updateQrUrlPreview();
 
       // Apply email fields
       document.getElementById('smtp_host').value = cfg.email.smtp_host || '';
@@ -683,6 +731,63 @@
       cfg.email.smtp_use_ssl = (v === 'ssl');
       markDirty();
     });
+  }
+
+  /* ── QR Code (R2 overlay target) ── */
+  function onQrTargetChange() {
+    var target = document.getElementById('qr_link_target').value;
+    cfg.r2.qr_link_target = target;
+    document.getElementById('field-ar-base-url').style.display = (target === 'ar_experience') ? 'block' : 'none';
+    var hint = document.getElementById('qr_link_target_hint');
+    if (hint) {
+      if (target === 'ar_experience') {
+        hint.innerHTML = 'QR akan encode URL AR live photo. Pengunjung scan QR di print → halaman AR terbuka di HP → kamera mendeteksi QR di foto → video muncul melayang di atas foto. Butuh <b>AR Base URL</b> diisi.';
+      } else if (target === 'session_zip') {
+        hint.innerHTML = 'ZIP berisi semua hasil dari <b>frame yang dipilih user</b> (bukan seluruh sesi): foto frame, foto individu (phase1), live photo video, dan GIF auto. Jika user ambil lebih dari satu frame, tiap frame punya ZIP terpisah.';
+      } else {
+        hint.innerHTML = 'QR langsung link ke file foto/video yang sudah diproses.';
+      }
+    }
+    updateQrUrlPreview();
+    markDirty();
+  }
+  function bindQrFields() {
+    document.getElementById('qr_link_target').addEventListener('change', onQrTargetChange);
+  }
+  function updateQrUrlPreview() {
+    var el = document.getElementById('qr_url_preview');
+    if (!el) return;
+    var target = cfg.r2.qr_link_target || 'single';
+    var base = (cfg.r2.public_base_url || '').replace(/\/$/, '');
+    var prefix = (cfg.online_gallery.upload_path_prefix || 'session-zips').replace(/^\/|\/$/g, '');
+
+    if (target === 'ar_experience') {
+      var arBase = (cfg.r2.ar_experience_base_url || '').replace(/\/$/, '');
+      el.style.color = 'rgba(167,139,250,0.85)';
+      if (!arBase) {
+        el.textContent = '⚠ AR Base URL kosong — isi dulu di atas';
+        el.style.color = 'rgba(251,191,36,0.85)';
+      } else {
+        el.textContent = arBase + '/ar/<MEDIAITEM_ID>';
+      }
+      return;
+    }
+    if (!cfg.r2.enabled) {
+      el.textContent = '⚠ R2 belum aktif — set di R2 settings dulu';
+      el.style.color = 'rgba(251,191,36,0.85)';
+      return;
+    }
+    if (!base) {
+      el.textContent = '⚠ public_base_url R2 kosong — isi di R2 settings dulu';
+      el.style.color = 'rgba(251,191,36,0.85)';
+      return;
+    }
+    el.style.color = 'rgba(167,139,250,0.85)';
+    if (target === 'session_zip') {
+      el.textContent = base + '/' + prefix + '/job_<JOB_ID>.zip';
+    } else {
+      el.textContent = base + '/photobooth/<media_type>/<MEDIAITEM_ID>.<ext>';
+    }
   }
 
   /* ── Delivery toggles ── */
@@ -902,6 +1007,11 @@
       var fullCfg = await curRes.json();
       fullCfg.email = cfg.email;
       fullCfg.share = cfg.share;
+      // Only merge the QR fields we control here — leave other R2 keys (account_id, etc.) untouched.
+      fullCfg.r2 = Object.assign({}, fullCfg.r2 || {}, {
+        qr_link_target: cfg.r2.qr_link_target,
+        ar_experience_base_url: cfg.r2.ar_experience_base_url || ''
+      });
 
       var pHeaders = { 'Content-Type': 'application/json' };
       if (authToken && authToken !== '__bypass__') pHeaders['Authorization'] = 'Bearer ' + authToken;
@@ -1004,6 +1114,7 @@
 
   /* ── Init ── */
   bindEmailFields();
+  bindQrFields();
   (async function(){ await checkAdminPasswordBypass(); loadConfig(); })();
 </script>
 </body>

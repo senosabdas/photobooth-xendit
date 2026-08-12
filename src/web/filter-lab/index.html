@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Filter Lab</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{min-height:100vh;background:#0a0a14;font-family:'Segoe UI',system-ui,sans-serif;color:#fff;}
+
+.topbar{height:54px;background:#0d0d1a;border-bottom:1px solid rgba(255,255,255,0.07);
+  display:flex;align-items:center;padding:0 20px;gap:14px;position:sticky;top:0;z-index:100;}
+.topbar-back{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.45);
+  font-size:13px;text-decoration:none;padding:6px 10px;border-radius:8px;
+  border:1px solid rgba(255,255,255,0.1);transition:all 0.15s;}
+.topbar-back:hover{color:#fff;border-color:rgba(255,255,255,0.25);}
+.topbar-title{font-size:15px;font-weight:700;flex:1;}
+.topbar-badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;
+  background:rgba(124,58,237,0.2);border:1px solid rgba(124,58,237,0.3);color:#a78bfa;}
+
+.page{padding:20px;max-width:1500px;margin:0 auto;}
+
+/* ── Source section ── */
+.source-row{display:flex;align-items:flex-start;gap:20px;margin-bottom:28px;flex-wrap:wrap;}
+.drop-zone{flex-shrink:0;width:280px;min-height:200px;border:2px dashed rgba(255,255,255,0.18);
+  border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;cursor:pointer;transition:border-color 0.2s,background 0.2s;background:rgba(255,255,255,0.03);
+  padding:20px;text-align:center;}
+.drop-zone:hover,.drop-zone.dragover{border-color:#7c3aed;background:rgba(124,58,237,0.08);}
+.drop-icon{font-size:36px;opacity:0.7;}
+.drop-text{font-size:13px;color:rgba(255,255,255,0.45);line-height:1.5;}
+.btn-sample{padding:7px 16px;background:rgba(124,58,237,0.2);border:1px solid rgba(124,58,237,0.4);
+  color:#a78bfa;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600;
+  transition:background 0.15s;white-space:nowrap;}
+.btn-sample:hover{background:rgba(124,58,237,0.35);}
+.source-preview{flex-shrink:0;display:flex;flex-direction:column;gap:8px;}
+.source-preview canvas{border-radius:10px;display:block;border:1px solid rgba(255,255,255,0.1);
+  max-width:280px;max-height:220px;object-fit:contain;}
+.source-info{color:rgba(255,255,255,0.35);font-size:11px;}
+
+/* ── Filters grid ── */
+.filters-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+@media(max-width:800px){.filters-grid{grid-template-columns:1fr;}}
+@media(max-width:1200px) and (min-width:801px){.filters-grid{grid-template-columns:repeat(2,1fr);}}
+
+/* ── Filter panel ── */
+.filter-panel{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);
+  border-radius:16px;overflow:hidden;display:flex;flex-direction:column;}
+.panel-header{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.06);
+  display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.panel-title{font-size:14px;font-weight:700;flex:1;}
+.panel-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;
+  background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.45);}
+
+.panel-canvas-wrap{background:#111;display:flex;align-items:center;justify-content:center;
+  min-height:160px;flex-shrink:0;position:relative;}
+.panel-canvas-wrap canvas{display:block;max-width:100%;height:auto;}
+.panel-empty{color:rgba(255,255,255,0.2);font-size:12px;padding:40px;text-align:center;}
+
+.panel-controls{padding:14px 16px;display:flex;flex-direction:column;gap:8px;flex:1;}
+
+/* ── Controls ── */
+.ctrl-row{display:flex;align-items:center;gap:8px;}
+.ctrl-label{font-size:11px;font-weight:600;color:rgba(255,255,255,0.5);width:82px;flex-shrink:0;}
+.ctrl-val{font-size:11px;color:rgba(255,255,255,0.35);width:34px;text-align:right;flex-shrink:0;}
+input[type=range]{flex:1;accent-color:#7c3aed;cursor:pointer;height:4px;}
+select{flex:1;padding:5px 8px;background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.1);border-radius:7px;color:#fff;font-size:12px;
+  outline:none;cursor:pointer;}
+select:focus{border-color:#7c3aed;}
+select option{background:#1a1a2e;}
+
+/* radio buttons */
+.radio-group{display:flex;gap:5px;flex-wrap:wrap;flex:1;}
+.radio-btn{padding:4px 9px;border-radius:6px;border:1px solid rgba(255,255,255,0.1);
+  background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.5);font-size:11px;
+  cursor:pointer;font-weight:600;transition:all 0.15s;white-space:nowrap;}
+.radio-btn:hover{border-color:rgba(124,58,237,0.4);color:rgba(255,255,255,0.8);}
+.radio-btn.active{background:rgba(124,58,237,0.2);border-color:rgba(124,58,237,0.5);color:#a78bfa;}
+
+/* toggle */
+.toggle-row{display:flex;align-items:center;gap:8px;}
+.pill{width:34px;height:18px;border-radius:9px;background:rgba(255,255,255,0.12);
+  position:relative;cursor:pointer;transition:background 0.2s;flex-shrink:0;}
+.pill::after{content:'';position:absolute;width:12px;height:12px;border-radius:50%;
+  background:#fff;top:3px;left:3px;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.4);}
+.pill.on{background:#7c3aed;}.pill.on::after{transform:translateX(16px);}
+.toggle-label{font-size:11px;color:rgba(255,255,255,0.5);}
+
+/* divider */
+.ctrl-divider{height:1px;background:rgba(255,255,255,0.06);margin:2px 0;}
+
+/* download */
+.btn-download{margin-top:4px;width:100%;padding:7px;background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.09);border-radius:8px;color:rgba(255,255,255,0.5);
+  font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s;}
+.btn-download:hover{background:rgba(124,58,237,0.15);border-color:rgba(124,58,237,0.4);color:#a78bfa;}
+.btn-download:disabled{opacity:0.3;cursor:default;}
+
+/* rendering spinner */
+.rendering-badge{display:none;position:absolute;top:8px;right:8px;font-size:10px;
+  font-weight:700;padding:3px 9px;border-radius:20px;
+  background:rgba(0,0,0,0.7);color:rgba(255,255,255,0.6);}
+.rendering-badge.show{display:block;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <a href="/admin" class="topbar-back">← Admin</a>
+  <span class="topbar-title">Filter Lab</span>
+  <span class="topbar-badge">B&amp;W Filters · Testing</span>
+</div>
+
+<div class="page">
+
+  <!-- Source image -->
+  <div class="source-row">
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-icon">🖼️</div>
+      <div class="drop-text">Drop an image here<br>or click to upload</div>
+      <button class="btn-sample" id="btnGradient">Use test gradient</button>
+      <button class="btn-sample" id="btnPhoto">Use test portrait</button>
+      <input type="file" id="fileInput" accept="image/*" style="display:none"/>
+    </div>
+    <div class="source-preview" id="sourcePreview" style="display:none">
+      <canvas id="srcCanvas"></canvas>
+      <div class="source-info" id="srcInfo"></div>
+      <button class="btn-sample" id="btnReset" style="width:fit-content">↺ Change image</button>
+    </div>
+  </div>
+
+  <!-- Three filter panels -->
+  <div class="filters-grid">
+
+    <!-- ── BITMAP ── -->
+    <div class="filter-panel">
+      <div class="panel-header">
+        <span class="panel-title">Bitmap / Dither</span>
+        <span class="panel-badge">1-bit B&W</span>
+      </div>
+      <div class="panel-canvas-wrap" id="bitmapWrap">
+        <div class="panel-empty" id="bitmapEmpty">Upload an image to preview</div>
+        <canvas id="bitmapCanvas" style="display:none"></canvas>
+        <div class="rendering-badge" id="bitmapSpinner">Rendering…</div>
+      </div>
+      <div class="panel-controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Method</span>
+          <div class="radio-group" id="bitmapMethodGroup">
+            <div class="radio-btn active" data-val="threshold" onclick="setBitmapMethod('threshold',this)">Threshold</div>
+            <div class="radio-btn" data-val="bayer4" onclick="setBitmapMethod('bayer4',this)">Bayer 4×4</div>
+            <div class="radio-btn" data-val="bayer8" onclick="setBitmapMethod('bayer8',this)">Bayer 8×8</div>
+            <div class="radio-btn" data-val="floyd" onclick="setBitmapMethod('floyd',this)">Floyd-Steinberg</div>
+          </div>
+        </div>
+        <div class="ctrl-divider"></div>
+        <div class="ctrl-row">
+          <span class="ctrl-label" id="bitmapThreshLabel">Threshold</span>
+          <input type="range" id="bitmapThreshold" min="0" max="255" value="128"
+            oninput="updateVal('bitmapThreshVal',this.value);scheduleBitmap()"/>
+          <span class="ctrl-val" id="bitmapThreshVal">128</span>
+        </div>
+        <div class="ctrl-row" id="bitmapPixelRow">
+          <span class="ctrl-label">Pixel Size</span>
+          <input type="range" id="bitmapPixelSize" min="1" max="16" value="1"
+            oninput="updateVal('bitmapPixelVal',this.value+'px');scheduleBitmap()"/>
+          <span class="ctrl-val" id="bitmapPixelVal">1px</span>
+        </div>
+        <button class="btn-download" id="bitmapDl" disabled onclick="dl('bitmapCanvas','bitmap.png')">⬇ Download PNG</button>
+      </div>
+    </div>
+
+    <!-- ── HALFTONE ── -->
+    <div class="filter-panel">
+      <div class="panel-header">
+        <span class="panel-title">Halftone Dot</span>
+        <span class="panel-badge">Print-style</span>
+      </div>
+      <div class="panel-canvas-wrap" id="halftoneWrap">
+        <div class="panel-empty" id="halftoneEmpty">Upload an image to preview</div>
+        <canvas id="halftoneCanvas" style="display:none"></canvas>
+        <div class="rendering-badge" id="halftoneSpinner">Rendering…</div>
+      </div>
+      <div class="panel-controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Cell Size</span>
+          <input type="range" id="halftoneCellSize" min="4" max="32" value="10"
+            oninput="updateVal('halftoneCellVal',this.value+'px');scheduleHalftone()"/>
+          <span class="ctrl-val" id="halftoneCellVal">10px</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Screen Angle</span>
+          <input type="range" id="halftoneAngle" min="0" max="89" value="45"
+            oninput="updateVal('halftoneAngleVal',this.value+'°');scheduleHalftone()"/>
+          <span class="ctrl-val" id="halftoneAngleVal">45°</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Min Dot</span>
+          <input type="range" id="halftoneMinDot" min="0" max="45" value="0"
+            oninput="updateVal('halftoneMinVal',this.value+'%');scheduleHalftone()"/>
+          <span class="ctrl-val" id="halftoneMinVal">0%</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Max Dot</span>
+          <input type="range" id="halftoneMaxDot" min="55" max="100" value="95"
+            oninput="updateVal('halftoneMaxVal',this.value+'%');scheduleHalftone()"/>
+          <span class="ctrl-val" id="halftoneMaxVal">95%</span>
+        </div>
+        <div class="ctrl-divider"></div>
+        <div class="toggle-row">
+          <div class="pill" id="halftoneInvertPill" onclick="toggleHalftoneInvert()"></div>
+          <span class="toggle-label">Invert (dark background)</span>
+        </div>
+        <button class="btn-download" id="halftoneDl" disabled onclick="dl('halftoneCanvas','halftone.png')">⬇ Download PNG</button>
+      </div>
+    </div>
+
+    <!-- ── ASCII DITHER ── -->
+    <div class="filter-panel">
+      <div class="panel-header">
+        <span class="panel-title">ASCII Dither</span>
+        <span class="panel-badge">Char mapping</span>
+      </div>
+      <div class="panel-canvas-wrap" id="asciiWrap">
+        <div class="panel-empty" id="asciiEmpty">Upload an image to preview</div>
+        <canvas id="asciiCanvas" style="display:none"></canvas>
+        <div class="rendering-badge" id="asciiSpinner">Rendering…</div>
+      </div>
+      <div class="panel-controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Cell Size</span>
+          <input type="range" id="asciiCellSize" min="4" max="28" value="8"
+            oninput="updateVal('asciiCellVal',this.value+'px');scheduleAscii()"/>
+          <span class="ctrl-val" id="asciiCellVal">8px</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Char Set</span>
+          <select id="asciiCharSet" onchange="scheduleAscii()">
+            <option value="dense">Dense — @#S%?*+;:,. </option>
+            <option value="blocks">Blocks — █▓▒░ </option>
+            <option value="simple">Simple — #*+:. </option>
+            <option value="slashes">Slashes — #|\/+:. </option>
+            <option value="dots">Dots — ●◉○◌  </option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Contrast</span>
+          <input type="range" id="asciiContrast" min="50" max="200" value="100"
+            oninput="updateVal('asciiContrastVal',this.value+'%');scheduleAscii()"/>
+          <span class="ctrl-val" id="asciiContrastVal">100%</span>
+        </div>
+        <div class="ctrl-divider"></div>
+        <div class="toggle-row">
+          <div class="pill" id="asciiInvertPill" onclick="toggleAsciiInvert()"></div>
+          <span class="toggle-label">Invert (dark background)</span>
+        </div>
+        <button class="btn-download" id="asciiDl" disabled onclick="dl('asciiCanvas','ascii_dither.png')">⬇ Download PNG</button>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page -->
+
+<script>
+'use strict';
+
+// ── Global state ─────────────────────────────────────────────────────────────
+var srcImageData = null;
+var srcW = 0, srcH = 0;
+var bitmapMethod = 'threshold';
+var halftoneInvert = false;
+var asciiInvert = false;
+
+// Debounce timers
+var _tmBitmap = null, _tmHalftone = null, _tmAscii = null;
+
+// ── Utility ──────────────────────────────────────────────────────────────────
+function toGray(r, g, b) { return 0.299*r + 0.587*g + 0.114*b; }
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function updateVal(id, val) { var el=document.getElementById(id); if(el) el.textContent=val; }
+
+function dl(canvasId, filename) {
+  var c = document.getElementById(canvasId);
+  if (!c) return;
+  var a = document.createElement('a');
+  a.download = filename;
+  a.href = c.toDataURL('image/png');
+  a.click();
+}
+
+function showCanvas(emptyId, canvasId) {
+  document.getElementById(emptyId).style.display = 'none';
+  document.getElementById(canvasId).style.display = 'block';
+}
+
+function spin(id, on) {
+  document.getElementById(id).classList.toggle('show', on);
+}
+
+// ── Image loading ─────────────────────────────────────────────────────────────
+function loadImageElement(img) {
+  var maxW = 500;
+  var scale = Math.min(1, maxW / img.naturalWidth);
+  srcW = Math.round(img.naturalWidth * scale);
+  srcH = Math.round(img.naturalHeight * scale);
+
+  var off = document.createElement('canvas');
+  off.width = srcW; off.height = srcH;
+  var octx = off.getContext('2d');
+  octx.drawImage(img, 0, 0, srcW, srcH);
+  srcImageData = octx.getImageData(0, 0, srcW, srcH);
+
+  var sc = document.getElementById('srcCanvas');
+  sc.width = srcW; sc.height = srcH;
+  sc.getContext('2d').drawImage(img, 0, 0, srcW, srcH);
+
+  document.getElementById('dropZone').style.display = 'none';
+  document.getElementById('sourcePreview').style.display = 'flex';
+  document.getElementById('srcInfo').textContent = srcW + ' × ' + srcH + ' px';
+
+  applyAll();
+  ['bitmapDl','halftoneDl','asciiDl'].forEach(function(id){
+    document.getElementById(id).disabled = false;
+  });
+}
+
+function applyAll() { applyBitmap(); applyHalftone(); applyAscii(); }
+
+function resetSource() {
+  srcImageData = null; srcW = 0; srcH = 0;
+  document.getElementById('dropZone').style.display = 'flex';
+  document.getElementById('sourcePreview').style.display = 'none';
+  ['bitmap','halftone','ascii'].forEach(function(f) {
+    document.getElementById(f+'Empty').style.display = 'block';
+    document.getElementById(f+'Canvas').style.display = 'none';
+    document.getElementById(f+'Dl').disabled = true;
+  });
+}
+
+// ── File input / drag-drop ───────────────────────────────────────────────────
+var dropZone = document.getElementById('dropZone');
+var fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('click', function(e) {
+  if (e.target.tagName === 'BUTTON') return;
+  fileInput.click();
+});
+document.getElementById('btnReset').addEventListener('click', resetSource);
+document.getElementById('fileInput').addEventListener('change', function() {
+  if (!this.files[0]) return;
+  var img = new Image();
+  img.onload = function() { loadImageElement(img); };
+  img.src = URL.createObjectURL(fileInput.files[0]);
+});
+dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', function() { dropZone.classList.remove('dragover'); });
+dropZone.addEventListener('drop', function(e) {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  var file = e.dataTransfer.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  var img = new Image();
+  img.onload = function() { loadImageElement(img); };
+  img.src = URL.createObjectURL(file);
+});
+
+// ── Test images ───────────────────────────────────────────────────────────────
+document.getElementById('btnGradient').addEventListener('click', function(e) {
+  e.stopPropagation();
+  var w=500, h=375, c=document.createElement('canvas');
+  c.width=w; c.height=h;
+  var ctx=c.getContext('2d');
+  // Gradient background
+  var bg=ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,'#111'); bg.addColorStop(0.5,'#888'); bg.addColorStop(1,'#eee');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  // Large radial circle
+  var rg=ctx.createRadialGradient(160,170,10,160,170,120);
+  rg.addColorStop(0,'#fff'); rg.addColorStop(1,'#222');
+  ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(160,170,120,0,Math.PI*2); ctx.fill();
+  // Small bright circle
+  var rg2=ctx.createRadialGradient(370,110,5,370,110,80);
+  rg2.addColorStop(0,'#fff'); rg2.addColorStop(1,'#333');
+  ctx.fillStyle=rg2; ctx.beginPath(); ctx.arc(370,110,80,0,Math.PI*2); ctx.fill();
+  // Tonal strip
+  for(var i=0;i<8;i++){
+    var gv=Math.round(i/7*220);
+    ctx.fillStyle='rgb('+gv+','+gv+','+gv+')';
+    ctx.fillRect(300+i*25,260,25,90);
+  }
+  // Label
+  ctx.fillStyle='#000'; ctx.font='bold 44px sans-serif'; ctx.fillText('FILTER',20,350);
+  var img=new Image(); img.onload=function(){loadImageElement(img);}; img.src=c.toDataURL();
+});
+
+document.getElementById('btnPhoto').addEventListener('click', function(e) {
+  e.stopPropagation();
+  // Synthetic portrait-like test image
+  var w=375, h=500, c=document.createElement('canvas');
+  c.width=w; c.height=h;
+  var ctx=c.getContext('2d');
+  // Soft background
+  var bg=ctx.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'#bbb'); bg.addColorStop(1,'#666');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  // "Skin" face ellipse
+  var face=ctx.createRadialGradient(188,200,10,188,200,130);
+  face.addColorStop(0,'#ddd'); face.addColorStop(0.6,'#bbb'); face.addColorStop(1,'#888');
+  ctx.fillStyle=face; ctx.beginPath(); ctx.ellipse(188,200,110,140,0,0,Math.PI*2); ctx.fill();
+  // Eyes
+  ctx.fillStyle='#333';
+  ctx.beginPath(); ctx.ellipse(150,180,18,12,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(226,180,18,12,0,0,Math.PI*2); ctx.fill();
+  // Darker pupil
+  ctx.fillStyle='#000';
+  ctx.beginPath(); ctx.arc(150,180,8,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(226,180,8,0,Math.PI*2); ctx.fill();
+  // Nose
+  ctx.strokeStyle='#999'; ctx.lineWidth=3; ctx.beginPath();
+  ctx.moveTo(188,200); ctx.lineTo(180,240); ctx.lineTo(200,240); ctx.stroke();
+  // Lips
+  ctx.fillStyle='#aaa';
+  ctx.beginPath(); ctx.ellipse(188,270,40,14,0,0,Math.PI*2); ctx.fill();
+  // Hair
+  var hair=ctx.createRadialGradient(188,100,10,188,100,140);
+  hair.addColorStop(0,'#555'); hair.addColorStop(1,'#222');
+  ctx.fillStyle=hair; ctx.beginPath(); ctx.ellipse(188,90,120,80,0,0,Math.PI*2); ctx.fill();
+  // Shoulder area
+  var sh=ctx.createLinearGradient(0,360,0,h);
+  sh.addColorStop(0,'#777'); sh.addColorStop(1,'#444');
+  ctx.fillStyle=sh; ctx.beginPath();
+  ctx.moveTo(0,h); ctx.lineTo(0,380); ctx.quadraticCurveTo(188,320,w,380); ctx.lineTo(w,h); ctx.fill();
+
+  var img=new Image(); img.onload=function(){loadImageElement(img);}; img.src=c.toDataURL();
+});
+
+// ── BITMAP FILTER ─────────────────────────────────────────────────────────────
+var BAYER4 = [
+  [ 0,  8,  2, 10],
+  [12,  4, 14,  6],
+  [ 3, 11,  1,  9],
+  [15,  7, 13,  5]
+];
+var BAYER8 = [
+  [ 0, 32,  8, 40,  2, 34, 10, 42],
+  [48, 16, 56, 24, 50, 18, 58, 26],
+  [12, 44,  4, 36, 14, 46,  6, 38],
+  [60, 28, 52, 20, 62, 30, 54, 22],
+  [ 3, 35, 11, 43,  1, 33,  9, 41],
+  [51, 19, 59, 27, 49, 17, 57, 25],
+  [15, 47,  7, 39, 13, 45,  5, 37],
+  [63, 31, 55, 23, 61, 29, 53, 21]
+];
+
+function setBitmapMethod(method, el) {
+  bitmapMethod = method;
+  document.querySelectorAll('#bitmapMethodGroup .radio-btn').forEach(function(b){ b.classList.remove('active'); });
+  el.classList.add('active');
+  var isThresh = (method === 'threshold');
+  document.getElementById('bitmapPixelRow').style.display = isThresh ? 'flex' : 'none';
+  document.getElementById('bitmapThreshLabel').textContent = (method==='floyd'||method.startsWith('bayer')) ? 'Exposure' : 'Threshold';
+  applyBitmap();
+}
+
+function scheduleBitmap() {
+  clearTimeout(_tmBitmap);
+  _tmBitmap = setTimeout(applyBitmap, 60);
+}
+
+function applyBitmap() {
+  if (!srcImageData) return;
+  spin('bitmapSpinner', true);
+  setTimeout(function() {
+    _applyBitmapSync();
+    spin('bitmapSpinner', false);
+  }, 0);
+}
+
+function _applyBitmapSync() {
+  var threshold = parseInt(document.getElementById('bitmapThreshold').value);
+  var pixelSize = parseInt(document.getElementById('bitmapPixelSize').value);
+  var src = srcImageData.data;
+  var canvas = document.getElementById('bitmapCanvas');
+  canvas.width = srcW; canvas.height = srcH;
+  var ctx = canvas.getContext('2d');
+  var out = ctx.createImageData(srcW, srcH);
+  var data = out.data;
+
+  if (bitmapMethod === 'floyd') {
+    // Floyd-Steinberg error diffusion
+    var gray = new Float32Array(srcW * srcH);
+    var i, n = srcW * srcH;
+    for (i=0; i<n; i++) {
+      gray[i] = toGray(src[i*4], src[i*4+1], src[i*4+2]) + (threshold - 128);
+    }
+    var x, y, idx, oldVal, newVal, err;
+    for (y=0; y<srcH; y++) {
+      for (x=0; x<srcW; x++) {
+        idx = y*srcW + x;
+        oldVal = clamp(gray[idx], 0, 255);
+        newVal = oldVal >= 128 ? 255 : 0;
+        gray[idx] = newVal;
+        err = oldVal - newVal;
+        if (x+1 < srcW)  gray[idx+1]       += err * 7/16;
+        if (y+1 < srcH) {
+          if (x>0) gray[(y+1)*srcW+x-1]     += err * 3/16;
+          gray[(y+1)*srcW+x]                 += err * 5/16;
+          if (x+1 < srcW) gray[(y+1)*srcW+x+1] += err * 1/16;
+        }
+        var oi = idx*4;
+        data[oi]=data[oi+1]=data[oi+2]=newVal; data[oi+3]=255;
+      }
+    }
+
+  } else if (bitmapMethod === 'bayer4' || bitmapMethod === 'bayer8') {
+    var matrix = bitmapMethod==='bayer4' ? BAYER4 : BAYER8;
+    var ms = bitmapMethod==='bayer4' ? 4 : 8;
+    var mmax = bitmapMethod==='bayer4' ? 16.0 : 64.0;
+    var x, y, si, g, bt, nv;
+    for (y=0; y<srcH; y++) {
+      for (x=0; x<srcW; x++) {
+        si = (y*srcW+x)*4;
+        g = toGray(src[si], src[si+1], src[si+2]) + (threshold-128);
+        bt = (matrix[y%ms][x%ms]+0.5) / mmax * 255;
+        nv = clamp(g,0,255) > bt ? 255 : 0;
+        data[si]=data[si+1]=data[si+2]=nv; data[si+3]=255;
+      }
+    }
+
+  } else {
+    // Threshold with optional pixel block size
+    var cols = Math.ceil(srcW/pixelSize), rows = Math.ceil(srcH/pixelSize);
+    var br, bc, x0, y0, x1, y1, sum, cnt, px2, py2, pi2, avg, val;
+    for (br=0; br<rows; br++) {
+      for (bc=0; bc<cols; bc++) {
+        x0=bc*pixelSize; y0=br*pixelSize;
+        x1=Math.min(x0+pixelSize,srcW); y1=Math.min(y0+pixelSize,srcH);
+        sum=0; cnt=0;
+        for (py2=y0; py2<y1; py2++) {
+          for (px2=x0; px2<x1; px2++) {
+            pi2=(py2*srcW+px2)*4;
+            sum+=toGray(src[pi2],src[pi2+1],src[pi2+2]); cnt++;
+          }
+        }
+        avg = sum/cnt;
+        val = avg>=threshold ? 255 : 0;
+        for (py2=y0; py2<y1; py2++) {
+          for (px2=x0; px2<x1; px2++) {
+            pi2=(py2*srcW+px2)*4;
+            data[pi2]=data[pi2+1]=data[pi2+2]=val; data[pi2+3]=255;
+          }
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(out, 0, 0);
+  showCanvas('bitmapEmpty','bitmapCanvas');
+}
+
+// ── HALFTONE FILTER ───────────────────────────────────────────────────────────
+function toggleHalftoneInvert() {
+  halftoneInvert = !halftoneInvert;
+  document.getElementById('halftoneInvertPill').classList.toggle('on', halftoneInvert);
+  applyHalftone();
+}
+
+function scheduleHalftone() {
+  clearTimeout(_tmHalftone);
+  _tmHalftone = setTimeout(applyHalftone, 80);
+}
+
+function applyHalftone() {
+  if (!srcImageData) return;
+  spin('halftoneSpinner', true);
+  setTimeout(function() {
+    _applyHalftoneSync();
+    spin('halftoneSpinner', false);
+  }, 0);
+}
+
+function _applyHalftoneSync() {
+  var cellSize  = parseInt(document.getElementById('halftoneCellSize').value);
+  var angleDeg  = parseFloat(document.getElementById('halftoneAngle').value);
+  var minDotFrac = parseInt(document.getElementById('halftoneMinDot').value) / 100;
+  var maxDotFrac = parseInt(document.getElementById('halftoneMaxDot').value) / 100;
+  var src = srcImageData.data;
+
+  var canvas = document.getElementById('halftoneCanvas');
+  canvas.width = srcW; canvas.height = srcH;
+  var ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = halftoneInvert ? '#000' : '#fff';
+  ctx.fillRect(0, 0, srcW, srcH);
+  ctx.fillStyle = halftoneInvert ? '#fff' : '#000';
+
+  var angle = angleDeg * Math.PI / 180;
+  var cosA = Math.cos(angle), sinA = Math.sin(angle);
+  var cx = srcW/2, cy = srcH/2;
+  var maxRadius = cellSize * 0.5;
+
+  // Find grid-coordinate bounds that cover all 4 image corners
+  var corners = [[0,0],[srcW,0],[0,srcH],[srcW,srcH]];
+  var minC=1e9, maxC=-1e9, minR=1e9, maxR=-1e9;
+  for (var ci=0; ci<4; ci++) {
+    var dx=corners[ci][0]-cx, dy=corners[ci][1]-cy;
+    var col=(dx*cosA+dy*sinA)/cellSize;
+    var row=(-dx*sinA+dy*cosA)/cellSize;
+    if(col<minC)minC=col; if(col>maxC)maxC=col;
+    if(row<minR)minR=row; if(row>maxR)maxR=row;
+  }
+  var sc2=Math.floor(minC)-1, ec2=Math.ceil(maxC)+1;
+  var sr2=Math.floor(minR)-1, er2=Math.ceil(maxR)+1;
+
+  for (var row=sr2; row<=er2; row++) {
+    for (var col=sc2; col<=ec2; col++) {
+      var gx=col*cellSize, gy=row*cellSize;
+      // Dot center in screen coordinates (rotate grid position)
+      var px=cx + gx*cosA - gy*sinA;
+      var py=cy + gx*sinA + gy*cosA;
+
+      // Clip to image (allow 1-cell margin for edge dots)
+      if (px < -cellSize || px > srcW+cellSize || py < -cellSize || py > srcH+cellSize) continue;
+
+      // Sample source brightness at dot position
+      var sx=clamp(Math.round(px), 0, srcW-1);
+      var sy2=clamp(Math.round(py), 0, srcH-1);
+      var si=(sy2*srcW+sx)*4;
+      var brightness = toGray(src[si],src[si+1],src[si+2]) / 255;
+      if (halftoneInvert) brightness = 1-brightness;
+
+      // Dark → big dot; bright → small dot
+      var radius = maxRadius * (minDotFrac + (1-brightness)*(maxDotFrac-minDotFrac));
+      if (radius < 0.3) continue;
+
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  showCanvas('halftoneEmpty','halftoneCanvas');
+}
+
+// ── ASCII DITHER FILTER ───────────────────────────────────────────────────────
+var ASCII_SETS = {
+  dense:   '@#S%?*+;:,. ',
+  blocks:  '█▓▒░ ',
+  simple:  '#*+:. ',
+  slashes: '#|\\/+:. ',
+  dots:    '●◉○◌  '
+};
+
+function toggleAsciiInvert() {
+  asciiInvert = !asciiInvert;
+  document.getElementById('asciiInvertPill').classList.toggle('on', asciiInvert);
+  applyAscii();
+}
+
+function scheduleAscii() {
+  clearTimeout(_tmAscii);
+  _tmAscii = setTimeout(applyAscii, 60);
+}
+
+function applyAscii() {
+  if (!srcImageData) return;
+  spin('asciiSpinner', true);
+  setTimeout(function() {
+    _applyAsciiSync();
+    spin('asciiSpinner', false);
+  }, 0);
+}
+
+function _applyAsciiSync() {
+  var cellSize = parseInt(document.getElementById('asciiCellSize').value);
+  var charSetKey = document.getElementById('asciiCharSet').value;
+  var contrast = parseInt(document.getElementById('asciiContrast').value) / 100;
+  var chars = ASCII_SETS[charSetKey] || ASCII_SETS.dense;
+  var src = srcImageData.data;
+  var nChars = chars.length;
+
+  var canvas = document.getElementById('asciiCanvas');
+  canvas.width = srcW; canvas.height = srcH;
+  var ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = asciiInvert ? '#000' : '#fff';
+  ctx.fillRect(0, 0, srcW, srcH);
+  ctx.fillStyle = asciiInvert ? '#fff' : '#000';
+  ctx.font = cellSize + 'px "Courier New",monospace';
+  ctx.textBaseline = 'top';
+
+  var x, y, x1, y1, px3, py3, i, sum, cnt, brightness, ci;
+  for (y=0; y<srcH; y+=cellSize) {
+    for (x=0; x<srcW; x+=cellSize) {
+      x1=Math.min(x+cellSize,srcW); y1=Math.min(y+cellSize,srcH);
+      sum=0; cnt=0;
+      for (py3=y; py3<y1; py3++) {
+        for (px3=x; px3<x1; px3++) {
+          i=(py3*srcW+px3)*4;
+          sum+=toGray(src[i],src[i+1],src[i+2]); cnt++;
+        }
+      }
+      brightness = sum/(cnt*255);
+      // Apply contrast
+      brightness = clamp((brightness - 0.5)*contrast + 0.5, 0, 1);
+      if (asciiInvert) brightness = 1-brightness;
+      ci = Math.floor(brightness*(nChars-1));
+      var ch = chars[ci];
+      if (ch && ch.trim()) ctx.fillText(ch, x, y);
+    }
+  }
+
+  showCanvas('asciiEmpty','asciiCanvas');
+}
+</script>
+</body>
+</html>

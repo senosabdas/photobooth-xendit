@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from ...container import container
 from ...database.models import DimensionTypes
 from ...services.collection import MAP_DIMENSION_TO_PIXEL
+from ...services.processing import NoUserInputRequestedError
 from ...utils.media_resizer import resize
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,13 @@ def api_cmd_confirm_get():
     try:
         container.processing_service.continue_process()
         return "OK"
+    except NoUserInputRequestedError as exc:
+        # State machine is not currently waiting for user input — a rapid second tap or
+        # late click after auto-confirm. Treat as a no-op rather than surfacing a toast.
+        # A generic RuntimeError (e.g. command queue full) falls through to the 500 below.
+        logger.info(f"/confirm ignored ({exc})")
+        return "IGNORED"
     except Exception as exc:
-        # other errors
         logger.critical(exc)
         raise HTTPException(status_code=500, detail=f"something went wrong, Exception: {exc}") from exc
 
@@ -53,8 +59,12 @@ def api_cmd_reject_get():
     try:
         container.processing_service.reject_capture()
         return "OK"
+    except NoUserInputRequestedError as exc:
+        # State machine moved on (e.g. user double-tapped Retake) — silently ignore.
+        # A generic RuntimeError (e.g. command queue full) falls through to the 500 below.
+        logger.info(f"/reject ignored ({exc})")
+        return "IGNORED"
     except Exception as exc:
-        # other errors
         logger.critical(exc)
         raise HTTPException(status_code=500, detail=f"something went wrong, Exception: {exc}") from exc
 
@@ -64,8 +74,12 @@ def api_cmd_abort_get():
     try:
         container.processing_service.abort_process()
         return "OK"
+    except NoUserInputRequestedError as exc:
+        # No job pending input — already finished or already aborted. Silent no-op.
+        # A generic RuntimeError (e.g. command queue full) falls through to the 500 below.
+        logger.info(f"/abort ignored ({exc})")
+        return "IGNORED"
     except Exception as exc:
-        # other errors
         logger.critical(exc)
         raise HTTPException(status_code=500, detail=f"something went wrong, Exception: {exc}") from exc
 

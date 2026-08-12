@@ -31,21 +31,39 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
     def total_captures_to_take(self) -> int:
         return self._get_number_of_captures_from_merge_definition(self._configuration_set.processing.merge_definition)
 
+    def _capture_slot_indices(self) -> list[int]:
+        # Indices into merge_definition for slots that still need to be captured
+        # (i.e. not pre-filled with a kept item from a partial retake and not a QR slot).
+        # captures_taken is 0..M-1 over these slots, not 0..N-1 over the full layout.
+        return [
+            i for i, s in enumerate(self._configuration_set.processing.merge_definition)
+            if not s.predefined_image and getattr(s, "slot_type", None) != "qr"
+        ]
+
+    def _camera_slot_for_capture(self) -> int | None:
+        # Map this-job captures_taken to the original slot index in merge_definition,
+        # then look up the assigned camera. Without this mapping, partial retake of
+        # slot N would always grab camera_slot_per_capture[0] (the first camera) —
+        # which is the wrong camera for any retake of slot index > 0.
+        camera_slots = self._configuration_set.processing.camera_slot_per_capture
+        if not camera_slots:
+            return None
+        capture_indices = self._capture_slot_indices()
+        if self.captures_taken >= len(capture_indices):
+            return None
+        original_slot_idx = capture_indices[self.captures_taken]
+        if original_slot_idx >= len(camera_slots):
+            return None
+        slot = camera_slots[original_slot_idx]
+        if slot is None or slot < 0:
+            return None
+        return slot
+
     def on_enter_counting(self):
         # Multi-angle: align live view with upcoming capture's backend so user
-        # sees the camera that's about to shoot during the countdown. captures_taken
-        # is the index of the next capture (0 for first, N for the Nth). When the
-        # slot has no override (-1 or out of range), we leave the live view on
-        # whatever the client requested.
-        camera_slots = self._configuration_set.processing.camera_slot_per_capture
-        if camera_slots and self.captures_taken < len(camera_slots):
-            slot = camera_slots[self.captures_taken]
-            if slot is not None and slot >= 0:
-                self._acquisition_service.set_active_live_backend(slot)
-            else:
-                self._acquisition_service.set_active_live_backend(None)
-        else:
-            self._acquisition_service.set_active_live_backend(None)
+        # sees the camera that's about to shoot during the countdown.
+        slot = self._camera_slot_for_capture()
+        self._acquisition_service.set_active_live_backend(slot)
 
         self._acquisition_service.thrill_still()
         self._acquisition_service.signalbackend_configure_optimized_for_hq_preview()
@@ -60,13 +78,7 @@ class JobModelCollage(JobModelBase[CollageConfigurationSet]):
 
         self._acquisition_service.signalbackend_configure_optimized_for_hq_capture()
 
-        camera_slots = self._configuration_set.processing.camera_slot_per_capture
-        backend_index = None
-        if camera_slots and self.captures_taken < len(camera_slots):
-            slot = camera_slots[self.captures_taken]
-            if slot is not None and slot >= 0:
-                backend_index = slot
-
+        backend_index = self._camera_slot_for_capture()
         if backend_index is not None:
             logger.info(f"dual-cam: capture {self.captures_taken + 1} using backend index {backend_index}")
             still_file = self._acquisition_service.wait_for_still_file_from_index(backend_index)

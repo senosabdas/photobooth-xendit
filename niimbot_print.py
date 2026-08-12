@@ -314,9 +314,14 @@ class NiimbotPrinter:
         """Send without waiting for response — absorbs B21 Pro's dropped first packet quirk."""
         self._ser.write(_build_packet(cmd, data))
 
-    def set_auto_shutdown_time(self, minutes: int = 0):
-        """Disable auto-shutdown (0 = never) or set timer in minutes. Cmd 0x27."""
-        return self._transceive(0x27, bytes([minutes]), RESP_OFFSET_SET)
+    def set_auto_shutdown_time(self, level: int = 4):
+        """Set firmware auto-shutdown timer. Cmd 0x27.
+        Valid values (per niimbluelib AutoShutdownTime enum):
+          1 = ~15 min, 2 = ~30 min, 3 = ~45-60 min, 4 = 60 min or NEVER (model dependent).
+        B21 Pro: value 4 is effectively 'never' — use this to keep printer awake."""
+        if level < 1 or level > 4:
+            level = 4
+        return self._transceive(0x27, bytes([level]), RESP_OFFSET_SET)
 
     def get_print_status(self) -> bytes | None:
         return self._transceive(Cmd.PRINT_STATUS, b'\x01', RESP_OFFSET_SET)
@@ -329,7 +334,7 @@ class NiimbotPrinter:
         if connect_result == 3:                      # ConnectedV3 — must call statusdata
             sd = self.get_printer_status_data()
             print(f"  StatusData: {sd.hex() if sd else 'no response'}")
-        self.set_auto_shutdown_time(0)               # keep printer awake (disable auto-off)
+        self.set_auto_shutdown_time(4)               # max timer — 'never' on B21 Pro
         self.set_label_density(density)
         self.set_label_type(1)   # 1 = WithGaps (gap paper)
         self.print_clear()
@@ -418,12 +423,35 @@ Image filter examples:
                                                                                 help="Fit mode: cover=crop (default), contain=letterbox, stretch=distort")
     parser.add_argument("--save-debug",    metavar="PATH",                      help="Save processed 1-bit image to PATH before printing (for inspection)")
     parser.add_argument("--detect-label",  action="store_true",                 help="Query printer for NFC label info and exit (no print)")
+    parser.add_argument("--keepalive",     action="store_true",                 help="Lightweight wake-ping: connect, disable auto-shutdown, heartbeat, close (no print)")
 
     args = parser.parse_args()
 
     # ── list-ports ────────────────────────────────────────────────────────────
     if args.list_ports:
         list_ports()
+        return
+
+    # ── keepalive ─────────────────────────────────────────────────────────────
+    if args.keepalive:
+        port = args.port if args.port else find_niimbot_port()
+        if not port:
+            print("ERROR: Niimbot not found. Use --port COM3.", file=sys.stderr)
+            sys.exit(1)
+        try:
+            printer = NiimbotPrinter(port)
+        except serial.SerialException as e:
+            print(f"ERROR: Cannot open {port}: {e}", file=sys.stderr)
+            sys.exit(1)
+        try:
+            resp = printer._transceive(Cmd.CONNECT, b'\x01')
+            if resp and resp[0] == 3:
+                printer.get_printer_status_data()
+            printer.set_auto_shutdown_time(4)
+            printer.send_oneway(Cmd.HEARTBEAT, bytes([1]))
+            print(f"Keepalive: {port} ok")
+        finally:
+            printer.close()
         return
 
     # ── detect-label ──────────────────────────────────────────────────────────

@@ -263,6 +263,143 @@ def process_and_generate_animation_as_mp4(files_in: list[Path], mediaitem: Media
     shutil.copy2(mediaitem.unprocessed, mediaitem.processed)
 
 
+def process_and_generate_superzoom(input_files: list[Path], mediaitem: Mediaitem):
+    """Generate superzoom MP4: stitch tele into wide crop area, then animate zoom.
+
+    No cross-dissolve — the tele image is composited directly into the crop region of the
+    wide so the zoom animation reveals tele-quality pixels without any blend transition.
+    """
+    from ..config.groups.actions import SuperzoomProcessing
+
+    config = SuperzoomProcessing(**mediaitem.pipeline_config)
+    W, H = config.canvas_width, config.canvas_height
+    frame_ms = 1000 // config.fps
+
+    if not input_files:
+        raise ValueError("superzoom needs at least one input image; got none")
+    # Superzoom needs a wide + a tele capture. If only one arrived (e.g. camera_slot_per_capture
+    # was misconfigured with a single slot, or one backend timed out), degrade gracefully by
+    # reusing the wide as the tele so we still emit a valid MP4 instead of crashing on [1].
+    wide_path = input_files[0]
+    tele_path = input_files[1] if len(input_files) > 1 else input_files[0]
+    if len(input_files) < 2:
+        logger.warning("superzoom got %d input image(s); reusing wide as tele (no real zoom detail)", len(input_files))
+
+    wide = Image.open(wide_path)
+    tele = Image.open(tele_path)
+    ImageOps.exif_transpose(wide, in_place=True)
+    ImageOps.exif_transpose(tele, in_place=True)
+    wide = wide.resize((W, H), Image.LANCZOS).convert("RGB")
+
+    # Crop area in canvas coordinates
+    fx, fy = config.focus_x, config.focus_y
+    cw = W / config.zoom_factor
+    ch = H / config.zoom_factor
+    cx = max(0.0, min(fx * W - cw / 2, W - cw))
+    cy = max(0.0, min(fy * H - ch / 2, H - ch))
+
+    # Stitch: resize tele to the crop area and paste into wide composite
+    tele_patch = tele.resize((int(cw), int(ch)), Image.LANCZOS).convert("RGB")
+    composite = wide.copy()
+    composite.paste(tele_patch, (int(cx), int(cy)))
+
+    # Original tele at full canvas size — used for the fade-in and hold frames
+    tele_canvas = tele.resize((W, H), Image.LANCZOS).convert("RGB")
+
+    hold_count = max(1, config.hold_duration_ms // frame_ms)
+    zoom_count = max(2, config.zoom_duration_ms // frame_ms)
+
+    def _ease(t: float) -> float:
+        return 3 * t**2 - 2 * t**3
+
+    n = max(1, zoom_count - 1)
+    zoom_te = [_ease(i / n) for i in range(zoom_count)]
+
+    # ── Generate canvas-size animation frames (same logic as uncrop preview) ──
+    # Pure centered zoom on tele region with crossfade to tele image.
+    ds = config.dissolve_start
+    tele_cx, tele_cy = cx + cw / 2, cy + ch / 2
+
+    def _hold_wide() -> Image.Image:
+        return composite.copy()
+
+    def _hold_tele() -> Image.Image:
+        return tele_canvas.copy()
+
+    zoom_frames: list[Image.Image] = []
+    for i in range(zoom_count):
+        te = zoom_te[i]
+        sw = W - te * (W - cw)
+        sh = H - te * (H - ch)
+        sx = tele_cx - sw / 2  # unclamped — may be negative
+        sy = tele_cy - sh / 2
+
+        frame = Image.new("RGB", (W, H), (0, 0, 0))
+        sxC = max(0.0, sx)
+        syC = max(0.0, sy)
+        sxE = min(float(W), sx + sw)
+        syE = min(float(H), sy + sh)
+        swC = sxE - sxC
+        shC = syE - syC
+        if swC > 0 and shC > 0:
+            src = composite.crop((int(sxC), int(syC), int(sxC + swC), int(syC + shC)))
+            dwC = max(1, int(round(swC / sw * W)))
+            dhC = max(1, int(round(shC / sh * H)))
+            dxC = int(round((sxC - sx) / sw * W))
+            dyC = int(round((syC - sy) / sh * H))
+            frame.paste(src.resize((dwC, dhC), Image.LANCZOS), (dxC, dyC))
+
+        if te >= ds and ds < 1.0:
+            alpha = min(1.0, (te - ds) / max(1e-6, 1.0 - ds))
+            tele_dx = round((cx - sx) / sw * W)
+            tele_dy = round((cy - sy) / sh * H)
+            tele_dw = max(1, round(cw / sw * W))
+            tele_dh = max(1, round(ch / sh * H))
+            tele_layer = frame.copy()
+            tele_layer.paste(tele.resize((tele_dw, tele_dh), Image.LANCZOS).convert("RGB"), (tele_dx, tele_dy))
+            frame = Image.blend(frame, tele_layer, alpha)
+        zoom_frames.append(frame)
+
+    frames = []
+    rev = list(reversed(zoom_frames))
+    if config.bounce:
+        if config.start_from_tele:
+            for _ in range(hold_count): frames.append(_hold_tele())
+            frames.extend(rev)
+            for _ in range(hold_count): frames.append(_hold_wide())
+            frames.extend(zoom_frames)
+            for _ in range(hold_count): frames.append(_hold_tele())
+        else:
+            for _ in range(hold_count): frames.append(_hold_wide())
+            frames.extend(zoom_frames)
+            for _ in range(hold_count): frames.append(_hold_tele())
+            frames.extend(rev)
+            for _ in range(hold_count): frames.append(_hold_wide())
+    elif config.start_from_tele:
+        for _ in range(hold_count): frames.append(_hold_tele())
+        frames.extend(rev)
+        for _ in range(hold_count): frames.append(_hold_wide())
+    else:
+        for _ in range(hold_count): frames.append(_hold_wide())
+        frames.extend(zoom_frames)
+        for _ in range(hold_count): frames.append(_hold_tele())
+
+    # ── Output crop: literal crop of the full-canvas animation ──
+    # Same animation as uncrop view, just sliced to the wide_crop window.
+    # No viewport interpolation, no AR-locking — what you see in uncrop preview
+    # is exactly what gets cropped here.
+    if config.output_crop_enabled:
+        wcx = max(0, min(config.wide_crop_x, W - max(1, config.wide_crop_w)))
+        wcy = max(0, min(config.wide_crop_y, H - max(1, config.wide_crop_h)))
+        wcw = max(1, min(config.wide_crop_w, W - wcx))
+        wch = max(1, min(config.wide_crop_h, H - wcy))
+        frames = [f.crop((wcx, wcy, wcx + wcw, wcy + wch)) for f in frames]
+
+    with MetricsTimer(process_and_generate_superzoom.__name__):
+        encode(frames, mediaitem.unprocessed, durations=frame_ms)
+    shutil.copy2(mediaitem.unprocessed, mediaitem.processed)
+
+
 def process_wigglegram_inner(files_in: list[Path], config: MulticameraProcessing, preview: bool) -> list[Image.Image]:
     ## stage: merge captured images and predefined to one image with transparency
     multicamera_images: list[Image.Image] = [Image.open(image_in) for image_in in files_in]

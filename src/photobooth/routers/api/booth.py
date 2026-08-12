@@ -52,6 +52,7 @@ def get_capture_options(action_type: str):
         canvas_width = 0
         canvas_height = 0
         bg_color = None
+        camera_slot_per_capture: list[int] = []
 
         if action_type == "image":
             if cfg.processing.img_frame_enable and cfg.processing.img_frame_file:
@@ -79,6 +80,7 @@ def get_capture_options(action_type: str):
             ]
             canvas_width = cfg.processing.canvas_width
             canvas_height = cfg.processing.canvas_height
+            camera_slot_per_capture = list(getattr(cfg.processing, "camera_slot_per_capture", []) or [])
 
         result.append({
             "index": i,
@@ -90,6 +92,7 @@ def get_capture_options(action_type: str):
             "slots": slots,
             "canvas_width": canvas_width,
             "canvas_height": canvas_height,
+            "camera_slot_per_capture": camera_slot_per_capture,
         })
 
     return JSONResponse(content=result)
