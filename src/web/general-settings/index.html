@@ -241,6 +241,30 @@
     </div>
   </div>
 
+  <div class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Trigger by Hand</div>
+        <div class="section-sub">Mulai countdown Foto dan GIF dari live view dengan pose tangan.</div>
+      </div>
+    </div>
+    <div class="field-row">
+      <label class="field-label" for="hand_trigger_enabled">Aktifkan Trigger by Hand</label>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="hand_trigger_enabled" />
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="field-row">
+      <label class="field-label" for="hand_trigger_gesture">Pose pemicu</label>
+      <select class="sel-input" id="hand_trigger_gesture">
+        <option value="open_palm">Telapak terbuka (high five)</option>
+        <option value="peace">Peace</option>
+        <option value="both">Telapak terbuka atau peace</option>
+      </select>
+    </div>
+  </div>
+
   <!-- System -->
   <div class="section">
     <div class="section-head">
@@ -325,11 +349,13 @@ function applyConfig(data) {
   document.getElementById('admin_password_enabled').checked = c.admin_password_enabled !== false;
   document.getElementById('logging_level').value = c.logging_level || 'DEBUG';
   document.getElementById('users_delete_to_recycle_dir').checked = c.users_delete_to_recycle_dir !== false;
+  document.getElementById('hand_trigger_enabled').checked = c.hand_trigger_enabled === true;
+  document.getElementById('hand_trigger_gesture').value = c.hand_trigger_gesture || 'open_palm';
 
   onPasswordToggle();
   document.getElementById('admin_password_enabled').onchange = onPasswordToggle;
 
-  ['logging_level','users_delete_to_recycle_dir'].forEach(function(id){
+  ['logging_level','users_delete_to_recycle_dir','hand_trigger_enabled','hand_trigger_gesture'].forEach(function(id){
     var el = document.getElementById(id);
     if(el) el.addEventListener('change', markDirty);
   });
@@ -402,6 +428,8 @@ async function doSave(btn, passEnabled, newPass) {
         admin_password_enabled: passEnabled,
         logging_level: document.getElementById('logging_level').value,
         users_delete_to_recycle_dir: document.getElementById('users_delete_to_recycle_dir').checked,
+        hand_trigger_enabled: document.getElementById('hand_trigger_enabled').checked,
+        hand_trigger_gesture: document.getElementById('hand_trigger_gesture').value,
       }
     };
     if (passEnabled && newPass) {

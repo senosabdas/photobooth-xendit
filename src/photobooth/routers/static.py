@@ -167,7 +167,7 @@ _ITEMPRESENTER_CSS = """<style>
 })();
 </script>"""
 
-_FRAME_SELECTOR_SCRIPT = """<script>
+_FRAME_SELECTOR_SCRIPT = """<script src="/hand-trigger.js"></script><script>
 (function(){
   // Capture originals before any wrapping
   var _xo=XMLHttpRequest.prototype.open;
@@ -176,7 +176,16 @@ _FRAME_SELECTOR_SCRIPT = """<script>
   var _cache={};
   var _modalOpen=false;
   var _uiCfg={};
-  var _actionRe=/\/api\/actions\/(image|collage|multiangle|superzoom)\/0(\?.*)?$/;
+  var _handCfg={};
+  window._pbHandTriggerEnabled=function(type){
+    return _handCfg.hand_trigger_enabled===true&&(type==='image'||type==='animation');
+  };
+  window._pbArmHandTrigger=function(cam,content,onTrigger){
+    cam.parentElement.dataset.pbHandPreview='';
+    if(!window.pbArmHandTrigger)return function(){};
+    return window.pbArmHandTrigger(cam,content,_handCfg.hand_trigger_gesture,onTrigger);
+  };
+  var _actionRe=/\\/api\\/actions\\/(image|collage|multiangle|superzoom)\\/0(\\?.*)?$/;
 
   // Load uisettings once (used by the Mulai Sekarang overlay to optionally route the
   // live preview through the slot-0 camera). Failure is silent — defaults take over.
@@ -184,7 +193,7 @@ _FRAME_SELECTOR_SCRIPT = """<script>
     var r=new XMLHttpRequest();
     _xo.call(r,'GET','/api/config');
     r.onload=function(){
-      try{var d=JSON.parse(r.responseText);_uiCfg=(d&&d.uisettings)||{};}catch(e){}
+      try{var d=JSON.parse(r.responseText);_uiCfg=d.uisettings||{};_handCfg=d.common||{};}catch(e){}
     };
     _xs.call(r,null);
   })();
@@ -451,6 +460,7 @@ _FRAME_SELECTOR_SCRIPT = """<script>
       if(selectedOpt){
         var _opt=selectedOpt,_type=selectedType;
         _close();
+        if(document.querySelector('[data-pb-hand-preview]'))return;
         // Show "ready to shoot" overlay with live camera background
         var startOv=document.createElement('div');
         startOv.style.cssText='position:fixed;inset:0;z-index:2147483641;overflow:hidden;';
@@ -481,10 +491,6 @@ _FRAME_SELECTOR_SCRIPT = """<script>
           +'box-shadow:0 8px 40px rgba(124,58,237,0.6);transition:opacity 0.15s,transform 0.1s;';
         btnStart.addEventListener('mouseover',function(){btnStart.style.opacity='0.9';btnStart.style.transform='scale(1.03)';});
         btnStart.addEventListener('mouseout',function(){btnStart.style.opacity='1';btnStart.style.transform='';});
-        btnStart.addEventListener('click',function(){
-          startOv.remove();
-          onConfirm(_opt,_type);
-        });
         var btnBack=document.createElement('button');
         btnBack.textContent='← Kembali';
         btnBack.style.cssText='background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.7);'
@@ -498,10 +504,22 @@ _FRAME_SELECTOR_SCRIPT = """<script>
         startContent.appendChild(btnBack);
         startOv.appendChild(startContent);
         document.body.appendChild(startOv);
-        // Auto-dismiss safety: if user doesn't click within 60s, fire anyway
-        var autoTimer=setTimeout(function(){if(startOv.parentNode){startOv.remove();onConfirm(_opt,_type);}},60000);
-        btnStart.addEventListener('click',function(){clearTimeout(autoTimer);},true);
-        btnBack.addEventListener('click',function(){clearTimeout(autoTimer);startOv.remove();_modalOpen=false;});
+        var handEnabled=window._pbHandTriggerEnabled(_type);
+        var stopHand=handEnabled?window._pbArmHandTrigger(camBg,startContent,fire):function(){};
+        var autoTimer=setTimeout(handEnabled?close:fire,60000);
+        function close(){
+          clearTimeout(autoTimer);
+          stopHand();
+          camBg.removeAttribute('src');
+          startOv.remove();
+        }
+        function fire(){
+          if(!startOv.isConnected)return;
+          close();
+          onConfirm(_opt,_type);
+        }
+        btnStart.addEventListener('click',fire);
+        btnBack.addEventListener('click',close);
       }
     });
     rightFoot.appendChild(btnOk);
@@ -660,13 +678,20 @@ _FRAME_SELECTOR_SCRIPT = """<script>
       return;
     }
     var imgOpts=null,colOpts=null;
+    function fireWithoutPicker(type,idx,opt){
+      if(window._pbHandTriggerEnabled(type)){
+        window._pbShowStartOverlay((opt&&opt.name)||'Foto',function(){onFire(type,idx);},type,_startOverlayStreamUrl(opt));
+      }else{
+        onFire(type,idx);
+      }
+    }
     function _tryRender(){
       if(imgOpts===null||colOpts===null)return;
       // All empty → fire immediately
-      if(imgOpts.length===0&&colOpts.length===0){onFire(triggerType,0);return;}
+      if(imgOpts.length===0&&colOpts.length===0){fireWithoutPicker(triggerType,0);return;}
       // Single image option, no collage → fire immediately (nothing to choose)
       if(triggerType==='image'&&imgOpts.length<=1&&colOpts.length===0){
-        onFire('image',imgOpts.length?imgOpts[0].index:0);return;
+        fireWithoutPicker('image',imgOpts.length?imgOpts[0].index:0,imgOpts[0]);return;
       }
       // Single collage option → fire immediately
       if(triggerType==='collage'&&colOpts.length<=1&&imgOpts.length===0){
@@ -777,14 +802,14 @@ _FRAME_SELECTOR_SCRIPT = """<script>
 </script>"""
 
 
-_TUTORIAL_SCRIPT = """<script>
+_TUTORIAL_SCRIPT = r"""<script>
 (function(){
   // Capture frame-selector-wrapped XHR/fetch (runs after _FRAME_SELECTOR_SCRIPT)
   var _txo=XMLHttpRequest.prototype.open;
   var _txs=XMLHttpRequest.prototype.send;
   var _tof=(typeof window.fetch==='function')?window.fetch:null;
 
-  var _tutRe=/\/api\/actions\/(\w+)\/0(\?.*)?$/;
+  var _tutRe=/\/api\/actions\/(\w+)\/(\d+)(\?.*)?$/;
   var _needsPicker=['image','collage','multiangle','superzoom'];
   var _tutOpen=false;
   var _tutFeatures=[];
@@ -864,11 +889,15 @@ _TUTORIAL_SCRIPT = """<script>
     return{icon:icon,title:title,sub:sub,mediaSrc:mediaSrc,steps:steps};
   }
 
-  function _showStartOverlay(label,onFire){
+  function _showStartOverlay(label,onFire,act,streamUrl,onCancel){
+    if(document.querySelector('[data-pb-hand-preview]')){
+      if(onCancel)onCancel();
+      return;
+    }
     var so=document.createElement('div');
     so.style.cssText='position:fixed;inset:0;z-index:2147483641;overflow:hidden;font-family:sans-serif;';
     var cam=document.createElement('img');
-    cam.src='/api/aquisition/stream.mjpg';
+    cam.src=streamUrl||'/api/aquisition/stream.mjpg';
     cam.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
     cam.onerror=function(){cam.style.display='none';so.style.background='#000';};
     so.appendChild(cam);
@@ -897,15 +926,33 @@ _TUTORIAL_SCRIPT = """<script>
       +'font-weight:700;cursor:pointer;letter-spacing:0.2px;transition:background 0.15s,color 0.15s,border-color 0.15s;';
     btnB.addEventListener('mouseover',function(){btnB.style.background='rgba(255,255,255,0.2)';btnB.style.color='#fff';btnB.style.borderColor='rgba(255,255,255,0.4)';});
     btnB.addEventListener('mouseout',function(){btnB.style.background='rgba(255,255,255,0.1)';btnB.style.color='rgba(255,255,255,0.7)';btnB.style.borderColor='rgba(255,255,255,0.2)';});
-    var autoT=setTimeout(function(){if(so.parentNode){so.remove();onFire();}},60000);
-    btnS.addEventListener('click',function(){clearTimeout(autoT);so.remove();onFire();});
-    btnB.addEventListener('click',function(){clearTimeout(autoT);so.remove();});
     cnt.appendChild(lbl);cnt.appendChild(btnS);cnt.appendChild(btnB);
     so.appendChild(cnt);document.body.appendChild(so);
+    var handEnabled=window._pbHandTriggerEnabled(act);
+    var stopHand=handEnabled?window._pbArmHandTrigger(cam,cnt,fire):function(){};
+    var autoT=setTimeout(handEnabled?cancel:fire,60000);
+    function close(){
+      clearTimeout(autoT);
+      stopHand();
+      cam.removeAttribute('src');
+      so.remove();
+    }
+    function fire(){
+      if(!so.isConnected)return;
+      close();
+      onFire();
+    }
+    function cancel(){
+      close();
+      if(onCancel)onCancel();
+    }
+    btnS.addEventListener('click',fire);
+    btnB.addEventListener('click',cancel);
   }
+  window._pbShowStartOverlay=_showStartOverlay;
 
   function _showTutorial(act,onContinue){
-    if(_tutOpen)return;
+    if(_tutOpen||document.querySelector('[data-pb-hand-preview]'))return;
     _tutOpen=true;
     var d=_getTutData(act);
 
@@ -1016,7 +1063,7 @@ _TUTORIAL_SCRIPT = """<script>
     bc.addEventListener('click',function(){
       ov.remove();_tutOpen=false;
       if(_needsPicker.indexOf(act)!==-1){onContinue();}
-      else{_showStartOverlay(d.title,onContinue);}
+      else{_showStartOverlay(d.title,onContinue,act);}
     });
 
     var bk=document.createElement('button');
@@ -1036,11 +1083,20 @@ _TUTORIAL_SCRIPT = """<script>
   // XHR intercept — outermost layer (wraps frame selector's overrides)
   XMLHttpRequest.prototype.open=function(method,url){
     var m=_tutRe.exec(url);
-    if(method.toUpperCase()==='GET'&&m){this._tutAct=m[1];}
+    if(method.toUpperCase()==='GET'&&m){
+      if(m[2]==='0')this._tutAct=m[1];
+      else if(window._pbHandTriggerEnabled(m[1]))this._handAct=m[1];
+    }
     return _txo.apply(this,arguments);
   };
   XMLHttpRequest.prototype.send=function(body){
     var self=this;
+    if(self._handAct){
+      var handAct=self._handAct;
+      delete self._handAct;
+      _showStartOverlay(_getTutData(handAct).title,function(){_txs.call(self,body);},handAct);
+      return;
+    }
     if(self._tutAct){
       var act=self._tutAct;
       delete self._tutAct;
@@ -1065,7 +1121,14 @@ _TUTORIAL_SCRIPT = """<script>
       var url=typeof input==='string'?input:(input&&input.url?input.url:'');
       var m=_tutRe.exec(url);
       var method=(init&&init.method?init.method:'GET').toUpperCase();
-      if(m&&method==='GET'){
+      if(m&&method==='GET'&&m[2]!=='0'&&window._pbHandTriggerEnabled(m[1])){
+        return new Promise(function(resolve,reject){
+          _showStartOverlay(_getTutData(m[1]).title,function(){
+            _tof.call(window,input,init).then(resolve,reject);
+          },m[1],undefined,function(){reject(new DOMException('Capture cancelled','AbortError'));});
+        });
+      }
+      if(m&&method==='GET'&&m[2]==='0'){
         var act=m[1];
         return new Promise(function(resolve,reject){
           _showTutorial(act,function(){

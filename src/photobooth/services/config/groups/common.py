@@ -32,6 +32,10 @@ class GroupCommon(BaseModel):
         default="DEBUG",
         description="Log verbosity. File is writte to disc, and latest log is displayed also in UI.",
     )
+    hand_trigger_enabled: bool = Field(default=False, description="Allow hand gestures to start Photo and GIF capture.")
+    hand_trigger_gesture: Literal["open_palm", "peace", "both"] = Field(
+        default="open_palm", description="Hand gesture accepted in the Photo and GIF live preview."
+    )
 
     users_delete_to_recycle_dir: bool = Field(
         default=True,
