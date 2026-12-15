@@ -15,7 +15,7 @@
       --accent: #7c3aed;
       --accent2: #2563eb;
       --text: #e2e8f0;
-      --muted: rgba(255,255,255,0.45);
+      --muted: rgba(255,255,255,0.65);
       --danger: #ef4444;
       --success: #22c55e;
     }
@@ -168,14 +168,14 @@
       position: absolute; width: 10px; height: 10px; background: #7c3aed;
       border: 2px solid #fff; border-radius: 2px; z-index: 10;
     }
-    .rh.tl { top:-5px; left:-5px; cursor: nw-resize; }
-    .rh.tr { top:-5px; right:-5px; cursor: ne-resize; }
-    .rh.bl { bottom:-5px; left:-5px; cursor: sw-resize; }
-    .rh.br { bottom:-5px; right:-5px; cursor: se-resize; }
-    .rh.tm { top:-5px; left:50%;transform:translateX(-50%); cursor: n-resize; }
-    .rh.bm { bottom:-5px; left:50%;transform:translateX(-50%); cursor: s-resize; }
-    .rh.ml { left:-5px; top:50%;transform:translateY(-50%); cursor: w-resize; }
-    .rh.mr { right:-5px; top:50%;transform:translateY(-50%); cursor: e-resize; }
+    .rh.tl { top:0; left:0; cursor: nw-resize; }
+    .rh.tr { top:0; right:0; cursor: ne-resize; }
+    .rh.bl { bottom:0; left:0; cursor: sw-resize; }
+    .rh.br { bottom:0; right:0; cursor: se-resize; }
+    .rh.tm { top:0; left:50%;transform:translateX(-50%); cursor: n-resize; }
+    .rh.bm { bottom:0; left:50%;transform:translateX(-50%); cursor: s-resize; }
+    .rh.ml { left:0; top:50%;transform:translateY(-50%); cursor: w-resize; }
+    .rh.mr { right:0; top:50%;transform:translateY(-50%); cursor: e-resize; }
 
     .frame-wrapper {
       position: absolute; box-sizing: border-box;
@@ -206,15 +206,56 @@
     .frh.ml { left:-6px; top:50%; transform:translateY(-50%); cursor: w-resize; }
     .frh.mr { right:-6px; top:50%; transform:translateY(-50%); cursor: e-resize; }
 
-    .canvas-hint {
-      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-      background: rgba(0,0,0,0.6); color: rgba(255,255,255,0.6); font-size: 11px;
-      padding: 4px 10px; border-radius: 20px; pointer-events: none; white-space: nowrap;
+    .header { white-space: nowrap; }
+    .header .btn { width: auto; flex: none; height: 32px; }
+    #btnSave { min-width: 104px; }
+    .save-status { overflow: hidden; text-overflow: ellipsis; }
+    .header-title { margin-right: 16px; }
+    .header .save-status { margin-left: auto; }
+    .editor-area { min-width: 0; padding: 0; }
+    .canvas-tools {
+      display: flex; align-items: center; gap: 5px; flex: none;
+      width: 100%; padding: 8px 14px; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .canvas-label { margin: 0 auto 0 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .canvas-tools button { padding: 5px 10px; min-width: 30px; height: 28px; }
+    #zoomValue { width: 56px; font-variant-numeric: tabular-nums; }
+    .canvas-viewport {
+      flex: 1; min-height: 0; width: 100%; display: flex; overflow: auto; padding: 18px;
+      background-image: radial-gradient(#ffffff17 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .canvas-container { margin: auto; }
+    .canvas-hint { padding: 7px; font-size: 11px; color: var(--muted); }
+    .panel-nav {
+      position: sticky; top: 0; z-index: 2; background: var(--surface);
+      display: flex; padding: 6px; gap: 3px; border-bottom: 1px solid var(--border);
+    }
+    .panel-nav button {
+      flex: 1; padding: 8px 4px; color: var(--muted); background: none;
+      border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .panel-nav button:hover { background: var(--surface2); color: white; }
+    .panel-nav button[aria-pressed="true"] { background: #453177; color: #fff; }
+    .panel > * { flex-shrink: 0; }
+    .panel .form-inp, .panel .form-row-2 > div { min-width: 0; }
+    .printer-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .printer-controls select { grid-column: 1 / -1; }
+    .printer-controls button { padding: 7px 4px; }
+    .panel button:focus-visible, .header button:focus-visible, .canvas-tools button:focus-visible {
+      outline: 2px solid #c4b5fd; outline-offset: 1px;
+    }
+    @media (max-width: 1150px) {
+      .header { gap: 7px; padding: 0 10px; }
+      .header-title { margin-right: 0; }
+      .sidebar { width: 196px; }
+      .canvas-tools { padding-inline: 8px; }
     }
 
     /* Right panel */
     .panel {
-      width: 260px; flex-shrink: 0; background: var(--surface);
+      width: clamp(276px, 22vw, 330px); flex-shrink: 0; background: var(--surface);
       border-left: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column;
     }
     .panel-section { border-bottom: 1px solid var(--border); padding: 14px; }
@@ -289,7 +330,7 @@
     <button class="btn btn-sm btn-ghost" onclick="undo()" title="Ctrl+Z" id="btnUndo">↩ Undo</button>
     <button class="btn btn-sm btn-ghost" onclick="redo()" title="Ctrl+Y" id="btnRedo">↪ Redo</button>
     <button class="btn btn-sm btn-ghost" onclick="window.location='/'">← Kembali</button>
-    <button class="btn btn-sm btn-primary" onclick="saveConfig()" id="btnSave">Simpan</button>
+    <button class="btn btn-sm btn-primary" onclick="saveConfig()" id="btnSave" title="Simpan (Ctrl+S)">Simpan</button>
   </div>
 
   <div class="workspace">
@@ -322,7 +363,14 @@
 
     <!-- Canvas editor -->
     <div class="editor-area">
-      <div class="canvas-label" id="canvasLabel">Klik area kosong untuk tambah slot foto</div>
+      <div class="canvas-tools" role="group" aria-label="Zoom kanvas">
+        <span class="canvas-label" id="canvasLabel"></span>
+        <button class="btn btn-sm btn-ghost" onclick="zoomCanvas(0.8)" title="Perkecil" aria-label="Perkecil">−</button>
+        <button class="btn btn-sm btn-ghost" id="zoomValue" onclick="zoomCanvas(1 / scale)" title="Ukuran asli (100%)">100%</button>
+        <button class="btn btn-sm btn-ghost" onclick="zoomCanvas(1.25)" title="Perbesar" aria-label="Perbesar">+</button>
+        <button class="btn btn-sm btn-ghost" onclick="fitCanvas()" title="Tampilkan seluruh kanvas">Fit</button>
+      </div>
+      <div class="canvas-viewport" id="canvasViewport">
       <div class="canvas-container" id="canvasContainer"
            onmousedown="onCanvasMouseDown(event)"
            onmousemove="onMouseMove(event)"
@@ -335,15 +383,22 @@
           <div class="frh tm" data-fh="tm"></div><div class="frh bm" data-fh="bm"></div>
           <div class="frh ml" data-fh="ml"></div><div class="frh mr" data-fh="mr"></div>
         </div>
-        <div class="canvas-hint" id="canvasHint">Klik slot untuk pilih · Drag untuk pindah · Pojok/tepi untuk resize</div>
       </div>
+      </div>
+      <div class="canvas-hint">Geser slot untuk memindahkan · Tarik tepi untuk mengubah ukuran</div>
     </div>
 
     <!-- Right panel -->
     <div class="panel">
+      <nav class="panel-nav" aria-label="Pengaturan layout">
+        <button data-tab="layout" onclick="showPanel('layout')">Layout</button>
+        <button data-tab="slot" onclick="showPanel('slot')">Slot</button>
+        <button data-tab="frame" onclick="showPanel('frame')">Frame</button>
+        <button data-tab="print" onclick="showPanel('print')">Printer</button>
+      </nav>
 
       <!-- Paper & Print settings -->
-      <div class="panel-section">
+      <div class="panel-section" data-section="layout">
         <div class="panel-section-title">Kertas &amp; Print</div>
         <div class="form-row">
           <label class="form-label">Ukuran Kertas</label>
@@ -395,7 +450,7 @@
       </div>
 
       <!-- Canvas settings -->
-      <div class="panel-section">
+      <div class="panel-section" data-section="layout">
         <div class="panel-section-title">Canvas</div>
         <div class="form-row">
           <label class="form-label">Nama Layout</label>
@@ -430,16 +485,16 @@
       </div>
 
       <!-- Printer settings per layout -->
-      <div class="panel-section">
+      <div class="panel-section" data-section="print">
         <div class="panel-section-title">Printer</div>
         <div class="form-row">
           <label class="form-label">Printer (override)</label>
-          <div style="display:flex;gap:6px;align-items:center">
+          <div class="printer-controls">
             <select class="form-inp" id="printPrinter" onchange="onPrintPrinterChange()" style="flex:1;min-width:0">
               <option value="">(Gunakan printer global)</option>
             </select>
-            <button class="btn btn-sm btn-ghost" onclick="openPrinterPrefs()" title="Buka Printer Preferences Windows">⚙️</button>
-            <button class="btn btn-sm btn-ghost" onclick="doTestPrint()" title="Test Print">🖨️</button>
+            <button class="btn btn-sm btn-ghost" onclick="openPrinterPrefs()" title="Buka Printer Preferences Windows">Pengaturan</button>
+            <button class="btn btn-sm btn-ghost" onclick="doTestPrint()" title="Test Print">Tes Cetak</button>
           </div>
           <input class="form-inp" id="printPrinterManual" type="text"
             placeholder="Atau ketik COM port, mis: COM3"
@@ -465,7 +520,7 @@
       </div>
 
       <!-- Frame overlay -->
-      <div class="panel-section">
+      <div class="panel-section" data-section="frame">
         <div class="panel-section-title">Frame Overlay</div>
         <img class="frame-preview" id="framePrev" />
         <div class="form-row">
@@ -493,9 +548,9 @@
       </div>
 
       <!-- Slot properties -->
-      <div class="panel-section" id="slotPanel">
+      <div class="panel-section" data-section="slot" id="slotPanel">
         <div class="panel-section-title">Slot Terpilih</div>
-        <div id="slotNoSel" class="no-selection">Pilih slot untuk edit properti.<br>Klik canvas untuk tambah slot baru.</div>
+        <div id="slotNoSel" class="no-selection">Pilih slot untuk edit properti.<br>Gunakan tombol + di Layers untuk menambah slot.</div>
         <div id="slotProps" style="display:none">
           <div class="form-row-2">
             <div><label class="form-label">X (px)</label><input class="form-inp" id="sX" type="number" oninput="onSlotPropChange()" /></div>
@@ -562,7 +617,7 @@
       </div>
 
       <!-- Add slot button -->
-      <div class="panel-section">
+      <div class="panel-section" data-section="slot">
         <div class="panel-section-title">Tambah Slot</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <button class="btn btn-sm btn-ghost" onclick="addSlot(false)">📷 Foto</button>
@@ -572,7 +627,7 @@
       </div>
 
       <!-- Delete layout -->
-      <div class="panel-section">
+      <div class="panel-section" data-section="layout">
         <button class="btn btn-sm btn-danger" style="width:100%" onclick="deleteLayout()">🗑 Hapus Layout Ini</button>
       </div>
 
@@ -621,14 +676,17 @@ var layerDragIsFrame = false;
 // ── Undo / Redo ────────────────────────────────────────────────────
 var _history = [];
 var _historyIdx = -1;
+var savedLayouts = '';
 var _MAX_HISTORY = 60;
 var _historyDebounce = null;
 
 function pushHistory() {
   if (_historyDebounce) { clearTimeout(_historyDebounce); _historyDebounce = null; }
+  var snapshot = JSON.stringify(allLayouts);
+  if (_history[_historyIdx] === snapshot) return;
   // Drop any redo states ahead of cursor
   _history = _history.slice(0, _historyIdx + 1);
-  _history.push(JSON.stringify(allLayouts));
+  _history.push(snapshot);
   if (_history.length > _MAX_HISTORY) _history.shift();
   else _historyIdx++;
 }
@@ -639,18 +697,21 @@ function pushHistoryDebounced() {
 }
 
 function undo() {
+  // Most commands snapshot before mutating. Preserve the latest result for redo.
+  pushHistory();
   if (_historyIdx <= 0) return;
   _historyIdx--;
   _restoreHistory();
 }
 
 function redo() {
+  if (JSON.stringify(allLayouts) !== _history[_historyIdx]) return;
   if (_historyIdx >= _history.length - 1) return;
   _historyIdx++;
-  _restoreHistory();
+  _restoreHistory(true);
 }
 
-function _restoreHistory() {
+function _restoreHistory(isRedo) {
   allLayouts = JSON.parse(_history[_historyIdx]);
   if (activeIdx >= allLayouts.length) activeIdx = allLayouts.length - 1;
   var proc = allLayouts[activeIdx].processing;
@@ -658,13 +719,10 @@ function _restoreHistory() {
   canvasH = proc.canvas_height || 1080;
   selectedSlot = null;
   document.getElementById('frameWrapper').classList.remove('frame-selected');
+  document.getElementById('layoutName').value = allLayouts[activeIdx].name || '';
   // Sync canvas inputs
   _setCanvasInputs(canvasW, canvasH);
-  var bgColor = proc.canvas_fill_background_color || '#ffffff';
-  document.getElementById('canvasContainer').style.backgroundColor = bgColor;
-  var hexColor = rgbToHex(bgColor) || bgColor;
-  document.getElementById('bgColor').value = hexColor;
-  document.getElementById('bgColorHex').textContent = hexColor;
+  restoreCanvasColor(proc);
   // Restore frame
   updateFrameOverlay(proc.canvas_img_front_file || '');
   applyFrameLockStyle();
@@ -672,10 +730,9 @@ function _restoreHistory() {
   restorePrinterControls(proc);
   renderLayoutList();
   fitCanvas();
-  renderSlots();
   updateSlotPanel();
   renderLayers();
-  setSaveStatus('saving', '↩ Undo');
+  setSaveStatus('saving', isRedo ? '↪ Redo' : '↩ Undo');
   setTimeout(function(){ setSaveStatus('',''); }, 1200);
 }
 
@@ -684,6 +741,11 @@ document.getElementById('loginPass').addEventListener('keydown', function(e){ if
 
 // ── Global keyboard shortcuts ──────────────────────────────────────
 document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && document.getElementById('app').style.display === 'flex') {
+    e.preventDefault();
+    if (allLayouts.length && !document.getElementById('btnSave').disabled) saveConfig();
+    return;
+  }
   // Skip if user is typing in an input/select/textarea
   var tag = document.activeElement ? document.activeElement.tagName : '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -702,16 +764,14 @@ document.addEventListener('keydown', function(e) {
     e.preventDefault();
     var frameWrapper = document.getElementById('frameWrapper');
     if (selectedSlot !== null) {
-      pushHistory();
       deleteSelectedSlot();
     } else if (frameWrapper.classList.contains('frame-selected')) {
-      pushHistory();
       removeFrame();
     }
   }
   if (ctrl && e.key.toLowerCase() === 'd') {
     e.preventDefault();
-    if (selectedSlot !== null) { pushHistory(); duplicateSelectedSlot(); }
+    if (selectedSlot !== null) duplicateSelectedSlot();
   }
 });
 
@@ -798,15 +858,16 @@ async function loadConfig() {
   activeIdx = 0;
   selectLayout(0);
   // Seed history with initial loaded state
-  _history = [JSON.stringify(allLayouts)];
+  clearTimeout(_historyDebounce);
+  savedLayouts = JSON.stringify(allLayouts);
+  _history = [savedLayouts];
   _historyIdx = 0;
 }
 
 async function switchActionType(newType) {
   if (newType !== 'collage' && newType !== 'multiangle') return;
   if (newType === currentActionType) return;
-  // Warn if there are unsaved changes — undo history seed is the saved state.
-  var isDirty = _history.length > 0 && _history[0] !== JSON.stringify(allLayouts);
+  var isDirty = savedLayouts !== JSON.stringify(allLayouts);
   if (isDirty) {
     var ok = confirm('Ada perubahan yang belum disimpan di mode "' + currentActionType + '". Pindah mode akan membuang perubahan tersebut. Lanjut?');
     if (!ok) {
@@ -886,6 +947,8 @@ async function saveConfig() {
 
   var payload = { actions: {} };
   payload.actions[currentActionType] = allLayouts;
+  var savingMode = currentActionType;
+  var savingLayouts = JSON.stringify(allLayouts);
   try {
     var _headers = { 'Content-Type': 'application/json' };
     if (token && token !== '__bypass__') _headers['Authorization'] = 'Bearer ' + token;
@@ -895,6 +958,7 @@ async function saveConfig() {
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (savingMode === currentActionType) savedLayouts = savingLayouts;
     setSaveStatus('saved', '✓ Tersimpan');
     showToast('Config berhasil disimpan!');
     setTimeout(() => setSaveStatus('',''), 3000);
@@ -1151,20 +1215,25 @@ function duplicateLayout(srcIdx) {
 }
 
 // ── Layout list ────────────────────────────────────────────────────
+function layoutCaption(layout, index) {
+  var captures = (layout.processing.merge_definition || []).filter(_isPhotoSlot).length;
+  return (layout.name || 'Layout ' + (index + 1)) + ' (' + captures + ' foto)';
+}
+
 function renderLayoutList() {
   var sel = document.getElementById('layoutSelect');
   sel.innerHTML = '';
   allLayouts.forEach(function(l, i) {
-    var captures = (l.processing.merge_definition || []).filter(function(s){ return !s.predefined_image; }).length;
     var opt = document.createElement('option');
     opt.value = i;
-    opt.textContent = (l.name || 'Layout ' + (i + 1)) + ' (' + captures + ' foto)';
+    opt.textContent = layoutCaption(l, i);
     sel.appendChild(opt);
   });
   sel.value = activeIdx;
 }
 
 function selectLayout(i) {
+  showPanel('layout');
   activeIdx = i;
   var layout = allLayouts[i];
   canvasW = layout.processing.canvas_width || 1920;
@@ -1173,16 +1242,7 @@ function selectLayout(i) {
   document.getElementById('layoutName').value = layout.name || '';
   _setCanvasInputs(canvasW, canvasH);
 
-  var bgColor = layout.processing.canvas_fill_background_color || '#ffffff';
-  // Normalize named colors
-  var tmpDiv = document.createElement('div');
-  tmpDiv.style.color = bgColor;
-  document.body.appendChild(tmpDiv);
-  var computed = window.getComputedStyle(tmpDiv).color;
-  document.body.removeChild(tmpDiv);
-  var hexColor = rgbToHex(computed) || '#ffffff';
-  document.getElementById('bgColor').value = hexColor;
-  document.getElementById('bgColorHex').textContent = hexColor;
+  restoreCanvasColor(layout.processing);
 
   var framePath = layout.processing.canvas_img_front_file || '';
   updateFrameOverlay(framePath);
@@ -1194,12 +1254,12 @@ function selectLayout(i) {
   renderLayoutList();
   selectedSlot = null;
   fitCanvas();
-  renderSlots();
   updateSlotPanel();
   renderLayers();
 }
 
 function addLayout(silent) {
+  if (!silent) pushHistory();
   var newName = 'Layout ' + (allLayouts.length + 1);
   allLayouts.push({
     name: newName,
@@ -1242,24 +1302,55 @@ function addLayout(silent) {
 function deleteLayout() {
   if (allLayouts.length <= 1) { showToast('Minimal 1 layout harus ada.'); return; }
   if (!confirm('Hapus layout "' + allLayouts[activeIdx].name + '"?')) return;
+  pushHistory();
   allLayouts.splice(activeIdx, 1);
   selectLayout(Math.max(0, activeIdx - 1));
   renderLayoutList();
 }
 
 // ── Canvas sizing ──────────────────────────────────────────────────
-function fitCanvas() {
-  var area = document.querySelector('.editor-area');
-  var maxW = area.clientWidth - 40;
-  var maxH = area.clientHeight - 60;
-  scale = Math.min(maxW / canvasW, maxH / canvasH, 1);
+function showPanel(name) {
+  var panel = document.querySelector('.panel');
+  panel.querySelectorAll('[data-tab]').forEach(function(button) {
+    button.setAttribute('aria-pressed', String(button.dataset.tab === name));
+  });
+  panel.querySelectorAll('[data-section]').forEach(function(section) {
+    section.hidden = section.dataset.section !== name;
+  });
+  panel.scrollTop = 0;
+}
 
+function zoomCanvas(factor) {
+  var view = document.getElementById('canvasViewport');
+  var cc = document.getElementById('canvasContainer');
+  var before = cc.getBoundingClientRect();
+  var rect = view.getBoundingClientRect();
+  var x = (rect.left + view.clientWidth / 2 - before.left) / scale;
+  var y = (rect.top + view.clientHeight / 2 - before.top) / scale;
+  drawCanvas(Math.max(Math.min(0.05, fitScale()), Math.min(4, scale * factor)));
+  var after = cc.getBoundingClientRect();
+  view.scrollLeft += after.left + x * scale - rect.left - view.clientWidth / 2;
+  view.scrollTop += after.top + y * scale - rect.top - view.clientHeight / 2;
+}
+
+function fitScale() {
+  var view = document.getElementById('canvasViewport');
+  return Math.min((view.offsetWidth - 36) / canvasW, (view.offsetHeight - 36) / canvasH, 1);
+}
+
+function fitCanvas() {
+  drawCanvas(fitScale());
+}
+
+function drawCanvas(nextScale) {
+  scale = Math.max(0.001, nextScale);
+  document.getElementById('zoomValue').textContent = Math.round(scale * 100) + '%';
   var cc = document.getElementById('canvasContainer');
   cc.style.width  = Math.round(canvasW * scale) + 'px';
   cc.style.height = Math.round(canvasH * scale) + 'px';
 
   document.getElementById('canvasLabel').textContent =
-    canvasW + ' × ' + canvasH + ' px  (skala ' + Math.round(scale*100) + '%)';
+    canvasW + ' × ' + canvasH + ' px';
 
   // Re-apply frame overlay position with new scale
   var proc = allLayouts[activeIdx] && allLayouts[activeIdx].processing;
@@ -1291,6 +1382,13 @@ var SLOT_COLORS = [
   { bg: 'rgba(236,72,153,0.82)',  border: '#ec4899', text: '#fff' },  // pink
 ];
 
+function positionSlot(div, s) {
+  div.style.left   = Math.round(s.pos_x * scale) + 'px';
+  div.style.top    = Math.round(s.pos_y * scale) + 'px';
+  div.style.width  = Math.round(s.width * scale) + 'px';
+  div.style.height = Math.round(s.height * scale) + 'px';
+}
+
 function renderSlots() {
   var cc = document.getElementById('canvasContainer');
   cc.querySelectorAll('.slot').forEach(function(el){ el.remove(); });
@@ -1311,10 +1409,7 @@ function renderSlots() {
       (i === selectedSlot ? ' selected' : '');
     div.dataset.slotIdx = i;
 
-    div.style.left   = Math.round(s.pos_x * scale) + 'px';
-    div.style.top    = Math.round(s.pos_y * scale) + 'px';
-    div.style.width  = Math.round(s.width * scale) + 'px';
-    div.style.height = Math.round(s.height * scale) + 'px';
+    positionSlot(div, s);
     div.style.overflow = 'hidden';
     div.style.zIndex = (i === selectedSlot) ? 999 : (s.pos_z !== undefined ? s.pos_z : 0);
 
@@ -1338,7 +1433,8 @@ function renderSlots() {
       // Big centered number
       var numEl = document.createElement('div');
       var pxH   = Math.round(s.height * scale);
-      var fontSize = Math.max(12, Math.min(Math.round(pxH * 0.55), 120));
+      var pxW = Math.round(s.width * scale);
+      var fontSize = Math.max(9, Math.min(Math.round(pxH * 0.55), (pxW - 6) / String(thisPhotoNum).length, 120));
       numEl.style.cssText =
         'position:absolute;inset:0;display:flex;flex-direction:column;' +
         'align-items:center;justify-content:center;pointer-events:none;';
@@ -1347,10 +1443,12 @@ function renderSlots() {
           'color:' + col.text + ';text-shadow:0 2px 8px rgba(0,0,0,0.25)">' +
           thisPhotoNum +
         '</span>' +
-        '<span style="font-size:' + Math.max(9, Math.round(fontSize * 0.22)) + 'px;' +
+        '<span style="max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:' + Math.max(9, Math.round(fontSize * 0.22)) + 'px;' +
           'color:' + col.text + ';opacity:0.7;margin-top:2px;font-weight:600">' +
-          (s._locked ? '🔒 ' : '') + (s.description || ('Foto ' + thisPhotoNum)) +
+          (s._locked ? '🔒 ' : '') + esc(s.description || ('Foto ' + thisPhotoNum)) +
         '</span>';
+      if (pxW < 64 || pxH < 48) numEl.lastElementChild.hidden = true;
+      div.title = s.description || ('Foto ' + thisPhotoNum);
       div.appendChild(numEl);
 
     } else if (isQr) {
@@ -1445,6 +1543,7 @@ function onCanvasMouseDown(e) {
       origRect: { x: fr2.x, y: fr2.y, w: fr2.w, h: fr2.h }
     };
     document.getElementById('frameWrapper').classList.add('frame-selected');
+    showPanel('frame');
     renderLayers();
     e.preventDefault(); return;
   }
@@ -1491,6 +1590,7 @@ function onCanvasMouseDown(e) {
       renderSlots();
       updateSlotPanel();
     }
+    renderLayers();
   }
 }
 
@@ -1547,13 +1647,23 @@ function onMouseMove(e) {
     s.width = nw; s.height = nh;
   }
 
-  renderSlots();
-  if (selectedSlot === drag.slotIdx) updateSlotInputsFromSlot(s);
+  // Keep the other layer nodes and image previews intact during a drag.
+  var element = document.querySelector('#canvasContainer .slot[data-slot-idx="' + drag.slotIdx + '"]');
+  if (element) positionSlot(element, s);
+  if (selectedSlot === drag.slotIdx) {
+    document.getElementById('sX').value = s.pos_x;
+    document.getElementById('sY').value = s.pos_y;
+    document.getElementById('sW').value = s.width;
+    document.getElementById('sH').value = s.height;
+  }
   e.preventDefault();
 }
 
 function onMouseUp(e) {
-  if (drag) { drag = null; }
+  if (!drag) return;
+  var resized = drag.type === 'resize';
+  drag = null;
+  if (resized) renderSlots(); // Refresh scale-dependent labels once.
 }
 
 // ── Slot CRUD ──────────────────────────────────────────────────────
@@ -1614,6 +1724,9 @@ function renderLayers() {
   var frameWrapper = document.getElementById('frameWrapper');
   var frameIsActive = frameWrapper.classList.contains('frame-selected');
   var frameLocked = !!proc._frame_locked;
+
+  var option = document.getElementById('layoutSelect').options[activeIdx];
+  if (option) option.textContent = layoutCaption(allLayouts[activeIdx], activeIdx);
 
   // Pre-count photo numbers (based on array order, not z-order)
   var photoNums = [];
@@ -2001,6 +2114,8 @@ function applyFrameLockStyle() {
 
 // ── Slot panel ─────────────────────────────────────────────────────
 function updateSlotPanel() {
+  if (selectedSlot !== null) showPanel('slot');
+  else if (document.getElementById('frameWrapper').classList.contains('frame-selected')) showPanel('frame');
   var noSel = document.getElementById('slotNoSel');
   var props = document.getElementById('slotProps');
   if (selectedSlot === null || selectedSlot >= getSlots().length) {
@@ -2702,6 +2817,14 @@ function esc(s) {
 }
 
 function normPath(p) { return (p || '').replace(/\\/g, '/').replace(/^userdata[/]/, ''); }
+
+function restoreCanvasColor(proc) {
+  var canvas = document.getElementById('canvasContainer');
+  canvas.style.backgroundColor = proc.canvas_fill_background_color || '#ffffff';
+  var hex = rgbToHex(getComputedStyle(canvas).backgroundColor) || '#ffffff';
+  document.getElementById('bgColor').value = hex;
+  document.getElementById('bgColorHex').textContent = hex;
+}
 
 function rgbToHex(rgb) {
   var m = rgb.match(/\d+/g);
