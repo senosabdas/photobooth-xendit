@@ -686,6 +686,36 @@
       width: 100%; padding: 11px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
       background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.5); font-size: 14px; cursor: pointer;
     }
+
+    .consent-group { flex-shrink: 1; max-width: 100%; }
+    .pay-box, .share-box, .email-box, .confirm-box {
+      max-height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      overflow-wrap: anywhere;
+    }
+    .share-qr-wrap, .pay-qr-wrap img, .share-qr-wrap img {
+      max-width: 100%;
+      height: auto;
+    }
+    .share-link-text { min-width: 0; }
+    .pay-status + button { margin-bottom: 14px; }
+    @media (max-width: 600px) {
+      .header, .toolbar { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+      .session-actions { flex: 1 0 100%; }
+      .session-actions button { flex: 1; }
+      .filter-group { flex-basis: 100%; }
+      .filter-btn { padding: 8px 10px; min-height: 36px; }
+      .pay-overlay, .share-overlay, .email-overlay, .confirm-overlay { padding: 12px; }
+      .pay-box, .share-box, .email-box, .confirm-box { padding: 20px 16px; }
+    }
+    @media (max-height: 480px) {
+      .header { position: static; }
+      .pay-overlay, .share-overlay, .email-overlay, .confirm-overlay { padding: 8px; }
+      .lb-inner { overflow-y: auto; }
+      .lb-media { flex: none; }
+      .lb-header { position: sticky; top: 0; z-index: 1; background: #16162a; }
+    }
   </style>
 </head>
 <body>
@@ -812,6 +842,7 @@
     </div>
   </div>
 
+  <script src="/paid-print.js"></script>
   <script>
     var PAGE_SIZE = 24;
     var _offset = 0;
@@ -834,8 +865,9 @@
     var _printItem = null;
     var _deleteItem = null;
     var _printQty = 1;
-    var _printPollTimer = null;
-    var _printPaymentId = null;
+    var _stopPaidPrint = null;
+    var _printGeneration = 0;
+
 
     var _cfg = { print_payment_enabled: false, print_price_per_copy: 5000 };
 
@@ -1122,10 +1154,12 @@
       if (!item) return;
       _printItem = item;
       _printQty = 1;
-      _printPaymentId = null;
+
       stopPrintPoll();
 
       document.getElementById('payQrWrap').classList.remove('show');
+      document.getElementById('payQrImg').style.display = '';
+      document.getElementById('payStatus').style.color = '';
       document.getElementById('payStatus').textContent = '';
       document.getElementById('payStatus').className = 'pay-status';
       document.getElementById('btnPay').disabled = false;
@@ -1157,55 +1191,44 @@
       if (!_printItem) return;
       var id = _printItem.id;
 
-      // QRIS payment
-      document.getElementById('btnPay').disabled = true;
-      document.getElementById('payStatus').textContent = 'Membuat QR pembayaran…';
+      var generation = ++_printGeneration;
+      var status = document.getElementById('payStatus');
+      var qr = document.getElementById('payQrImg');
+      var button = document.getElementById('btnPay');
+      button.disabled = true;
+      document.getElementById('payQtyRow').style.display = 'none';
+      status.textContent = 'Membuat QR pembayaran?';
       try {
         var r = await fetch('/payment/print/create?mediaitem_id=' + id + '&quantity=' + _printQty, { method: 'POST' });
-        if (!r.ok) throw new Error(await r.text());
         var data = await r.json();
-        document.getElementById('payQrImg').src = data.qr_image;
+        if (generation !== _printGeneration) return;
+        if (!r.ok || !data.payment_id) throw new Error(data.detail || 'Gagal membuat QR.');
+        qr.src = data.qr_image;
         document.getElementById('payQrWrap').classList.add('show');
-        document.getElementById('btnPay').style.display = 'none';
+        button.style.display = 'none';
         document.getElementById('btnPayCancel').textContent = 'Tutup';
-        _printPaymentId = data.payment_id;
-        document.getElementById('payStatus').textContent = 'Menunggu pembayaran…';
-        _printPollTimer = setInterval(pollPrintStatus, 2500);
+        status.textContent = 'Menunggu pembayaran?';
+        _stopPaidPrint = window.watchPaidPrint(data.payment_id, status, qr, closePayModal);
       } catch(e) {
-        document.getElementById('payStatus').textContent = '⚠️ ' + e.message;
-        document.getElementById('payStatus').className = 'pay-status error';
-        document.getElementById('btnPay').disabled = false;
+        if (generation !== _printGeneration) return;
+        status.textContent = e.message;
+        status.className = 'pay-status error';
+        button.disabled = false;
+        document.getElementById('payQtyRow').style.display = 'flex';
       }
     }
 
-    async function pollPrintStatus() {
-      if (!_printPaymentId) return;
-      try {
-        var r = await fetch('/payment/print/status/' + _printPaymentId);
-        if (!r.ok) return;
-        var data = await r.json();
-        if (data.status === 'paid') {
-          stopPrintPoll();
-          document.getElementById('payStatus').textContent = '✅ Pembayaran diterima! Mencetak…';
-          document.getElementById('payStatus').className = 'pay-status paid';
-          // Trigger print via share action (index 0 = print)
-          try {
-            await fetch('/api/share/actions/' + data.mediaitem_id + '/0', { method: 'POST' });
-          } catch(e) {}
-          setTimeout(closePayModal, 2500);
-        }
-      } catch(e) {}
-    }
-
     function stopPrintPoll() {
-      if (_printPollTimer) { clearInterval(_printPollTimer); _printPollTimer = null; }
+      ++_printGeneration;
+      if (_stopPaidPrint) _stopPaidPrint();
+      _stopPaidPrint = null;
     }
 
     function closePayModal() {
       stopPrintPoll();
       document.getElementById('payOverlay').classList.remove('active');
       _printItem = null;
-      _printPaymentId = null;
+
     }
 
     // ── Delete ──

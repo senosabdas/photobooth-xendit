@@ -4,7 +4,7 @@ from pathlib import Path
 from queue import Empty, Full, Queue
 from threading import Event as threadingEvent
 from threading import Thread
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
 
 from statemachine import Event, State
@@ -24,13 +24,16 @@ from .processor.animation import JobModelAnimation
 from .processor.base import Capture, JobModelBase
 from .processor.collage import JobModelCollage
 from .processor.image import JobModelImage
+from .processor.livemode import JobModelLiveMode
 from .processor.machine.processingmachine import ProcessingMachine, userEvents
 from .processor.multicamera import JobModelMulticamera
-from .processor.livemode import JobModelLiveMode
 from .processor.superzoom import JobModelSuperzoom
 from .processor.video import JobModelVideo
 from .sse import sse_service
 from .sse.sse_ import SseEventLivePhotoReady, SseEventProcessStateinfo, SseEventTranslateableFrontendNotification
+
+if TYPE_CHECKING:
+    from ..database.models import Mediaitem
 
 logger = logging.getLogger(__name__)
 
@@ -423,13 +426,13 @@ class ProcessingService(BaseService):
 
     def _generate_auto_gif(self, completed_jobmodel: JobModelBase):
         """Generate animated GIF/MP4 from collage phase1 captures after user confirms."""
-        import shutil
-        from ..database.models import Mediaitem, MediaitemTypes
-        from .processor.collage import JobModelCollage
-        from .config.groups.actions import AnimationProcessing
-        from .mediaprocessing.processes import process_and_generate_animation, process_and_generate_animation_as_mp4
-        from .config.models.models import AnimationMergeDefinition
         from PIL import Image as PILImage
+
+        from ..database.models import Mediaitem, MediaitemTypes
+        from .config.groups.actions import AnimationProcessing
+        from .config.models.models import AnimationMergeDefinition
+        from .mediaprocessing.processes import process_and_generate_animation, process_and_generate_animation_as_mp4
+        from .processor.collage import JobModelCollage
 
         if not appconfig.misc.auto_gif_from_collage:
             return
@@ -501,12 +504,13 @@ class ProcessingService(BaseService):
         Multi-slot collage: composite all per-slot videos into one combined layout video.
         Single image: save one video with the image layout."""
         import shutil
+
         from ..database.models import Mediaitem, MediaitemTypes
-        from .mediaprocessing.processes import process_livemode_video, composite_slot_videos
         from .config.groups.actions import LiveModeProcessing
-        from .mediaprocessing.steps.video import BoomerangStep, VideoRepeatStep
         from .mediaprocessing.context import VideoContext
         from .mediaprocessing.pipeline import Pipeline
+        from .mediaprocessing.processes import composite_slot_videos, process_livemode_video
+        from .mediaprocessing.steps.video import BoomerangStep, VideoRepeatStep
 
         full_layout = _extract_layout_info(completed_jobmodel)
 
@@ -664,7 +668,7 @@ class ProcessingService(BaseService):
                         per_slot_videos.append(None)
                         logger.warning(f"live photo: retake slot {idx} retaken but no recording")
 
-            valid_pairs = [(slot, vid) for slot, vid in zip(all_slots_raw, per_slot_videos) if vid and vid.is_file()]
+            valid_pairs = [(slot, vid) for slot, vid in zip(all_slots_raw, per_slot_videos, strict=False) if vid and vid.is_file()]
             if not valid_pairs:
                 logger.warning("live photo: retake — no valid per-slot videos found, skipping composite")
             else:
@@ -869,7 +873,7 @@ class ProcessingService(BaseService):
 
         # Resolve kept items once and stash them, so on_enter_completed can append them
         # to the result list (in slot order) without re-fetching from db.
-        kept_items_by_capture_order: dict[int, "Mediaitem"] = {}
+        kept_items_by_capture_order: dict[int, Mediaitem] = {}
         for capture_order, merge_idx in enumerate(capture_slot_indices):
             if capture_order >= len(kept_item_ids):
                 break

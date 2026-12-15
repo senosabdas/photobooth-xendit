@@ -1,10 +1,10 @@
 """Payment router — Xendit paywall endpoints."""
 
-import logging
-import uuid
-
 import base64
 import io
+import logging
+import uuid
+from threading import Lock
 
 import qrcode
 import requests as http_client
@@ -65,11 +65,12 @@ def get_payment_status(mediaitem_id: uuid.UUID):
 @payment_router.get("/download/{mediaitem_id}")
 def download_media(mediaitem_id: uuid.UUID):
     """Download full-resolution media after payment is confirmed."""
-    if appconfig.xendit.enabled and not payment_xendit_service.is_paid(mediaitem_id):
+    if appconfig.xendit.enabled:
         status_val = payment_xendit_service.get_payment_status(mediaitem_id)
         if status_val is None:
             raise HTTPException(status_code=402, detail="Payment required. Use POST /payment/create/{mediaitem_id} to get payment link.")
-        raise HTTPException(status_code=402, detail=f"Payment not completed. Current status: {status_val}")
+        if status_val != "paid":
+            raise HTTPException(status_code=402, detail=f"Payment not completed. Current status: {status_val}")
 
     try:
         item = container.mediacollection_service.get_item(mediaitem_id)
@@ -132,6 +133,7 @@ def create_session_payment(feature_id: str = "", quantity: int = 1, voucher_code
     discount_value = 0
     if voucher_code:
         from ..services.voucher_service import voucher_service
+
         v_result = voucher_service.validate(voucher_code, amount)
         if not v_result["valid"]:
             raise HTTPException(status_code=400, detail=v_result["message"])
@@ -170,14 +172,10 @@ def create_session_payment(feature_id: str = "", quantity: int = 1, voucher_code
     from ..services.session_service import session_service
 
     # Use qr_code_id as xendit_id; no hosted payment URL for QRIS
-    session_payment_id = session_service.create_session_payment(qr_code_id, "", duration_minutes=feature_duration_minutes)
+    session_payment_id = session_service.create_session_payment(
+        qr_code_id, "", duration_minutes=feature_duration_minutes, voucher_code=applied_voucher
+    )
     logger.info(f"Created QRIS {qr_code_id} (reference {reference_id}), session_payment_id={session_payment_id}")
-
-    # Redeem voucher now that QRIS is created (payment intent confirmed)
-    if applied_voucher:
-        from ..services.voucher_service import voucher_service
-        voucher_service.redeem(applied_voucher)
-        logger.info(f"Voucher {applied_voucher} redeemed for session {session_payment_id}")
 
     # Encode actual QRIS string as scannable QR image
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=3)
@@ -219,7 +217,7 @@ def get_session_payment_status(session_payment_id: str):
                     timeout=5,
                     headers={"api-version": "2022-07-31"},
                 )
-                logger.debug(f"Xendit poll status={resp.status_code} body={resp.text[:500]}")
+                logger.debug("Xendit poll status=%s", resp.status_code)
                 if resp.status_code == 200:
                     xendit_data = resp.json()
                     payments_list = xendit_data.get("data", [])
@@ -236,7 +234,7 @@ def get_session_payment_status(session_payment_id: str):
 
     result = session_service.create_session_from_payment(session_payment_id)
     if result is None:
-        return {"status": "pending"}
+        raise HTTPException(status_code=410, detail="Session has expired or ended.")
 
     token, remaining_seconds = result
     return {"status": "paid", "token": token, "remaining_seconds": remaining_seconds}
@@ -248,10 +246,25 @@ def get_session_payment_status(session_payment_id: str):
 
 # in-memory store: payment_id -> {xendit_id, mediaitem_id, quantity, total, paid}
 _print_payments: dict[str, dict] = {}
+_print_lock = Lock()
+PRINT_COPIES_ACTION = 1
+
+
+def _print_item(mediaitem_id: uuid.UUID):
+    actions = appconfig.share.actions
+    if not appconfig.share.sharing_enabled or len(actions) <= PRINT_COPIES_ACTION:
+        raise HTTPException(status_code=503, detail="Layanan cetak belum aktif.")
+    action = actions[PRINT_COPIES_ACTION].processing
+    if action.share_type != "command" or "{copies}" not in action.share_command:
+        raise HTTPException(status_code=503, detail="Konfigurasi jumlah salinan belum tersedia.")
+    try:
+        return container.mediacollection_service.get_item(mediaitem_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Foto tidak ditemukan.") from exc
 
 
 @payment_router.post("/print/create")
-def create_print_payment(mediaitem_id: str, quantity: int):
+def create_print_payment(mediaitem_id: uuid.UUID, quantity: int):
     """Create QRIS payment for printing. Returns payment_id and QR image."""
     cfg = appconfig.xendit
     if not cfg.enabled or not cfg.print_payment_enabled:
@@ -261,6 +274,7 @@ def create_print_payment(mediaitem_id: str, quantity: int):
     if quantity < 1 or quantity > 99:
         raise HTTPException(status_code=400, detail="Quantity must be between 1 and 99.")
 
+    _print_item(mediaitem_id)
     total = quantity * cfg.print_price_per_copy
     reference_id = f"print-{uuid.uuid4()}"
 
@@ -291,13 +305,16 @@ def create_print_payment(mediaitem_id: str, quantity: int):
     qr_string = data.get("qr_string", "")
 
     payment_id = str(uuid.uuid4())
-    _print_payments[payment_id] = {
-        "xendit_id": qr_code_id,
-        "mediaitem_id": mediaitem_id,
-        "quantity": quantity,
-        "total": total,
-        "paid": False,
-    }
+    with _print_lock:
+        _print_payments[payment_id] = {
+            "xendit_id": qr_code_id,
+            "mediaitem_id": str(mediaitem_id),
+            "quantity": quantity,
+            "total": total,
+            "paid": False,
+            "print_status": "ready",
+            "attempt": 0,
+        }
     logger.info(f"Created print QRIS {qr_code_id} (ref {reference_id}), payment_id={payment_id}, qty={quantity}, total={total}")
 
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=3)
@@ -337,17 +354,49 @@ def get_print_payment_status(payment_id: str):
             if resp.status_code == 200:
                 for p in resp.json().get("data", []):
                     if p.get("status", "").upper() in ("COMPLETED", "SUCCEEDED"):
-                        payment["paid"] = True
+                        with _print_lock:
+                            payment["paid"] = True
                         logger.info(f"Fallback poll: print payment {payment_id} marked paid")
                         break
         except Exception as exc:
             logger.warning(f"Print payment poll failed: {exc}")
 
-    if payment["paid"]:
-        result = {"status": "paid", "mediaitem_id": payment["mediaitem_id"], "quantity": payment["quantity"]}
-        _print_payments.pop(payment_id, None)
-        return result
-    return {"status": "pending"}
+    with _print_lock:
+        if not payment["paid"]:
+            return {"status": "pending"}
+        return _paid_print_status(payment)
+
+
+def _paid_print_status(payment: dict) -> dict:
+    return {"status": "paid", **{key: payment[key] for key in ("mediaitem_id", "quantity", "print_status", "attempt")}}
+
+
+@payment_router.post("/print/submit/{payment_id}")
+def submit_paid_print(payment_id: str, attempt: int = 0):
+    """Claim once per attempt. A failed command requires an explicit retry with the next attempt number."""
+    with _print_lock:
+        payment = _print_payments.get(payment_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Print payment not found.")
+        if not payment["paid"]:
+            raise HTTPException(status_code=402, detail="Payment pending.")
+        if payment["print_status"] in ("printing", "submitted") or attempt != payment["attempt"]:
+            return _paid_print_status(payment)
+        payment["print_status"] = "printing"
+        payment["attempt"] += 1
+
+    try:
+        item = _print_item(uuid.UUID(payment["mediaitem_id"]))
+        container.share_service.share(item, PRINT_COPIES_ACTION, {"copies": str(payment["quantity"])})
+    except Exception:
+        logger.exception("Print command failed for payment %s", payment_id)
+        with _print_lock:
+            payment["print_status"] = "failed"
+        raise HTTPException(status_code=503, detail="Perintah cetak gagal. Periksa printer sebelum mencoba lagi.") from None
+
+    with _print_lock:
+        payment["print_status"] = "submitted"
+        return _paid_print_status(payment)
 
 
 # ---------------------------------------------------------------------------
@@ -517,9 +566,7 @@ def end_session(request: Request):
         # Don't fail the request — still invalidate the token below.
 
     invalidated = session_service.invalidate(session_token) if session_token else False
-    logger.info(
-        f"End-session: token_invalidated={invalidated} workflow_cleared={cleared_job}"
-    )
+    logger.info(f"End-session: token_invalidated={invalidated} workflow_cleared={cleared_job}")
     return {"status": "ended", "workflow_cleared": cleared_job, "token_invalidated": invalidated}
 
 
@@ -571,16 +618,19 @@ async def xendit_webhook(request: Request, x_callback_token: str = Header(defaul
         qr_data = payload.get("data", {})
         qr_id = qr_data.get("qr_id", "")
         qr_status = qr_data.get("status", "").upper()
-        if qr_status == "COMPLETED" and qr_id:
+        if qr_status in ("COMPLETED", "SUCCEEDED") and qr_id:
             # Mark session payment if any
             from ..services.session_service import session_service
-            session_service.mark_xendit_id_paid(qr_id)
+
+            if not session_service.mark_xendit_id_paid(qr_id):
+                session_service.mark_extend_paid(qr_id)
             # Mark print payment if any
-            for p in _print_payments.values():
-                if p["xendit_id"] == qr_id:
-                    p["paid"] = True
-                    logger.info(f"QRIS print payment completed for qr_id={qr_id}")
-                    break
+            with _print_lock:
+                for p in _print_payments.values():
+                    if p["xendit_id"] == qr_id:
+                        p["paid"] = True
+                        logger.info(f"QRIS print payment completed for qr_id={qr_id}")
+                        break
             logger.info(f"QRIS payment completed for qr_id={qr_id}")
         return {"status": "ok"}
 

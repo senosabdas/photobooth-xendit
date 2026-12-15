@@ -17,8 +17,8 @@ def modules_client(client) -> Generator[TestClient, None, None]:
     appconfig.share.sharing_enabled = True
 
     container.reload()
+    # The session-scoped client fixture owns container shutdown.
     yield client
-    container.stop()
 
 
 @pytest.fixture(autouse=True)

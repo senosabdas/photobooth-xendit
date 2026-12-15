@@ -15,7 +15,7 @@
       align-items: center;
       justify-content: center;
       color: #fff;
-      overflow: hidden;
+      overflow-x: hidden; overflow-y: auto; min-height: 100dvh;
     }
 
     /* Animated background blobs */
@@ -302,6 +302,19 @@
       letter-spacing: 0.5px;
       margin-bottom: 14px;
     }
+
+    .voucher-row input { min-width: 0; }
+    .qr-wrap, #qrImg { max-width: 100%; height: auto; }
+    .card { overflow-wrap: anywhere; margin: 12px auto; }
+    @media (max-width: 480px), (max-height: 600px) {
+      .card { padding: 48px 18px 22px; }
+      .camera-icon { font-size: 36px; margin-bottom: 10px; }
+      h1 { font-size: 24px; }
+      .subtitle, .desc-text { margin-bottom: 16px; }
+      .price-badge { padding: 8px 18px; font-size: 22px; }
+      .qr-wrap { padding: 12px; }
+      .qr-section { margin-top: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -500,6 +513,8 @@
         btn.textContent = label;
         document.getElementById('qrSection').style.display = 'block';
         document.getElementById('qrImg').src = data.qr_image;
+
+        document.getElementById('qrSection').scrollIntoView({ block: 'nearest' });
 
         // Start polling every 3 seconds
         pollTimer = setInterval(checkPaymentStatus, 3000);

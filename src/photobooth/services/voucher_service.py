@@ -2,9 +2,9 @@
 
 import logging
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from ..database.database import engine
@@ -33,7 +33,7 @@ class VoucherService:
         if voucher.max_uses > 0 and voucher.used_count >= voucher.max_uses:
             return {"valid": False, "message": "Voucher sudah habis digunakan."}
 
-        if voucher.expires_at and datetime.now(timezone.utc) > voucher.expires_at:
+        if voucher.expires_at and datetime.now(UTC) > voucher.expires_at:
             return {"valid": False, "message": "Voucher sudah kadaluarsa."}
 
         discount = min(voucher.discount_value, original_amount)
@@ -52,17 +52,17 @@ class VoucherService:
         """Increment used_count. Call this only after payment succeeds."""
         code = code.strip().upper()
         with Session(engine) as db:
-            voucher = db.query(Voucher).filter_by(code=code).first()
-            if not voucher:
-                return False
-            voucher.used_count += 1
+            result = db.execute(
+                update(Voucher)
+                .where(Voucher.code == code, (Voucher.max_uses == 0) | (Voucher.used_count < Voucher.max_uses))
+                .values(used_count=Voucher.used_count + 1)
+            )
             db.commit()
-            logger.info(f"Voucher {code} redeemed ({voucher.used_count}/{voucher.max_uses})")
-            return True
+            return result.rowcount == 1
 
     # --- Admin ---
 
-    def create(self, code: str, discount_value: int, max_uses: int = 1, expires_at: Optional[datetime] = None) -> Voucher:
+    def create(self, code: str, discount_value: int, max_uses: int = 1, expires_at: datetime | None = None) -> Voucher:
         code = code.strip().upper()
         with Session(engine) as db:
             existing = db.query(Voucher).filter_by(code=code).first()

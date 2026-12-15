@@ -2301,7 +2301,7 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
     """Return JS that intercepts the Print Copies share call and shows QRIS payment dialog.
     Uses MutationObserver button-level interception (most reliable) + XHR/fetch fallback."""
     _bypass_js = "true" if bypass_enabled else "false"
-    return f"""<script>
+    return f"""<script src="/paid-print.js"></script><script>
 (function(){{
   var _ppc={price_per_copy};
   var _aidx={action_index};
@@ -2367,14 +2367,14 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
     if(m)return m[1];
     var imgs=document.querySelectorAll('img[src*="/media/"]');
     for(var i=0;i<imgs.length;i++){{
-      var sm=imgs[i].src.match(/\/media\/[a-z]+\/([0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}})/i);
+      var sm=imgs[i].src.match(/\\/media\\/[a-z]+\\/([0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}})/i);
       if(sm)return sm[1];
     }}
     return '';
   }}
 
   document.addEventListener('click',function(e){{
-    if(_blocked)return;
+    if(_blocked||e.target.closest?.('#__pb_print_pay__'))return;
     var el=e.target;
     // Walk up max 4 levels to find the button
     for(var i=0;i<4;i++){{
@@ -2411,9 +2411,11 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
       +'display:flex;align-items:center;justify-content:center;';
 
     var box=document.createElement('div');
-    box.style.cssText='background:#16162a;border-radius:20px;padding:28px;width:320px;max-width:92vw;'
+    box.style.cssText='background:#16162a;border-radius:20px;padding:clamp(16px,5vw,28px);width:320px;max-width:92vw;'
+      +'box-sizing:border-box;max-height:94%;overflow-y:auto;overflow-wrap:anywhere;'
       +'box-shadow:0 24px 80px rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.08);'
       +'display:flex;flex-direction:column;align-items:center;gap:16px;';
+    box.style.flexShrink='0';
 
     var title=document.createElement('div');
     title.style.cssText='font-size:18px;font-weight:800;color:#fff;';
@@ -2490,9 +2492,11 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
       +'display:flex;align-items:center;justify-content:center;';
 
     var box=document.createElement('div');
-    box.style.cssText='background:#16162a;border-radius:20px;padding:28px;width:320px;max-width:92vw;'
+    box.style.cssText='background:#16162a;border-radius:20px;padding:clamp(16px,5vw,28px);width:320px;max-width:92vw;'
+      +'box-sizing:border-box;max-height:94%;overflow-y:auto;overflow-wrap:anywhere;'
       +'box-shadow:0 24px 80px rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.08);'
       +'display:flex;flex-direction:column;align-items:center;gap:16px;';
+    box.style.flexShrink='0';
 
     var title=document.createElement('div');
     title.style.cssText='font-size:18px;font-weight:800;color:#fff;';
@@ -2510,13 +2514,10 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
     qrWrap.style.cssText='display:none;flex-direction:column;align-items:center;gap:8px;';
     var qrImg=document.createElement('img');
     qrImg.style.cssText='width:200px;height:200px;border-radius:10px;border:3px solid #fff;';
-    var qrNote=document.createElement('div');
-    qrNote.style.cssText='font-size:11px;color:rgba(255,255,255,0.4);text-align:center;';
-    qrNote.textContent='Scan QRIS dengan e-wallet / m-banking';
     var qrStatus=document.createElement('div');
     qrStatus.style.cssText='font-size:13px;font-weight:600;color:rgba(255,255,255,0.6);text-align:center;';
-    qrStatus.textContent='Menunggu pembayaran...';
-    qrWrap.appendChild(qrImg);qrWrap.appendChild(qrNote);qrWrap.appendChild(qrStatus);
+    qrStatus.textContent='Scan QRIS dengan e-wallet / m-banking';
+    qrWrap.appendChild(qrImg);qrWrap.appendChild(qrStatus);
     box.appendChild(qrWrap);
 
     var brow=document.createElement('div');
@@ -2533,14 +2534,14 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
     box.appendChild(brow);
     ov.appendChild(box);document.body.appendChild(ov);
 
-    var _poll=null;
-    function _stopPoll(){{clearInterval(_poll);_poll=null;}}
+    var _stopPoll=function(){{}};
     btnC.addEventListener('click',function(){{_stopPoll();ov.remove();}});
     btnPay.addEventListener('click',function(){{
       btnPay.disabled=true;btnPay.textContent='Membuat QR...';
       var r=new XMLHttpRequest();
       _xo.call(r,'POST','/payment/print/create?mediaitem_id='+mid+'&quantity='+qty);
       r.onload=function(){{
+        if(!ov.isConnected)return;
         var d;try{{d=JSON.parse(r.responseText);}}catch(e){{d={{}};}}
         if(!d.payment_id){{
           btnPay.disabled=false;btnPay.textContent='Bayar \\u2192';
@@ -2553,21 +2554,7 @@ def _make_print_payment_script(price_per_copy: int, action_index: int, bypass_en
         qrWrap.style.display='flex';
         btnPay.style.display='none';
         btnC.textContent='Tutup';
-        _poll=setInterval(function(){{
-          var p=new XMLHttpRequest();
-          _xo.call(p,'GET','/payment/print/status/'+d.payment_id);
-          p.onload=function(){{
-            var s;try{{s=JSON.parse(p.responseText);}}catch(e){{s={{}};}}
-            if(s.status==='paid'){{
-              _stopPoll();
-              qrImg.style.opacity='0.25';
-              qrStatus.style.color='#4ade80';
-              qrStatus.textContent='\\u2713 Pembayaran berhasil! Mencetak...';
-              setTimeout(function(){{ov.remove();_firePrint(mid,qty);}},1500);
-            }}
-          }};
-          _xs.call(p,null);
-        }},2000);
+        _stopPoll=window.watchPaidPrint(d.payment_id,qrStatus,qrImg,function(){{ov.remove();}});
       }};
       r.onerror=function(){{btnPay.disabled=false;btnPay.textContent='Bayar \\u2192';}};
       _xs.call(r,null);
